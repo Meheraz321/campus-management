@@ -1,0 +1,165 @@
+import crypto from 'node:crypto';
+import type { Request, Response } from 'express';
+
+declare global {
+  var _ephemeralSessionSecret: string | undefined;
+}
+
+const COOKIE_NAME = 'academia_session';
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+function getSessionSecret(): string {
+  const envSecret = (process.env.SESSION_SECRET || '').trim();
+  if (envSecret && envSecret.length >= 16) return envSecret;
+  if (!global._ephemeralSessionSecret) {
+    global._ephemeralSessionSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return global._ephemeralSessionSecret;
+}
+
+export function isPasswordHashed(stored?: string | null): boolean {
+  return typeof stored === 'string' && stored.startsWith('scrypt:');
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, stored?: string | null): boolean {
+  if (!stored || !password) return false;
+
+  if (isPasswordHashed(stored)) {
+    const parts = stored.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, hexHash] = parts;
+    try {
+      const derived = crypto.scryptSync(password, salt, 64);
+      const expected = Buffer.from(hexHash, 'hex');
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+
+  // Constant-time legacy plaintext check so existing DB accounts still work & upgrade cleanly
+  const a = crypto.createHash('sha256').update(password).digest();
+  const b = crypto.createHash('sha256').update(stored).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function sanitizeUser<T extends Record<string, any>>(user: T): Omit<T, 'password' | '_id'> {
+  if (!user || typeof user !== 'object') return user;
+  const { password: _password, _id: _mongoId, ...rest } = user as any;
+  return rest;
+}
+
+export interface SessionPayload {
+  uid: string;
+  role: string;
+  exp: number;
+}
+
+export function signSessionToken(uid: string, role: string): string {
+  const payload: SessionPayload = {
+    uid,
+    role,
+    exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(encodedPayload)
+    .digest('base64url');
+  return `${encodedPayload}.${sig}`;
+}
+
+export function verifySessionToken(token?: string | null): SessionPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, sig] = parts;
+
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', getSessionSecret())
+      .update(encodedPayload)
+      .digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+
+    const parsed = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as SessionPayload;
+    if (!parsed || typeof parsed.uid !== 'string' || typeof parsed.role !== 'string') {
+      return null;
+    }
+    if (typeof parsed.exp !== 'number' || parsed.exp < Date.now()) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function parseCookies(req: Request): Record<string, string> {
+  const header = req.headers.cookie;
+  if (!header) return {};
+  const cookies: Record<string, string> = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        cookies[key] = decodeURIComponent(val);
+      } catch {
+        cookies[key] = val;
+      }
+    }
+  }
+  return cookies;
+}
+
+export function getSessionFromRequest(req: Request): SessionPayload | null {
+  const cookies = parseCookies(req);
+  const token = cookies[COOKIE_NAME];
+  return verifySessionToken(token);
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const parts = [
+    `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'Path=/',
+    `Max-Age=${SESSION_MAX_AGE_SECONDS}`,
+  ];
+  if (isHttps) {
+    parts.push('SameSite=None', 'Secure', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const parts = [
+    `${COOKIE_NAME}=`,
+    'HttpOnly',
+    'Path=/',
+    'Max-Age=0',
+  ];
+  if (isHttps) {
+    parts.push('SameSite=None', 'Secure', 'Partitioned');
+  } else {
+    parts.push('SameSite=Lax');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
