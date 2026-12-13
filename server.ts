@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import { createServer as createViteServer } from 'vite';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { initMongoDb, getActiveDatabaseType, getMongoNotice } from './src/db/mongo.ts';
 import {
   verifyPassword,
@@ -208,6 +210,10 @@ app.set('trust proxy', 1);
 const PORT = 3000;
 
 app.use(express.json({ limit: '50mb' }));
+app.use(async (_req, _res, next) => {
+  await initMongoDb();
+  next();
+});
 app.use('/api', requireSameOriginOrAjax);
 
 // Health / Status check (Public)
@@ -1478,4 +1484,8 @@ async function startServer() {
   });
 }
 
-startServer();
+export default app;
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  startServer();
+}
