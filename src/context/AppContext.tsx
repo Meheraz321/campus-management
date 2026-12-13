@@ -1,0 +1,1538 @@
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import {
+  UserRole,
+  Language,
+  ColorMode,
+  AccentColor,
+  RegisteredUser,
+  StudentProfile,
+  TeacherProfile,
+  Department,
+  Subject,
+  RoutineItem,
+  ExamScheduleItem,
+  AttendanceRecord,
+  Assignment,
+  AssignmentSubmission,
+  StudyMaterial,
+  Notice,
+  EventItem,
+  ResultRecord,
+  FeeRecord,
+  LeaveRequest,
+  ChatMessage,
+  NotificationItem,
+  SystemLog
+} from '../types';
+import { getTranslation } from '../utils/translations';
+import { INITIAL_DEPARTMENTS } from '../mockData';
+import { apiFetch } from '../lib/api';
+import {
+  exportRegisteredUsersExcel,
+  exportRegisteredUsersPDF,
+  downloadRegistrationSlipPDF
+} from '../utils/exportUtils';
+
+const DEFAULT_EMPTY_STUDENT: StudentProfile = {
+  id: 'std-empty',
+  userId: 'u-std-empty',
+  name: '',
+  rollNumber: '',
+  registrationNumber: '',
+  department: 'Computer Science & Engineering',
+  semester: '1st Semester',
+  section: 'A',
+  session: '2025-2026',
+  email: '',
+  phone: '',
+  address: '',
+  bloodGroup: '',
+  avatar: '',
+  cgpa: 0,
+  attendancePercentage: 0,
+  pendingFees: 0,
+  guardianName: '',
+  guardianPhone: ''
+};
+
+const DEFAULT_EMPTY_TEACHER: TeacherProfile = {
+  id: 'tch-empty',
+  userId: '',
+  name: '',
+  designation: 'Teacher / শিক্ষক',
+  department: '',
+  email: '',
+  phone: '',
+  avatar: '',
+  qualification: '',
+  subjects: [],
+  officeRoom: '',
+  experienceYears: 0,
+  biography: '',
+  officeHours: ''
+};
+
+const DEFAULT_EMPTY_ADMIN: TeacherProfile = {
+  id: 'adm-empty',
+  userId: '',
+  name: '',
+  designation: 'Master System Administrator & Controller',
+  department: 'সিস্টেম প্রশাসন (IT & Control)',
+  email: '',
+  phone: '',
+  avatar: '',
+  qualification: '',
+  subjects: [],
+  officeRoom: '',
+  experienceYears: 0,
+  biography: '',
+  officeHours: '',
+  isAdmin: true
+};
+
+const DEFAULT_EMPTY_PRINCIPAL: TeacherProfile = {
+  id: 'pri-empty',
+  userId: '',
+  name: '',
+  designation: 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)',
+  department: 'প্রশাসন (Administration)',
+  email: '',
+  phone: '',
+  avatar: '',
+  qualification: '',
+  subjects: [],
+  officeRoom: '',
+  experienceYears: 0,
+  biography: '',
+  officeHours: '',
+  isPrincipal: true,
+  speechText: ''
+};
+
+const DEFAULT_EMPTY_HOD: TeacherProfile = {
+  id: 'hod-empty',
+  userId: '',
+  name: '',
+  designation: 'বিভাগীয় প্রধান (Head of Department)',
+  department: '',
+  email: '',
+  phone: '',
+  avatar: '',
+  qualification: '',
+  subjects: [],
+  officeRoom: '',
+  experienceYears: 0,
+  biography: '',
+  officeHours: '',
+  isHOD: true
+};
+
+const DEFAULT_SYSTEM_SETTINGS = {
+  campusName: 'সরকারি পলিটেকনিক ইনস্টিটিউট ও টেকনিক্যাল কলেজ',
+  campusTagline: 'আধুনিক প্রযুক্তি ও উদ্ভাবনী শিক্ষার ডিজিটাল ক্যাম্পাস',
+  collegeCode: 'GPI-54012',
+  eiinNumber: '133452',
+  officialEmail: 'info@campus.edu.bd',
+  contactPhone: '+880 1712-345678',
+  campusAddress: 'কলেজ রোড, প্রধান প্রশাসনিক ভবন, ঢাকা',
+  academicYear: '2025-2026',
+  allowOnlineAdmission: true,
+  allowStudentChat: true,
+  allowOnlineFeePayment: true,
+  allowResultPublishing: true,
+  allowLeaveApplications: true,
+  maintenanceMode: false
+};
+
+const STALE_LOCAL_STORAGE_KEYS = [
+  'academia_auth_session',
+  'academia_registered_users',
+  'academia_students',
+  'academia_teachers',
+  'academia_departments',
+  'academia_subjects',
+  'academia_routines',
+  'academia_exam_schedules',
+  'academia_notices',
+  'academia_assignments',
+  'academia_submissions',
+  'academia_materials',
+  'academia_attendance',
+  'academia_results',
+  'academia_fees',
+  'academia_leave_requests',
+  'academia_events',
+  'academia_messages',
+  'academia_notifications',
+  'academia_system_logs',
+  'academia_system_settings',
+  'academia_current_student',
+  'academia_current_teacher',
+  'academia_principal_user',
+  'academia_admin_user',
+  'academia_hod_user',
+  'academia_study_bookmarks',
+  'academia_study_scratchpad'
+];
+
+function getDefaultTabForRole(r: UserRole): string {
+  switch (r) {
+    case 'ADMIN':
+      return 'dashboard_admin';
+    case 'PRINCIPAL':
+      return 'dashboard_principal';
+    case 'HOD':
+      return 'dashboard_hod';
+    case 'TEACHER':
+      return 'dashboard_teacher';
+    default:
+      return 'dashboard_student';
+  }
+}
+
+interface AppContextType {
+  role: UserRole;
+  setRole: (role: UserRole) => void;
+  isAuthenticated: boolean;
+  isAuthChecking: boolean;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  theme: 'light' | 'dark';
+  colorMode: ColorMode;
+  setColorMode: (mode: ColorMode) => void;
+  toggleTheme: () => void;
+  accentColor: AccentColor;
+  setAccentColor: (accent: AccentColor) => void;
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  isBN: boolean;
+  l: (bn: string, en: string) => string;
+  t: (key: string) => string;
+
+  registeredUsers: RegisteredUser[];
+
+  // Auth actions
+  login: (selectedRole: UserRole, identifier: string, pass: string) => Promise<{ success: boolean; message: string }>;
+  loginWithGoogle: (googleUser: { idToken: string; uid: string; email: string | null; displayName: string | null; photoURL: string | null }) => Promise<void>;
+  registerStudent: (data: { name: string; rollNumber: string; email: string; department: string; semester: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
+  registerTeacher: (data: { name: string; email: string; designation: string; department: string; phone: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
+  registerAdmin: (data: { name: string; email: string; adminKey: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
+  registerPrincipal: (data: { name: string; email: string; phone: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
+  registerHOD: (data: { name: string; email: string; department: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
+  deleteRegisteredUser: (id: string) => void;
+  updateUserRole: (userId: string, newRole: UserRole) => void;
+  toggleUserStatus: (userId: string) => void;
+  resetUserPassword: (userId: string, newPass: string) => void;
+  exportUsersExcel: () => void;
+  exportUsersPDF: () => void;
+  downloadSlipPDF: (user: any) => void;
+  logout: () => Promise<void>;
+  refreshWorkspaceData: () => Promise<void>;
+
+  // System Master Settings & Toggles
+  systemSettings: typeof DEFAULT_SYSTEM_SETTINGS;
+  updateSystemSettings: (newSettings: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => void;
+  toggleFeature: (featureKey: keyof typeof DEFAULT_SYSTEM_SETTINGS) => void;
+  resetToDemoData: () => Promise<void>;
+
+  // Entities
+  departments: Department[];
+  teachers: TeacherProfile[];
+  students: StudentProfile[];
+  subjects: Subject[];
+  routines: RoutineItem[];
+  examSchedules: ExamScheduleItem[];
+  notices: Notice[];
+  assignments: Assignment[];
+  submissions: AssignmentSubmission[];
+  materials: StudyMaterial[];
+  attendanceRecords: AttendanceRecord[];
+  results: ResultRecord[];
+  fees: FeeRecord[];
+  leaveRequests: LeaveRequest[];
+  events: EventItem[];
+  messages: ChatMessage[];
+  notifications: NotificationItem[];
+  systemLogs: SystemLog[];
+
+  // Active Profiles
+  currentStudent: StudentProfile;
+  currentTeacher: TeacherProfile;
+  principalUser: TeacherProfile;
+  adminUser: TeacherProfile;
+  hodUser: TeacherProfile;
+
+  // Actions
+  addStudent: (student: Omit<StudentProfile, 'id'>) => void;
+  updateStudent: (student: StudentProfile) => void;
+  deleteStudent: (id: string) => void;
+
+  addTeacher: (teacher: Omit<TeacherProfile, 'id'>) => void;
+  updateTeacher: (teacher: TeacherProfile) => void;
+  deleteTeacher: (id: string) => void;
+
+  addNotice: (notice: Omit<Notice, 'id' | 'publishDate'>) => void;
+  deleteNotice: (id: string) => void;
+
+  addAssignment: (assignment: Omit<Assignment, 'id' | 'createdAt'>) => void;
+  submitAssignment: (assignmentId: string, fileName: string) => void;
+  gradeSubmission: (submissionId: string, marks: number, feedback: string) => void;
+
+  addMaterial: (material: Omit<StudyMaterial, 'id' | 'uploadedAt'>) => void;
+  deleteMaterial: (id: string) => void;
+
+  addAttendance: (records: Omit<AttendanceRecord, 'id'>[]) => void;
+  addLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'status' | 'appliedDate'>) => void;
+  updateLeaveStatus: (id: string, status: 'APPROVED' | 'REJECTED', remark?: string) => void;
+
+  sendChatMessage: (receiverId: string, messageText: string) => void;
+  markNotificationRead: (id: string) => void;
+  clearAllNotifications: () => void;
+  sendPushNotification: (title: string, message: string, targetRole: 'ALL' | 'STUDENT' | 'TEACHER') => void;
+
+  payFee: (feeId: string) => void;
+  addRoutineItem: (item: Omit<RoutineItem, 'id'>) => void;
+  updateUserProfile: (data: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+    department?: string;
+    semester?: string;
+    designation?: string;
+    qualification?: string;
+    officeRoom?: string;
+    officeHours?: string;
+    biography?: string;
+    avatar?: string;
+    guardianName?: string;
+    guardianPhone?: string;
+    rollNumber?: string;
+  }) => void;
+
+  // UI Controls
+  isSearchOpen: boolean;
+  setIsSearchOpen: (open: boolean) => void;
+  isQRModalOpen: boolean;
+  setIsQRModalOpen: (open: boolean) => void;
+  isNotifOpen: boolean;
+  setIsNotifOpen: (open: boolean) => void;
+
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [role, setRole] = useState<UserRole>('STUDENT');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const [activeTab, setActiveTab] = useState<string>('dashboard_student');
+  const currentUserUidRef = useRef<string | null>(null);
+
+  // UI Preferences (only UI settings use localStorage)
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      const saved = localStorage.getItem('academia_language');
+      if (saved === 'BN' || saved === 'EN') return saved;
+      return 'BN';
+    } catch {
+      return 'BN';
+    }
+  });
+
+  const [colorMode, setColorMode] = useState<ColorMode>(() => {
+    try {
+      const saved = localStorage.getItem('academia_color_mode');
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+      return 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  const [accentColor, setAccentColor] = useState<AccentColor>(() => {
+    try {
+      const saved = localStorage.getItem('academia_accent_color');
+      if (saved && ['indigo', 'emerald', 'blue', 'purple', 'amber'].includes(saved)) {
+        return saved as AccentColor;
+      }
+      return 'indigo';
+    } catch {
+      return 'indigo';
+    }
+  });
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const savedMode = localStorage.getItem('academia_color_mode');
+      if (savedMode === 'dark') return 'dark';
+      if (savedMode === 'system') {
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      return 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  // Live Database State (Zero mock defaults)
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
+  const [departments, setDepartments] = useState<Department[]>(INITIAL_DEPARTMENTS);
+  const [teachers, setTeachers] = useState<TeacherProfile[]>([]);
+  const [students, setStudents] = useState<StudentProfile[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [routines, setRoutines] = useState<RoutineItem[]>([]);
+  const [examSchedules, setExamSchedules] = useState<ExamScheduleItem[]>([]);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [materials, setMaterials] = useState<StudyMaterial[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [results, setResults] = useState<ResultRecord[]>([]);
+  const [fees, setFees] = useState<FeeRecord[]>([]);
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [systemLogs, setSystemLogs] = useState<SystemLog[]>([]);
+
+  const [currentStudent, setCurrentStudent] = useState<StudentProfile>(DEFAULT_EMPTY_STUDENT);
+  const [currentTeacher, setCurrentTeacher] = useState<TeacherProfile>(DEFAULT_EMPTY_TEACHER);
+  const [principalUser, setPrincipalUser] = useState<TeacherProfile>(DEFAULT_EMPTY_PRINCIPAL);
+  const [adminUser, setAdminUser] = useState<TeacherProfile>(DEFAULT_EMPTY_ADMIN);
+  const [hodUser, setHodUser] = useState<TeacherProfile>(DEFAULT_EMPTY_HOD);
+  const [systemSettings, setSystemSettings] = useState(DEFAULT_SYSTEM_SETTINGS);
+
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isQRModalOpen, setIsQRModalOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Clean up any legacy domain/auth localStorage keys once on mount
+  useEffect(() => {
+    try {
+      for (const key of STALE_LOCAL_STORAGE_KEYS) {
+        localStorage.removeItem(key);
+      }
+    } catch {}
+  }, []);
+
+  // Sync dark theme & color mode to HTML root
+  useEffect(() => {
+    const applyTheme = () => {
+      let resolvedTheme: 'light' | 'dark' = 'light';
+      if (colorMode === 'dark') resolvedTheme = 'dark';
+      else if (colorMode === 'light') resolvedTheme = 'light';
+      else {
+        resolvedTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      setTheme(resolvedTheme);
+      if (resolvedTheme === 'dark') document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+    };
+
+    applyTheme();
+    try { localStorage.setItem('academia_color_mode', colorMode); } catch {}
+
+    if (colorMode === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleChange = () => applyTheme();
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+  }, [colorMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('academia_language', language);
+      document.documentElement.lang = language === 'BN' ? 'bn' : 'en';
+    } catch {}
+  }, [language]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('academia_accent_color', accentColor);
+      document.documentElement.setAttribute('data-accent', accentColor);
+    } catch {}
+  }, [accentColor]);
+
+  const toggleTheme = () => {
+    setColorMode(prev => (prev === 'light' ? 'dark' : 'light'));
+  };
+
+  const isBN = language === 'BN';
+  const l = (bn: string, en: string) => (language === 'BN' ? bn : en);
+  const t = (key: string) => getTranslation(key, language);
+
+  const syncActiveProfilesFromUser = useCallback(
+    (user: RegisteredUser, studentsList: StudentProfile[], teachersList: TeacherProfile[]) => {
+      if (!user) return;
+      const emailLower = (user.email || '').toLowerCase();
+      const identLower = (user.identifier || '').toLowerCase();
+
+      if (user.role === 'STUDENT') {
+        const st = studentsList.find(
+          s =>
+            s.userId === user.id ||
+            (emailLower && s.email && s.email.toLowerCase() === emailLower) ||
+            (identLower && s.rollNumber && s.rollNumber.toLowerCase() === identLower)
+        );
+        if (st) {
+          setCurrentStudent(st);
+        } else {
+          setCurrentStudent({
+            ...DEFAULT_EMPTY_STUDENT,
+            id: user.studentId || `std-${user.id}`,
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            rollNumber: user.identifier || '',
+            department: user.department || DEFAULT_EMPTY_STUDENT.department,
+            semester: user.semester || '1st Semester',
+            phone: user.phone || '',
+            avatar: user.avatar || '',
+          });
+        }
+      } else if (user.role === 'TEACHER') {
+        const tc = teachersList.find(
+          t => t.userId === user.id || (emailLower && t.email && t.email.toLowerCase() === emailLower)
+        );
+        if (tc) {
+          setCurrentTeacher(tc);
+        } else {
+          setCurrentTeacher({
+            ...DEFAULT_EMPTY_TEACHER,
+            id: user.teacherId || `tch-${user.id}`,
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            designation: user.designation || 'Lecturer / শিক্ষক',
+            department: user.department || '',
+            phone: user.phone || '',
+            avatar: user.avatar || '',
+          });
+        }
+      } else if (user.role === 'HOD') {
+        const tc = teachersList.find(
+          t => t.userId === user.id || (emailLower && t.email && t.email.toLowerCase() === emailLower)
+        );
+        setHodUser(
+          tc || {
+            ...DEFAULT_EMPTY_HOD,
+            id: user.teacherId || `tch-hod-${user.id}`,
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            department: user.department || '',
+            designation: user.designation || `বিভাগীয় প্রধান (${user.department || 'Department'})`,
+            phone: user.phone || '',
+            avatar: user.avatar || '',
+          }
+        );
+      } else if (user.role === 'PRINCIPAL') {
+        const tc = teachersList.find(
+          t => t.userId === user.id || (emailLower && t.email && t.email.toLowerCase() === emailLower)
+        );
+        setPrincipalUser(
+          tc || {
+            ...DEFAULT_EMPTY_PRINCIPAL,
+            id: user.teacherId || `tch-pri-${user.id}`,
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone || '',
+            avatar: user.avatar || '',
+          }
+        );
+      } else if (user.role === 'ADMIN') {
+        setAdminUser({
+          ...DEFAULT_EMPTY_ADMIN,
+          id: `tch-adm-${user.id}`,
+          userId: user.id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone || '',
+          avatar: user.avatar || '',
+        });
+      }
+
+      // Also keep public principal/hod references synced if available in teachers list
+      const anyPrincipal = teachersList.find(t => t.isPrincipal);
+      if (anyPrincipal && user.role !== 'PRINCIPAL') {
+        setPrincipalUser(prev => (prev.id === 'pri-empty' || !prev.name ? anyPrincipal : prev));
+      }
+      const anyHod = teachersList.find(t => t.isHOD);
+      if (anyHod && user.role !== 'HOD') {
+        setHodUser(prev => (prev.id === 'hod-empty' || !prev.name ? anyHod : prev));
+      }
+    },
+    []
+  );
+
+  const refreshWorkspaceData = useCallback(async () => {
+    try {
+      const data = await apiFetch<any>('/api/bootstrap');
+      if (Array.isArray(data.registeredUsers)) setRegisteredUsers(data.registeredUsers);
+      if (Array.isArray(data.teachers)) setTeachers(data.teachers);
+      if (Array.isArray(data.students)) setStudents(data.students);
+      if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments);
+      if (Array.isArray(data.subjects)) setSubjects(data.subjects);
+      if (Array.isArray(data.routines)) setRoutines(data.routines);
+      if (Array.isArray(data.examSchedules)) setExamSchedules(data.examSchedules);
+      if (Array.isArray(data.notices)) setNotices(data.notices);
+      if (Array.isArray(data.assignments)) setAssignments(data.assignments);
+      if (Array.isArray(data.submissions)) setSubmissions(data.submissions);
+      if (Array.isArray(data.materials)) setMaterials(data.materials);
+      if (Array.isArray(data.attendanceRecords)) setAttendanceRecords(data.attendanceRecords);
+      if (Array.isArray(data.results)) setResults(data.results);
+      if (Array.isArray(data.fees)) setFees(data.fees);
+      if (Array.isArray(data.leaveRequests)) setLeaveRequests(data.leaveRequests);
+      if (Array.isArray(data.events)) setEvents(data.events);
+      if (Array.isArray(data.messages)) setMessages(data.messages);
+      if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+      if (Array.isArray(data.systemLogs)) setSystemLogs(data.systemLogs);
+      if (data.systemSettings && Object.keys(data.systemSettings).length > 0) {
+        setSystemSettings(prev => ({ ...prev, ...data.systemSettings }));
+      }
+      if (data.currentUser) {
+        currentUserUidRef.current = data.currentUser.id;
+        setRole(data.currentUser.role);
+        syncActiveProfilesFromUser(data.currentUser, data.students || [], data.teachers || []);
+      }
+    } catch (err: any) {
+      if (err?.status === 401 || err?.status === 403) {
+        setIsAuthenticated(false);
+        currentUserUidRef.current = null;
+      } else {
+        console.warn('Could not sync workspace data:', err?.message || err);
+      }
+    }
+  }, [syncActiveProfilesFromUser]);
+
+  // Initial session check + public faculty directory preload on mount
+  useEffect(() => {
+    let mounted = true;
+    const bootstrapSession = async () => {
+      try {
+        const [meRes, dirRes] = await Promise.allSettled([
+          apiFetch<{ authenticated: boolean; user: RegisteredUser | null }>('/api/auth/me'),
+          apiFetch<{ teachers: TeacherProfile[]; staffUsers: any[]; systemSettings: any }>('/api/public/directory')
+        ]);
+
+        if (!mounted) return;
+
+        if (dirRes.status === 'fulfilled' && dirRes.value) {
+          if (Array.isArray(dirRes.value.teachers)) {
+            setTeachers(dirRes.value.teachers);
+          }
+          if (dirRes.value.systemSettings) {
+            setSystemSettings(prev => ({ ...prev, ...dirRes.value.systemSettings }));
+          }
+        }
+
+        if (meRes.status === 'fulfilled' && meRes.value?.authenticated && meRes.value.user) {
+          const authUser = meRes.value.user;
+          currentUserUidRef.current = authUser.id;
+          setRole(authUser.role);
+          setActiveTab(getDefaultTabForRole(authUser.role));
+          setIsAuthenticated(true);
+          await refreshWorkspaceData();
+        } else {
+          setIsAuthenticated(false);
+        }
+      } catch {
+        if (mounted) setIsAuthenticated(false);
+      } finally {
+        if (mounted) setIsAuthChecking(false);
+      }
+    };
+
+    bootstrapSession();
+    return () => {
+      mounted = false;
+    };
+  }, [refreshWorkspaceData]);
+
+  // Live cross-user synchronization while authenticated (8s polling + window focus)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshWorkspaceData();
+      }
+    }, 8000);
+
+    const handleFocus = () => {
+      refreshWorkspaceData();
+    };
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [isAuthenticated, refreshWorkspaceData]);
+
+  // ==================== AUTH ACTIONS ====================
+  const login = async (
+    selectedRole: UserRole,
+    identifier: string,
+    pass: string
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!identifier || !identifier.trim()) {
+      return {
+        success: false,
+        message:
+          language === 'BN'
+            ? 'অনুগ্রহ করে আপনার রোল নম্বর অথবা ইমেইল এড্রেস লিখুন।'
+            : 'Please enter your Roll Number or Email address.'
+      };
+    }
+    if (!pass || !pass.trim()) {
+      return {
+        success: false,
+        message:
+          language === 'BN'
+            ? 'অনুগ্রহ করে পাসওয়ার্ড প্রদান করুন।'
+            : 'Please enter your password.'
+      };
+    }
+
+    try {
+      const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          role: selectedRole,
+          identifier: identifier.trim(),
+          password: pass.trim()
+        })
+      });
+
+      if (res.authenticated && res.user) {
+        currentUserUidRef.current = res.user.id;
+        setRole(res.user.role);
+        setActiveTab(getDefaultTabForRole(res.user.role));
+        setIsAuthenticated(true);
+        await refreshWorkspaceData();
+        return {
+          success: true,
+          message:
+            language === 'BN'
+              ? `স্বাগতম ${res.user.name}! লগইন সফল হয়েছে।`
+              : `Welcome ${res.user.name}! Login successful.`
+        };
+      }
+      return {
+        success: false,
+        message: language === 'BN' ? 'লগইন সম্পন্ন করা যায়নি।' : 'Could not complete login.'
+      };
+    } catch (err: any) {
+      if (err?.code === 'ACCOUNT_SUSPENDED') {
+        return {
+          success: false,
+          message:
+            language === 'BN'
+              ? 'আপনার অ্যাকাউন্টটি সাময়িকভাবে স্থগিত করা হয়েছে। প্রশাসনের সাথে যোগাযোগ করুন।'
+              : 'Your account has been suspended. Please contact the administrator.'
+        };
+      }
+      if (err?.code === 'INVALID_PASSWORD') {
+        return {
+          success: false,
+          message:
+            language === 'BN'
+              ? 'ভুল পাসওয়ার্ড! সঠিক পাসওয়ার্ড দিয়ে আবার চেষ্টা করুন।'
+              : 'Invalid password! Please check your credentials and try again.'
+        };
+      }
+      return {
+        success: false,
+        message:
+          language === 'BN'
+            ? `"${identifier}" নামে কোনো নিবন্ধিত অ্যাকাউন্ট পাওয়া যায়নি অথবা তথ্য সঠিক নয়।`
+            : err?.message || `No registered account found for "${identifier}".`
+      };
+    }
+  };
+
+  const loginWithGoogle = async (googleUser: {
+    idToken: string;
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+    photoURL: string | null;
+  }) => {
+    const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({
+        idToken: googleUser.idToken,
+        uid: googleUser.uid,
+        email: googleUser.email,
+        displayName: googleUser.displayName,
+        photoURL: googleUser.photoURL
+      })
+    });
+
+    if (res.authenticated && res.user) {
+      currentUserUidRef.current = res.user.id;
+      setRole(res.user.role);
+      setActiveTab(getDefaultTabForRole(res.user.role));
+      setIsAuthenticated(true);
+      await refreshWorkspaceData();
+    }
+  };
+
+  const registerViaApi = async (
+    payload: Record<string, any>,
+    successMessageBn: string
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      if (res.authenticated && res.user) {
+        currentUserUidRef.current = res.user.id;
+        setRole(res.user.role);
+        setActiveTab(getDefaultTabForRole(res.user.role));
+        setIsAuthenticated(true);
+        await refreshWorkspaceData();
+        return { success: true, message: successMessageBn };
+      }
+      return { success: false, message: 'রেজিস্ট্রেশন সম্পন্ন করা যায়নি।' };
+    } catch (err: any) {
+      if (err?.code === 'DUPLICATE_USER') {
+        return {
+          success: false,
+          message:
+            language === 'BN'
+              ? 'এই ইমেইল বা রোল নম্বর দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট তৈরি করা আছে!'
+              : 'An account with this email or roll number already exists!'
+        };
+      }
+      return { success: false, message: err?.message || 'Registration failed.' };
+    }
+  };
+
+  const registerStudent = async (data: {
+    name: string;
+    rollNumber: string;
+    email: string;
+    department: string;
+    semester: string;
+    password: string;
+    avatar?: string;
+  }) => {
+    if (!data.name || !data.rollNumber || !data.email || !data.password) {
+      return { success: false, message: 'অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন।' };
+    }
+    return registerViaApi(
+      {
+        role: 'STUDENT',
+        name: data.name,
+        rollNumber: data.rollNumber,
+        email: data.email,
+        department: data.department,
+        semester: data.semester,
+        password: data.password,
+        avatar: data.avatar
+      },
+      `শিক্ষার্থী অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! স্বাগতম ${data.name}।`
+    );
+  };
+
+  const registerTeacher = async (data: {
+    name: string;
+    email: string;
+    designation: string;
+    department: string;
+    phone: string;
+    password: string;
+    avatar?: string;
+  }) => {
+    if (!data.name || !data.email || !data.password) {
+      return { success: false, message: 'অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন।' };
+    }
+    return registerViaApi(
+      {
+        role: 'TEACHER',
+        name: data.name,
+        email: data.email,
+        designation: data.designation,
+        department: data.department,
+        phone: data.phone,
+        password: data.password,
+        avatar: data.avatar
+      },
+      `শিক্ষক অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! স্বাগতম ${data.name}।`
+    );
+  };
+
+  const registerAdmin = async (data: {
+    name: string;
+    email: string;
+    adminKey: string;
+    password: string;
+    avatar?: string;
+  }) => {
+    if (!data.name || !data.email || !data.password) {
+      return { success: false, message: 'অনুগ্রহ করে নাম, ইমেইল ও পাসওয়ার্ড প্রদান করুন।' };
+    }
+    return registerViaApi(
+      {
+        role: 'ADMIN',
+        name: data.name,
+        email: data.email,
+        adminKey: data.adminKey,
+        password: data.password,
+        avatar: data.avatar
+      },
+      'মাস্টার অ্যাডমিন অ্যাকাউন্ট তৈরি সম্পন্ন হয়েছে!'
+    );
+  };
+
+  const registerPrincipal = async (data: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    avatar?: string;
+  }) => {
+    if (!data.name || !data.email || !data.password) {
+      return { success: false, message: 'অনুগ্রহ করে নাম, ইমেইল ও পাসওয়ার্ড প্রদান করুন।' };
+    }
+    return registerViaApi(
+      {
+        role: 'PRINCIPAL',
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        password: data.password,
+        avatar: data.avatar
+      },
+      'অধ্যক্ষ অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!'
+    );
+  };
+
+  const registerHOD = async (data: {
+    name: string;
+    email: string;
+    department: string;
+    password: string;
+    avatar?: string;
+  }) => {
+    if (!data.name || !data.email || !data.password) {
+      return { success: false, message: 'অনুগ্রহ করে সকল তথ্য পূরণ করুন।' };
+    }
+    return registerViaApi(
+      {
+        role: 'HOD',
+        name: data.name,
+        email: data.email,
+        department: data.department,
+        password: data.password,
+        avatar: data.avatar
+      },
+      `বিভাগীয় প্রধান (HOD) অ্যাকাউন্ট তৈরি হয়েছে! স্বাগতম ${data.name}।`
+    );
+  };
+
+  const logout = async () => {
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+    } catch {}
+    currentUserUidRef.current = null;
+    setIsAuthenticated(false);
+    setCurrentStudent(DEFAULT_EMPTY_STUDENT);
+    setCurrentTeacher(DEFAULT_EMPTY_TEACHER);
+    setPrincipalUser(DEFAULT_EMPTY_PRINCIPAL);
+    setAdminUser(DEFAULT_EMPTY_ADMIN);
+    setHodUser(DEFAULT_EMPTY_HOD);
+  };
+
+  // ==================== SYSTEM SETTINGS & USER MANAGEMENT ====================
+  const updateSystemSettings = (newSettings: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => {
+    setSystemSettings(prev => ({ ...prev, ...newSettings }));
+    apiFetch('/api/settings', {
+      method: 'POST',
+      body: JSON.stringify(newSettings)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB settings sync error:', e));
+  };
+
+  const toggleFeature = (featureKey: keyof typeof DEFAULT_SYSTEM_SETTINGS) => {
+    const nextVal = !systemSettings[featureKey];
+    updateSystemSettings({ [featureKey]: nextVal });
+  };
+
+  const updateUserRole = (userId: string, newRole: UserRole) => {
+    setRegisteredUsers(prev => prev.map(u => (u.id === userId ? { ...u, role: newRole } : u)));
+    apiFetch(`/api/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role: newRole })
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB role update error:', e));
+  };
+
+  const toggleUserStatus = (userId: string) => {
+    setRegisteredUsers(prev =>
+      prev.map(u =>
+        u.id === userId ? { ...u, status: u.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED' } : u
+      )
+    );
+    apiFetch(`/api/users/${encodeURIComponent(userId)}/status`, { method: 'PATCH' })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB status update error:', e));
+  };
+
+  const resetUserPassword = (userId: string, newPass: string) => {
+    apiFetch(`/api/users/${encodeURIComponent(userId)}/password`, {
+      method: 'PATCH',
+      body: JSON.stringify({ password: newPass })
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB password reset error:', e));
+  };
+
+  const resetToDemoData = async () => {
+    try {
+      await apiFetch('/api/system/reset', { method: 'POST' });
+    } catch (e) {
+      console.warn('Reset error:', e);
+    }
+    setRegisteredUsers([]);
+    setStudents([]);
+    setTeachers([]);
+    setNotices([]);
+    setRoutines([]);
+    setAssignments([]);
+    setSubmissions([]);
+    setMaterials([]);
+    setAttendanceRecords([]);
+    setResults([]);
+    setFees([]);
+    setLeaveRequests([]);
+    setEvents([]);
+    setMessages([]);
+    setNotifications([]);
+    setSystemLogs([]);
+    setAdminUser(DEFAULT_EMPTY_ADMIN);
+    setPrincipalUser(DEFAULT_EMPTY_PRINCIPAL);
+    setHodUser(DEFAULT_EMPTY_HOD);
+    setCurrentStudent(DEFAULT_EMPTY_STUDENT);
+    setCurrentTeacher(DEFAULT_EMPTY_TEACHER);
+    setIsAuthenticated(false);
+    setSystemSettings(DEFAULT_SYSTEM_SETTINGS);
+  };
+
+  const exportUsersExcel = () => exportRegisteredUsersExcel(registeredUsers);
+  const exportUsersPDF = () => exportRegisteredUsersPDF(registeredUsers);
+  const downloadSlipPDF = (userObj: any) => downloadRegistrationSlipPDF(userObj);
+
+  const deleteRegisteredUser = (id: string) => {
+    const target = registeredUsers.find(u => u.id === id);
+    setRegisteredUsers(prev => prev.filter(u => u.id !== id));
+
+    apiFetch(`/api/users/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => console.warn(e));
+
+    if (target) {
+      if (target.role === 'TEACHER' || target.teacherId) {
+        setTeachers(prev => prev.filter(t => t.userId !== id && t.email.toLowerCase() !== target.email.toLowerCase()));
+        if (target.teacherId) {
+          apiFetch(`/api/teachers/${encodeURIComponent(target.teacherId)}`, { method: 'DELETE' }).catch(e =>
+            console.warn(e)
+          );
+        }
+      }
+      if (target.role === 'STUDENT' || target.studentId) {
+        setStudents(prev => prev.filter(s => s.userId !== id && s.email.toLowerCase() !== target.email.toLowerCase()));
+        if (target.studentId) {
+          apiFetch(`/api/students/${encodeURIComponent(target.studentId)}`, { method: 'DELETE' }).catch(e =>
+            console.warn(e)
+          );
+        }
+      }
+    }
+  };
+
+  // ==================== STUDENT CRUD ====================
+  const addStudent = (stData: Omit<StudentProfile, 'id'>) => {
+    const nowTs = Date.now();
+    const newId = `std-${nowTs}`;
+    const newUserId = stData.userId || `u-std-${nowTs}`;
+    const newStudent: StudentProfile = {
+      ...stData,
+      id: newId,
+      userId: newUserId
+    };
+    setStudents(prev => [newStudent, ...prev]);
+
+    apiFetch('/api/students', {
+      method: 'POST',
+      body: JSON.stringify(newStudent)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB student save error:', e));
+  };
+
+  const updateStudent = (updated: StudentProfile) => {
+    setStudents(prev => prev.map(s => (s.id === updated.id ? updated : s)));
+    apiFetch('/api/students', {
+      method: 'POST',
+      body: JSON.stringify(updated)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB student update error:', e));
+  };
+
+  const deleteStudent = (id: string) => {
+    const target = students.find(s => s.id === id);
+    setStudents(prev => prev.filter(s => s.id !== id));
+    apiFetch(`/api/students/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => console.warn(e));
+    if (target?.userId) {
+      apiFetch(`/api/users/${encodeURIComponent(target.userId)}`, { method: 'DELETE' })
+        .then(() => refreshWorkspaceData())
+        .catch(e => console.warn(e));
+    }
+  };
+
+  // ==================== TEACHER CRUD ====================
+  const addTeacher = (tchData: Omit<TeacherProfile, 'id'> & { password?: string }) => {
+    const nowTs = Date.now();
+    const newId = `tch-${nowTs}`;
+    const newUserId = tchData.userId || `u-tch-${nowTs}`;
+    const newTeacher: TeacherProfile = {
+      ...tchData,
+      id: newId,
+      userId: newUserId
+    };
+    setTeachers(prev => [newTeacher, ...prev]);
+
+    if (newTeacher.isPrincipal) setPrincipalUser(newTeacher);
+    if (newTeacher.isHOD) setHodUser(newTeacher);
+
+    apiFetch('/api/teachers', {
+      method: 'POST',
+      body: JSON.stringify(newTeacher)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB teacher save error:', e));
+  };
+
+  const updateTeacher = (updated: TeacherProfile & { password?: string }) => {
+    setTeachers(prev => prev.map(t => (t.id === updated.id ? updated : t)));
+    if (updated.isPrincipal || updated.id === principalUser.id) {
+      setPrincipalUser(prev => ({ ...prev, ...updated }));
+    }
+    if (updated.isHOD || updated.id === hodUser.id) {
+      setHodUser(prev => ({ ...prev, ...updated }));
+    }
+
+    apiFetch('/api/teachers', {
+      method: 'POST',
+      body: JSON.stringify(updated)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB teacher update error:', e));
+  };
+
+  const deleteTeacher = (id: string) => {
+    const target = teachers.find(t => t.id === id);
+    setTeachers(prev => prev.filter(t => t.id !== id));
+    apiFetch(`/api/teachers/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => console.warn(e));
+    if (target?.userId) {
+      apiFetch(`/api/users/${encodeURIComponent(target.userId)}`, { method: 'DELETE' })
+        .then(() => refreshWorkspaceData())
+        .catch(e => console.warn(e));
+    }
+  };
+
+  // ==================== NOTICES ====================
+  const addNotice = (ntc: Omit<Notice, 'id' | 'publishDate'>) => {
+    const newNotice: Notice = {
+      ...ntc,
+      id: `ntc-${Date.now()}`,
+      publishDate: new Date().toISOString().split('T')[0]
+    };
+    setNotices(prev => [newNotice, ...prev]);
+    apiFetch('/api/notices', {
+      method: 'POST',
+      body: JSON.stringify(newNotice)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB notice save error:', e));
+  };
+
+  const deleteNotice = (id: string) => {
+    setNotices(prev => prev.filter(n => n.id !== id));
+    apiFetch(`/api/notices/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => console.warn(e));
+  };
+
+  // ==================== ASSIGNMENTS & SUBMISSIONS ====================
+  const addAssignment = (asg: Omit<Assignment, 'id' | 'createdAt'>) => {
+    const newAsg: Assignment = {
+      ...asg,
+      id: `asg-${Date.now()}`,
+      createdAt: new Date().toISOString().split('T')[0]
+    };
+    setAssignments(prev => [newAsg, ...prev]);
+    apiFetch('/api/assignments', {
+      method: 'POST',
+      body: JSON.stringify(newAsg)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB assignment save error:', e));
+  };
+
+  const submitAssignment = (assignmentId: string, fileName: string) => {
+    const newSubmission: AssignmentSubmission = {
+      id: `subm-${Date.now()}`,
+      assignmentId,
+      studentId: currentStudent.id,
+      studentName: currentStudent.name,
+      rollNumber: currentStudent.rollNumber,
+      submittedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      fileName,
+      fileSize: '1.5 MB',
+      fileUrl: '#',
+      status: 'SUBMITTED'
+    };
+    setSubmissions(prev => [newSubmission, ...prev]);
+    apiFetch('/api/submissions', {
+      method: 'POST',
+      body: JSON.stringify(newSubmission)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB submission save error:', e));
+  };
+
+  const gradeSubmission = (submissionId: string, marks: number, feedback: string) => {
+    setSubmissions(prev =>
+      prev.map(sub =>
+        sub.id === submissionId
+          ? { ...sub, marksObtained: marks, teacherFeedback: feedback, status: 'GRADED' }
+          : sub
+      )
+    );
+    apiFetch(`/api/submissions/${encodeURIComponent(submissionId)}/grade`, {
+      method: 'PATCH',
+      body: JSON.stringify({ marksObtained: marks, teacherFeedback: feedback })
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB grade submission error:', e));
+  };
+
+  // ==================== STUDY MATERIALS ====================
+  const addMaterial = (matData: Omit<StudyMaterial, 'id' | 'uploadedAt'>) => {
+    const newMat: StudyMaterial = {
+      ...matData,
+      id: `mat-${Date.now()}`,
+      uploadedAt: new Date().toISOString().split('T')[0]
+    };
+    setMaterials(prev => [newMat, ...prev]);
+    apiFetch('/api/materials', {
+      method: 'POST',
+      body: JSON.stringify(newMat)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB material save error:', e));
+  };
+
+  const deleteMaterial = (id: string) => {
+    setMaterials(prev => prev.filter(m => m.id !== id));
+    apiFetch(`/api/materials/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => console.warn(e));
+  };
+
+  // ==================== ATTENDANCE ====================
+  const addAttendance = (records: Omit<AttendanceRecord, 'id'>[]) => {
+    const now = Date.now();
+    const newRecords: AttendanceRecord[] = records.map((r, idx) => ({
+      ...r,
+      id: `att-${now}-${idx}`
+    }));
+    setAttendanceRecords(prev => [...newRecords, ...prev]);
+    apiFetch('/api/attendance', {
+      method: 'POST',
+      body: JSON.stringify(newRecords)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB attendance save error:', e));
+  };
+
+  // ==================== LEAVE REQUESTS ====================
+  const addLeaveRequest = (req: Omit<LeaveRequest, 'id' | 'status' | 'appliedDate'>) => {
+    const newReq: LeaveRequest = {
+      ...req,
+      id: `lv-${Date.now()}`,
+      status: 'PENDING',
+      appliedDate: new Date().toISOString().split('T')[0]
+    };
+    setLeaveRequests(prev => [newReq, ...prev]);
+    apiFetch('/api/leaves', {
+      method: 'POST',
+      body: JSON.stringify(newReq)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB leave submit error:', e));
+  };
+
+  const updateLeaveStatus = (id: string, status: 'APPROVED' | 'REJECTED', remark?: string) => {
+    setLeaveRequests(prev =>
+      prev.map(l => (l.id === id ? { ...l, status, adminRemark: remark } : l))
+    );
+    apiFetch(`/api/leaves/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, remark })
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB leave status error:', e));
+  };
+
+  // ==================== CHAT & NOTIFICATIONS ====================
+  const sendChatMessage = (receiverId: string, messageText: string) => {
+    const sender =
+      role === 'ADMIN'
+        ? adminUser
+        : role === 'PRINCIPAL'
+        ? principalUser
+        : role === 'HOD'
+        ? hodUser
+        : role === 'TEACHER'
+        ? currentTeacher
+        : currentStudent;
+
+    const newMsg: ChatMessage = {
+      id: `msg-${Date.now()}`,
+      senderId: sender.id,
+      senderName: sender.name,
+      senderAvatar: sender.avatar,
+      senderRole: role,
+      receiverId,
+      message: messageText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      read: true
+    };
+    setMessages(prev => [...prev, newMsg]);
+    apiFetch('/api/messages', {
+      method: 'POST',
+      body: JSON.stringify(newMsg)
+    }).catch(e => console.warn('DB chat save error:', e));
+  };
+
+  const markNotificationRead = (id: string) => {
+    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
+    apiFetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }).catch(e => console.warn(e));
+  };
+
+  const clearAllNotifications = () => {
+    setNotifications([]);
+    apiFetch('/api/notifications', { method: 'DELETE' }).catch(e => console.warn(e));
+  };
+
+  const sendPushNotification = (title: string, message: string, targetRole: 'ALL' | 'STUDENT' | 'TEACHER') => {
+    const newNotif: NotificationItem = {
+      id: `notif-${Date.now()}`,
+      title,
+      message: `[Broadcast - ${targetRole}] ${message}`,
+      type: 'general',
+      timestamp: 'Just now',
+      read: false
+    };
+    setNotifications(prev => [newNotif, ...prev]);
+    apiFetch('/api/notifications/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({ title, message: newNotif.message, targetRole })
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB broadcast error:', e));
+  };
+
+  // ==================== FEES, ROUTINES & SELF PROFILE ====================
+  const payFee = (feeId: string) => {
+    setFees(prev =>
+      prev.map(f =>
+        f.id === feeId
+          ? {
+              ...f,
+              status: 'PAID',
+              paidDate: new Date().toISOString().split('T')[0],
+              receiptNo: `RCP-2026-${Math.floor(1000 + Math.random() * 9000)}`
+            }
+          : f
+      )
+    );
+    apiFetch(`/api/fees/${encodeURIComponent(feeId)}/pay`, { method: 'PATCH' })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB fee payment error:', e));
+  };
+
+  const addRoutineItem = (item: Omit<RoutineItem, 'id'>) => {
+    const newItem: RoutineItem = {
+      ...item,
+      id: `rt-${Date.now()}`
+    };
+    setRoutines(prev => [...prev, newItem]);
+    apiFetch('/api/routines', {
+      method: 'POST',
+      body: JSON.stringify(newItem)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB routine save error:', e));
+  };
+
+  const updateUserProfile = (data: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+    department?: string;
+    semester?: string;
+    designation?: string;
+    qualification?: string;
+    officeRoom?: string;
+    officeHours?: string;
+    biography?: string;
+    avatar?: string;
+    guardianName?: string;
+    guardianPhone?: string;
+    rollNumber?: string;
+  }) => {
+    if (role === 'STUDENT') {
+      const updatedStudent: StudentProfile = { ...currentStudent, ...data };
+      setCurrentStudent(updatedStudent);
+      setStudents(prev => prev.map(s => (s.id === updatedStudent.id ? updatedStudent : s)));
+    } else if (role === 'TEACHER') {
+      const updatedTeacher: TeacherProfile = { ...currentTeacher, ...data };
+      setCurrentTeacher(updatedTeacher);
+      setTeachers(prev => prev.map(t => (t.id === updatedTeacher.id ? updatedTeacher : t)));
+    } else if (role === 'HOD') {
+      setHodUser(prev => ({ ...prev, ...data }));
+    } else if (role === 'PRINCIPAL') {
+      setPrincipalUser(prev => ({ ...prev, ...data }));
+    } else if (role === 'ADMIN') {
+      setAdminUser(prev => ({ ...prev, ...data }));
+    }
+
+    apiFetch('/api/profile', {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    })
+      .then(() => refreshWorkspaceData())
+      .catch(e => console.warn('DB profile update error:', e));
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        role,
+        setRole,
+        isAuthenticated,
+        isAuthChecking,
+        activeTab,
+        setActiveTab,
+        theme,
+        toggleTheme,
+        language,
+        setLanguage,
+        registeredUsers,
+        login,
+        loginWithGoogle,
+        registerStudent,
+        registerTeacher,
+        registerAdmin,
+        registerPrincipal,
+        registerHOD,
+        deleteRegisteredUser,
+        updateUserRole,
+        toggleUserStatus,
+        resetUserPassword,
+        exportUsersExcel,
+        exportUsersPDF,
+        downloadSlipPDF,
+        logout,
+        refreshWorkspaceData,
+        systemSettings,
+        updateSystemSettings,
+        toggleFeature,
+        resetToDemoData,
+        departments,
+        teachers,
+        students,
+        subjects,
+        routines,
+        examSchedules,
+        notices,
+        assignments,
+        submissions,
+        materials,
+        attendanceRecords,
+        results,
+        fees,
+        leaveRequests,
+        events,
+        messages,
+        notifications,
+        systemLogs,
+        currentStudent,
+        currentTeacher,
+        principalUser,
+        adminUser,
+        hodUser,
+        addStudent,
+        updateStudent,
+        deleteStudent,
+        addTeacher,
+        updateTeacher,
+        deleteTeacher,
+        addNotice,
+        deleteNotice,
+        addAssignment,
+        submitAssignment,
+        gradeSubmission,
+        addMaterial,
+        deleteMaterial,
+        addAttendance,
+        addLeaveRequest,
+        updateLeaveStatus,
+        sendChatMessage,
+        markNotificationRead,
+        clearAllNotifications,
+        sendPushNotification,
+        payFee,
+        addRoutineItem,
+        updateUserProfile,
+        isSearchOpen,
+        setIsSearchOpen,
+        isQRModalOpen,
+        setIsQRModalOpen,
+        isNotifOpen,
+        setIsNotifOpen,
+        colorMode,
+        setColorMode,
+        accentColor,
+        setAccentColor,
+        isBN,
+        l,
+        t,
+        searchQuery,
+        setSearchQuery
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+};
