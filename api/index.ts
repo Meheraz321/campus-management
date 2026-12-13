@@ -1,72 +1,72 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
-import { initMongoDb, getActiveDatabaseType, getMongoNotice } from '../src/db/mongo';
+import { initMongoDb, getActiveDatabaseType, getMongoNotice } from './db/mongo';
 import {
-  verifyPassword,
-  isPasswordHashed,
-  sanitizeUser,
-  signSessionToken,
-  getSessionFromRequest,
-  setSessionCookie,
-  clearSessionCookie,
-} from '../src/db/auth';
-import { adminAuth } from '../src/lib/firebase-admin';
+    verifyPassword,
+    isPasswordHashed,
+    sanitizeUser,
+    signSessionToken,
+    getSessionFromRequest,
+    setSessionCookie,
+    clearSessionCookie,
+} from './db/auth';
+import { adminAuth } from './lib/firebase-admin';
 import {
-  getAllUsers,
-  getUserByUid,
-  findUserByLogin,
-  findUserByEmailOrIdentifier,
-  upsertUser,
-  deleteUserRecord,
-  getAllTeachers,
-  upsertTeacher,
-  deleteTeacherRecord,
-  getAllStudents,
-  upsertStudent,
-  deleteStudentRecord,
-  getAllDepartments,
-  upsertDepartment,
-  getAllSubjects,
-  upsertSubject,
-  deleteSubjectRecord,
-  getAllRoutines,
-  upsertRoutine,
-  deleteRoutineRecord,
-  getAllExamSchedules,
-  upsertExamSchedule,
-  getAllNotices,
-  upsertNotice,
-  deleteNoticeRecord,
-  getAllAssignments,
-  upsertAssignment,
-  deleteAssignmentRecord,
-  getAllSubmissions,
-  upsertSubmission,
-  getAllStudyMaterials,
-  upsertStudyMaterial,
-  deleteStudyMaterialRecord,
-  getAllAttendance,
-  saveAttendanceRecords,
-  getAllResults,
-  upsertResult,
-  getAllFees,
-  upsertFee,
-  getAllLeaveRequests,
-  upsertLeaveRequest,
-  getAllEvents,
-  upsertEvent,
-  deleteEventRecord,
-  getAllChatMessages,
-  upsertChatMessage,
-  getAllNotifications,
-  upsertNotification,
-  clearAllNotificationsRecord,
-  getAllSystemLogs,
-  insertSystemLog,
-  getSystemSettingsRecord,
-  upsertSystemSettings,
-  resetAllDatabaseData,
-} from '../src/db/queries';
+    getAllUsers,
+    getUserByUid,
+    findUserByLogin,
+    findUserByEmailOrIdentifier,
+    upsertUser,
+    deleteUserRecord,
+    getAllTeachers,
+    upsertTeacher,
+    deleteTeacherRecord,
+    getAllStudents,
+    upsertStudent,
+    deleteStudentRecord,
+    getAllDepartments,
+    upsertDepartment,
+    getAllSubjects,
+    upsertSubject,
+    deleteSubjectRecord,
+    getAllRoutines,
+    upsertRoutine,
+    deleteRoutineRecord,
+    getAllExamSchedules,
+    upsertExamSchedule,
+    getAllNotices,
+    upsertNotice,
+    deleteNoticeRecord,
+    getAllAssignments,
+    upsertAssignment,
+    deleteAssignmentRecord,
+    getAllSubmissions,
+    upsertSubmission,
+    getAllStudyMaterials,
+    upsertStudyMaterial,
+    deleteStudyMaterialRecord,
+    getAllAttendance,
+    saveAttendanceRecords,
+    getAllResults,
+    upsertResult,
+    getAllFees,
+    upsertFee,
+    getAllLeaveRequests,
+    upsertLeaveRequest,
+    getAllEvents,
+    upsertEvent,
+    deleteEventRecord,
+    getAllChatMessages,
+    upsertChatMessage,
+    getAllNotifications,
+    upsertNotification,
+    clearAllNotificationsRecord,
+    getAllSystemLogs,
+    insertSystemLog,
+    getSystemSettingsRecord,
+    upsertSystemSettings,
+    resetAllDatabaseData,
+} from './db/queries';
 
 interface AuthenticatedRequest extends Request {
     authUser?: any;
@@ -207,8 +207,12 @@ app.set('trust proxy', 1);
 
 app.use(express.json({ limit: '50mb' }));
 app.use(async (_req, _res, next) => {
-    await initMongoDb();
-    next();
+    try {
+        await initMongoDb();
+        next();
+    } catch (err) {
+        next(err);
+    }
 });
 app.use('/api', requireSameOriginOrAjax);
 
