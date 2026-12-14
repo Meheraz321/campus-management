@@ -503,6 +503,7 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
 
         let decoded: { uid: string; email?: string; name?: string; picture?: string };
         try {
+            const adminAuth = await getAdminAuth();
             decoded = await adminAuth.verifyIdToken(idToken);
         } catch {
             return res.status(401).json({ error: 'Invalid or expired Google sign-in token' });
