@@ -10,7 +10,7 @@ import {
     setSessionCookie,
     clearSessionCookie,
 } from './db/auth.js';
-import { adminAuth } from './lib/firebase-admin.js';
+// import { adminAuth } from './lib/firebase-admin.js';
 import {
     getAllUsers,
     getUserByUid,
@@ -67,6 +67,11 @@ import {
     upsertSystemSettings,
     resetAllDatabaseData,
 } from './db/queries.js';
+
+async function getAdminAuth() {
+    const mod = await import('./lib/firebase-admin.js');
+    return mod.adminAuth;
+}
 
 interface AuthenticatedRequest extends Request {
     authUser?: any;
