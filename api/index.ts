@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
-import { initMongoDb, getActiveDatabaseType, getMongoNotice } from './db/mongo';
+import { initMongoDb, getActiveDatabaseType, getMongoNotice } from './db/mongo.js';
 import {
     verifyPassword,
     isPasswordHashed,
@@ -9,8 +9,8 @@ import {
     getSessionFromRequest,
     setSessionCookie,
     clearSessionCookie,
-} from './db/auth';
-import { adminAuth } from './lib/firebase-admin';
+} from './db/auth.js';
+import { adminAuth } from './lib/firebase-admin.js';
 import {
     getAllUsers,
     getUserByUid,
@@ -66,7 +66,7 @@ import {
     getSystemSettingsRecord,
     upsertSystemSettings,
     resetAllDatabaseData,
-} from './db/queries';
+} from './db/queries.js';
 
 interface AuthenticatedRequest extends Request {
     authUser?: any;
