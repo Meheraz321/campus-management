@@ -11,8 +11,18 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 function getSessionSecret(): string {
   const envSecret = (process.env.SESSION_SECRET || '').trim();
   if (envSecret && envSecret.length >= 16) return envSecret;
+
+  // Fallback derived from project/deployment hints if SESSION_SECRET isn't set
+  const fallbackSeed =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.FIREBASE_PROJECT_ID ||
+    'campus-management-default-secret-key';
+
   if (!global._ephemeralSessionSecret) {
-    global._ephemeralSessionSecret = crypto.randomBytes(32).toString('hex');
+    global._ephemeralSessionSecret = crypto
+      .createHash('sha256')
+      .update(fallbackSeed)
+      .digest('hex');
   }
   return global._ephemeralSessionSecret;
 }
@@ -47,6 +57,7 @@ export function verifyPassword(password: string, stored?: string | null): boolea
   // Constant-time legacy plaintext check so existing DB accounts still work & upgrade cleanly
   const a = crypto.createHash('sha256').update(password).digest();
   const b = crypto.createHash('sha256').update(stored).digest();
+  if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
 
@@ -93,7 +104,9 @@ export function verifySessionToken(token?: string | null): SessionPayload | null
       return null;
     }
 
-    const parsed = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as SessionPayload;
+    const parsed = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8')
+    ) as SessionPayload;
     if (!parsed || typeof parsed.uid !== 'string' || typeof parsed.role !== 'string') {
       return null;
     }
@@ -132,34 +145,36 @@ export function getSessionFromRequest(req: Request): SessionPayload | null {
   return verifySessionToken(token);
 }
 
-export function setSessionCookie(req: Request, res: Response, token: string): void {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+function buildCookieOptions(req: Request, maxAge: number): string[] {
+  const protoHeader = req.headers['x-forwarded-proto'];
+  const isHttps =
+    req.secure ||
+    protoHeader === 'https' ||
+    (Array.isArray(protoHeader) && protoHeader.includes('https'));
+
   const parts = [
-    `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+    `${COOKIE_NAME}=${maxAge === 0 ? '' : '__TOKEN__'}`,
     'HttpOnly',
     'Path=/',
-    `Max-Age=${SESSION_MAX_AGE_SECONDS}`,
+    `Max-Age=${maxAge}`,
   ];
+
   if (isHttps) {
-    parts.push('SameSite=None', 'Secure', 'Partitioned');
+    parts.push('SameSite=None', 'Secure');
   } else {
     parts.push('SameSite=Lax');
   }
+  return parts;
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const parts = buildCookieOptions(req, SESSION_MAX_AGE_SECONDS).map((p) =>
+    p === `${COOKIE_NAME}=__TOKEN__` ? `${COOKIE_NAME}=${encodeURIComponent(token)}` : p
+  );
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
 export function clearSessionCookie(req: Request, res: Response): void {
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
-  const parts = [
-    `${COOKIE_NAME}=`,
-    'HttpOnly',
-    'Path=/',
-    'Max-Age=0',
-  ];
-  if (isHttps) {
-    parts.push('SameSite=None', 'Secure', 'Partitioned');
-  } else {
-    parts.push('SameSite=Lax');
-  }
+  const parts = buildCookieOptions(req, 0);
   res.setHeader('Set-Cookie', parts.join('; '));
 }

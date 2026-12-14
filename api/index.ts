@@ -68,9 +68,9 @@ import {
     resetAllDatabaseData,
 } from './db/queries.js';
 
-async function getAdminAuth() {
+async function getGoogleTokenVerifier() {
     const mod = await import('./lib/firebase-admin.js');
-    return mod.adminAuth;
+    return mod.verifyGoogleIdToken;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -503,8 +503,8 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
 
         let decoded: { uid: string; email?: string; name?: string; picture?: string };
         try {
-            const adminAuth = await getAdminAuth();
-            decoded = await adminAuth.verifyIdToken(idToken);
+            const verifyGoogleIdToken = await getGoogleTokenVerifier();
+            decoded = await verifyGoogleIdToken(idToken);
         } catch {
             return res.status(401).json({ error: 'Invalid or expired Google sign-in token' });
         }
