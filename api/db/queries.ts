@@ -1,4 +1,4 @@
-import { db } from '../index.ts';
+import { db } from './index.ts';
 import { getMongoDb } from './mongo.ts';
 import { hashPassword, isPasswordHashed, sanitizeUser } from './auth.ts';
 import {
