@@ -80,6 +80,11 @@ export interface TeacherProfile {
   avatar: string;
   designation: string;
   department: string;
+  departmentCode?: string;
+  category?: string;
+  role?: string;
+  isDepartmentHead?: boolean;
+  subjectSpecialty?: string;
   faculty?: string;
   bcsBatch?: string;
   officePhone?: string;

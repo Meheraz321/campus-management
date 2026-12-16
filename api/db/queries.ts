@@ -339,7 +339,7 @@ export async function upsertTeacher(data: any) {
     ? data.subjects
     : '[]';
 
-  const mongoPayload = {
+  const sqlPayload = {
     id: cleanId,
     userId: data.userId ?? null,
     name: asString(data.name),
@@ -358,11 +358,21 @@ export async function upsertTeacher(data: any) {
     experienceYears: Number(data.experienceYears) || 0,
     biography: data.biography ?? null,
     officeHours: data.officeHours ?? null,
-    subjects: Array.isArray(data.subjects) ? data.subjects : safeJsonParse<string[]>(subjectsStr, []),
+    subjects: subjectsStr,
     isPrincipal: Boolean(data.isPrincipal),
     isHOD: Boolean(data.isHOD),
     isAdmin: Boolean(data.isAdmin),
     speechText: data.speechText ?? null,
+  };
+
+  const mongoPayload = {
+    ...sqlPayload,
+    departmentCode: data.departmentCode ?? null,
+    category: data.category ?? null,
+    role: data.role ?? null,
+    isDepartmentHead: Boolean(data.isDepartmentHead ?? data.isHOD),
+    subjectSpecialty: data.subjectSpecialty ?? null,
+    subjects: Array.isArray(data.subjects) ? data.subjects : safeJsonParse<string[]>(subjectsStr, []),
   };
 
   const mongo = await getMongoDb();
@@ -374,7 +384,6 @@ export async function upsertTeacher(data: any) {
   }
 
   return withTransientRetry(async () => {
-    const sqlPayload = { ...mongoPayload, subjects: subjectsStr };
     const inserted = await db
       .insert(teachers)
       .values(sqlPayload)

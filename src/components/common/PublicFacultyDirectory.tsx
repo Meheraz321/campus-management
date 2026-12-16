@@ -37,13 +37,64 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
   const [selectedRank, setSelectedRank] = useState<string>('ALL');
   const [activeTeacherModal, setActiveTeacherModal] = useState<TeacherProfile | null>(null);
 
+  // Helper to match faculty member against a Department (supports Bengali names, English names, and codes like ET/EEE)
+  const matchesFacultyDepartment = (fac: TeacherProfile, dept: { code: string; name: string }): boolean => {
+    const fDept = (fac.department || '').trim().toLowerCase();
+    const fCode = (fac.departmentCode || '').trim().toUpperCase();
+    const dCode = (dept.code || '').trim().toUpperCase();
+    const dName = (dept.name || '').trim().toLowerCase();
+
+    if (fDept && dName && (fDept === dName || fDept.startsWith(dName) || dName.startsWith(fDept))) {
+      return true;
+    }
+
+    const normalizedFCode = fCode === 'ET' ? 'EEE' : fCode;
+    if (normalizedFCode && dCode && normalizedFCode === dCode) {
+      return true;
+    }
+
+    if (dCode === 'CST') {
+      return fDept.includes('computer') || fDept.includes('কম্পিউটার');
+    }
+    if (dCode === 'EEE') {
+      return fDept.includes('electrical') || fDept.includes('ইলেকট্রিক্যাল');
+    }
+    if (dCode === 'ENT') {
+      return fDept.includes('electronics') || fDept.includes('ইলেকট্রনিক্স');
+    }
+    if (dCode === 'TCT') {
+      return fDept.includes('telecommunication') || fDept.includes('টেলিকমিউনিকেশন');
+    }
+    if (dCode === 'NON-TECH') {
+      return (
+        fDept.includes('non-tech') ||
+        fDept.includes('নন-টেক') ||
+        ((fac.category || '').toUpperCase() === 'NON_TECH' && !fCode)
+      );
+    }
+    if (dCode === 'ADMIN') {
+      return (
+        fDept.includes('administration') ||
+        fDept.includes('প্রশাসন') ||
+        fDept.includes('academic in-charge') ||
+        Boolean(fac.isPrincipal) ||
+        (fac.role || '').toUpperCase() === 'PRINCIPAL' ||
+        (fac.category || '').toUpperCase() === 'ADMIN'
+      );
+    }
+    return false;
+  };
+
   // Helper function to assign hierarchy rank (1 to 6)
   const getHierarchyRank = (
     designation: string,
-    isPrincipal?: boolean
+    isPrincipal?: boolean,
+    facRole?: string,
+    isHOD?: boolean
   ): { rank: number; label: string; bgClass: string; textClass: string } => {
     const des = (designation || '').toLowerCase();
-    if (isPrincipal || des.includes('principal') || des.includes('vice chancellor')) {
+    const roleUpper = (facRole || '').toUpperCase();
+    if (isPrincipal || roleUpper === 'PRINCIPAL' || des.includes('principal') || des.includes('vice chancellor')) {
       return {
         rank: 1,
         label: isBN ? 'লেভেল ১: ক্যাম্পাস প্রিন্সিপাল' : 'Level 1: Campus Principal',
@@ -51,34 +102,66 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
         textClass: 'text-amber-700 dark:text-amber-300',
       };
     }
-    if (des.includes('head') || des.includes('hod') || des.includes('head of department')) {
+    if (
+      isHOD ||
+      roleUpper === 'HOD' ||
+      roleUpper === 'CI' ||
+      des.includes('chief instructor') ||
+      des.includes('head') ||
+      des.includes('hod')
+    ) {
       return {
         rank: 2,
-        label: isBN ? 'লেভেল ২: বিভাগীয় প্রধান (HOD)' : 'Level 2: Head of Department (HOD)',
+        label:
+          roleUpper === 'CI' || des.includes('chief instructor')
+            ? isBN
+              ? 'লেভেল ২: চিফ ইনস্ট্রাক্টর (CI)'
+              : 'Level 2: Chief Instructor (CI)'
+            : isBN
+              ? 'লেভেল ২: বিভাগীয় প্রধান (HOD)'
+              : 'Level 2: Head of Department (HOD)',
         bgClass: 'bg-purple-500/10 border-purple-500/30 dark:bg-purple-950/60',
         textClass: 'text-purple-700 dark:text-purple-300',
       };
     }
-    if (des.includes('professor') && !des.includes('associate') && !des.includes('assistant')) {
+    if ((des.includes('professor') && !des.includes('associate') && !des.includes('assistant')) || des.includes('senior instructor')) {
       return {
         rank: 3,
-        label: isBN ? 'লেভেল ৩: পূর্ণ অধ্যাপক' : 'Level 3: Full Professor',
+        label: des.includes('senior instructor')
+          ? isBN
+            ? 'লেভেল ৩: সিনিয়র ইনস্ট্রাক্টর'
+            : 'Level 3: Senior Instructor'
+          : isBN
+            ? 'লেভেল ৩: পূর্ণ অধ্যাপক'
+            : 'Level 3: Full Professor',
         bgClass: 'bg-indigo-500/10 border-indigo-500/30 dark:bg-indigo-950/60',
         textClass: 'text-indigo-700 dark:text-indigo-300',
       };
     }
-    if (des.includes('associate professor')) {
+    if (des.includes('associate professor') || (des.includes('instructor') && !des.includes('junior'))) {
       return {
         rank: 4,
-        label: isBN ? 'লেভেল ৪: সহযোগী অধ্যাপক' : 'Level 4: Associate Professor',
+        label: des.includes('instructor')
+          ? isBN
+            ? 'লেভেল ৪: ইনস্ট্রাক্টর (টেক)'
+            : 'Level 4: Instructor (Tech)'
+          : isBN
+            ? 'লেভেল ৪: সহযোগী অধ্যাপক'
+            : 'Level 4: Associate Professor',
         bgClass: 'bg-blue-500/10 border-blue-500/30 dark:bg-blue-950/60',
         textClass: 'text-blue-700 dark:text-blue-300',
       };
     }
-    if (des.includes('assistant professor')) {
+    if (des.includes('assistant professor') || des.includes('junior instructor')) {
       return {
         rank: 5,
-        label: isBN ? 'লেভেল ৫: সহকারী অধ্যাপক' : 'Level 5: Assistant Professor',
+        label: des.includes('junior instructor')
+          ? isBN
+            ? 'লেভেল ৫: জুনিয়র ইনস্ট্রাক্টর'
+            : 'Level 5: Junior Instructor'
+          : isBN
+            ? 'লেভেল ৫: সহকারী অধ্যাপক'
+            : 'Level 5: Assistant Professor',
         bgClass: 'bg-emerald-500/10 border-emerald-500/30 dark:bg-emerald-950/60',
         textClass: 'text-emerald-700 dark:text-emerald-300',
       };
@@ -135,8 +218,8 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
 
   // Sort faculty serially by hierarchy rank ascending (Level 1 Principal down to Level 6 Lecturers)
   const sortedFaculty = [...allFaculty].sort((a, b) => {
-    const rankA = getHierarchyRank(a.designation || '', Boolean(a.isPrincipal)).rank;
-    const rankB = getHierarchyRank(b.designation || '', Boolean(b.isPrincipal)).rank;
+    const rankA = getHierarchyRank(a.designation || '', Boolean(a.isPrincipal), a.role, Boolean(a.isHOD || a.isDepartmentHead)).rank;
+    const rankB = getHierarchyRank(b.designation || '', Boolean(b.isPrincipal), b.role, Boolean(b.isHOD || b.isDepartmentHead)).rank;
     if (rankA !== rankB) return rankA - rankB;
     return (a.name || '').localeCompare(b.name || '');
   });
@@ -144,23 +227,33 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
   // Filter faculty by search query, department, and rank level
   const filteredFaculty = sortedFaculty.filter(fac => {
     const dept = fac.department || '';
+    const selectedDeptObj = (departments || []).find(d => d.name === selectedDepartment || d.code === selectedDepartment);
     const matchesDept =
       selectedDepartment === 'ALL' ||
-      dept === selectedDepartment ||
-      dept.startsWith(selectedDepartment) ||
-      (selectedDepartment === 'প্রশাসন (Administration)' && dept === 'প্রশাসন');
+      (selectedDeptObj ? matchesFacultyDepartment(fac, selectedDeptObj) : dept === selectedDepartment);
 
-    const facRank = getHierarchyRank(fac.designation || '', Boolean(fac.isPrincipal)).rank;
+    const facRank = getHierarchyRank(
+      fac.designation || '',
+      Boolean(fac.isPrincipal),
+      fac.role,
+      Boolean(fac.isHOD || fac.isDepartmentHead)
+    ).rank;
     const matchesRank = selectedRank === 'ALL' || facRank === parseInt(selectedRank, 10);
 
     const q = (searchQuery || '').toLowerCase().trim();
-    const subjectsList = Array.isArray(fac.subjects) ? fac.subjects : [];
+    const subjectsList =
+      Array.isArray(fac.subjects) && fac.subjects.length > 0
+        ? fac.subjects
+        : fac.subjectSpecialty
+          ? [fac.subjectSpecialty]
+          : [];
 
     const matchesQuery =
       !q ||
       (fac.name || '').toLowerCase().includes(q) ||
       (fac.designation || '').toLowerCase().includes(q) ||
       dept.toLowerCase().includes(q) ||
+      (fac.departmentCode || '').toLowerCase().includes(q) ||
       (fac.qualification || '').toLowerCase().includes(q) ||
       (fac.email || '').toLowerCase().includes(q) ||
       subjectsList.some(s => String(s).toLowerCase().includes(q));
@@ -194,6 +287,11 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
       {/* Main Header Banner */}
       <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl border border-slate-800 relative overflow-hidden">
         <div className="relative z-10">
+          <div className="mb-4">
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+              Shariatpur Government Polytechnic Institute
+            </h2>
+          </div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 border border-indigo-500/30">
@@ -225,18 +323,47 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
           {/* Quick Stats Grid */}
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-              <div className="text-amber-400 font-bold text-lg">1</div>
-              <div className="text-[11px] text-slate-300">{isBN ? 'প্রিন্সিপাল ও ভিসি' : 'Principal & VC'}</div>
+              <div className="text-amber-400 font-bold text-lg">
+                {allFaculty.filter(f =>
+                  Boolean(f.isPrincipal) ||
+                  (f.role || '').toUpperCase() === 'PRINCIPAL' ||
+                  (f.role || '').toUpperCase() === 'CI' ||
+                  (f.designation || '').toLowerCase().includes('principal') ||
+                  (f.designation || '').toLowerCase().includes('chief instructor')
+                ).length}
+              </div>
+              <div className="text-[11px] text-slate-300">{isBN ? 'প্রিন্সিপাল ও চিফ ইনস্ট্রাক্টর' : 'Principal & Chief Instructors'}</div>
             </div>
             <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-              <div className="text-purple-400 font-bold text-lg">5</div>
+              <div className="text-purple-400 font-bold text-lg">
+                {allFaculty.filter(f =>
+                  Boolean(f.isHOD) ||
+                  Boolean(f.isDepartmentHead) ||
+                  (f.role || '').toUpperCase() === 'HOD' ||
+                  (f.designation || '').toLowerCase().includes('head')
+                ).length}
+              </div>
               <div className="text-[11px] text-slate-300">{isBN ? 'বিভাগীয় প্রধান (HOD)' : 'Heads of Dept (HOD)'}</div>
             </div>
             <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
               <div className="text-indigo-400 font-bold text-lg">
-                {allFaculty.filter(f => (f.designation || '').toLowerCase().includes('professor')).length}
+                {allFaculty.filter(f => {
+                  const r = (f.role || '').toUpperCase();
+                  const d = (f.designation || '').toLowerCase();
+                  return (
+                    !f.isPrincipal &&
+                    !f.isHOD &&
+                    !f.isDepartmentHead &&
+                    r !== 'PRINCIPAL' &&
+                    r !== 'HOD' &&
+                    r !== 'CI' &&
+                    !d.includes('principal') &&
+                    !d.includes('chief instructor') &&
+                    !d.includes('head')
+                  );
+                }).length}
               </div>
-              <div className="text-[11px] text-slate-300">{isBN ? 'অধ্যাপক ও সহযোগী' : 'Professors & Associates'}</div>
+              <div className="text-[11px] text-slate-300">{isBN ? 'ইনস্ট্রাক্টর ও শিক্ষকবৃন্দ' : 'Instructors & Teachers'}</div>
             </div>
             <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
               <div className="text-emerald-400 font-bold text-lg">{(departments || []).length}</div>
@@ -274,10 +401,10 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
                 {isBN ? 'সকল পদমর্যাদা (লেভেল ১-৬)' : 'All Hierarchy Levels (Ranks 1-6)'}
               </option>
               <option value="1">{isBN ? 'লেভেল ১: প্রিন্সিপাল' : 'Level 1: Principal & VC'}</option>
-              <option value="2">{isBN ? 'লেভেল ২: বিভাগীয় প্রধান (HOD)' : 'Level 2: Head of Dept (HOD)'}</option>
-              <option value="3">{isBN ? 'লেভেল ৩: পূর্ণ অধ্যাপক' : 'Level 3: Full Professor'}</option>
-              <option value="4">{isBN ? 'লেভেল ৪: সহযোগী অধ্যাপক' : 'Level 4: Associate Professor'}</option>
-              <option value="5">{isBN ? 'লেভেল ৫: সহকারী অধ্যাপক' : 'Level 5: Assistant Professor'}</option>
+              <option value="2">{isBN ? 'লেভেল ২: চিফ ইনস্ট্রাক্টর ও HOD' : 'Level 2: Chief Instructor & HOD'}</option>
+              <option value="3">{isBN ? 'লেভেল ৩: পূর্ণ অধ্যাপক / সিনিয়র ইনস্ট্রাক্টর' : 'Level 3: Full Professor / Senior Instructor'}</option>
+              <option value="4">{isBN ? 'লেভেল ৪: ইনস্ট্রাক্টর / সহযোগী অধ্যাপক' : 'Level 4: Instructor / Associate Prof.'}</option>
+              <option value="5">{isBN ? 'লেভেল ৫: জুনিয়র ইনস্ট্রাক্টর / সহকারী অধ্যাপক' : 'Level 5: Junior Instructor / Assistant Prof.'}</option>
               <option value="6">{isBN ? 'লেভেল ৬: প্রভাষক' : 'Level 6: Lecturer'}</option>
             </select>
           </div>
@@ -298,14 +425,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
             {isBN ? `সকল বিভাগ (${allFaculty.length})` : `All Departments (${allFaculty.length})`}
           </button>
           {(departments || []).map(dept => {
-            const count = allFaculty.filter(f => {
-              const fDept = f.department || '';
-              return (
-                fDept === dept.name ||
-                fDept.startsWith(dept.name) ||
-                (dept.name.startsWith('প্রশাসন') && fDept === 'প্রশাসন')
-              );
-            }).length;
+            const count = allFaculty.filter(f => matchesFacultyDepartment(f, dept)).length;
             return (
               <button
                 key={dept.id}
@@ -330,8 +450,18 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
           </div>
         ) : (
           filteredFaculty.map((fac, index) => {
-            const rankInfo = getHierarchyRank(fac.designation || '', Boolean(fac.isPrincipal));
-            const subjectsList = Array.isArray(fac.subjects) ? fac.subjects : [];
+            const rankInfo = getHierarchyRank(
+              fac.designation || '',
+              Boolean(fac.isPrincipal),
+              fac.role,
+              Boolean(fac.isHOD || fac.isDepartmentHead)
+            );
+            const subjectsList =
+              Array.isArray(fac.subjects) && fac.subjects.length > 0
+                ? fac.subjects
+                : fac.subjectSpecialty
+                  ? [fac.subjectSpecialty]
+                  : [];
             return (
               <div
                 key={fac.id}
@@ -570,7 +700,12 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
                   {isBN ? 'পাঠদানকৃত বিষয়সমূহ' : 'Courses & Subjects Taught'}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(Array.isArray(activeTeacherModal.subjects) ? activeTeacherModal.subjects : []).map(
+                  {(Array.isArray(activeTeacherModal.subjects) && activeTeacherModal.subjects.length > 0
+                    ? activeTeacherModal.subjects
+                    : activeTeacherModal.subjectSpecialty
+                      ? [activeTeacherModal.subjectSpecialty]
+                      : []
+                  ).map(
                     (subj, idx) => (
                       <span
                         key={idx}

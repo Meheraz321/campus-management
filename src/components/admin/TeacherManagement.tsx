@@ -327,13 +327,29 @@ export const TeacherManagement: React.FC = () => {
       t.department.includes(filterDepartment) ||
       (t.faculty && t.faculty.includes(filterDepartment));
 
+    const isNonTechTeacher = (teacher: typeof t) => {
+      const deptLower = (teacher.department || '').toLowerCase();
+      const facLower = (teacher.faculty || '').toLowerCase();
+      const desigLower = (teacher.designation || '').toLowerCase();
+      const catUpper = (teacher.category || '').toUpperCase();
+      return (
+        deptLower.includes('নন-টেক') ||
+        deptLower.includes('non-tech') ||
+        facLower.includes('নন-টেক') ||
+        facLower.includes('non-tech') ||
+        desigLower.includes('নন-টেক') ||
+        desigLower.includes('non-tech') ||
+        catUpper === 'NON_TECH'
+      );
+    };
+
     // Role Filter
     const matchesRole =
       filterRole === 'ALL' ||
       (filterRole === 'PRINCIPAL' && t.isPrincipal) ||
       (filterRole === 'HOD' && t.isHOD && !t.isPrincipal) ||
-      (filterRole === 'NONTECH' && (t.department.includes('নন-টেক') || (t.faculty && t.faculty.includes('নন-টেক')) || t.designation.includes('নন-টেক'))) ||
-      (filterRole === 'TECH' && !t.isPrincipal && !t.isHOD && !t.department.includes('নন-টেক') && (!t.faculty || !t.faculty.includes('নন-টেক')) && !t.designation.includes('নন-টেক'));
+      (filterRole === 'NONTECH' && !t.isPrincipal && !t.isHOD && isNonTechTeacher(t)) ||
+      (filterRole === 'TECH' && !t.isPrincipal && !t.isHOD && !isNonTechTeacher(t));
 
     // Shift Filter
     const matchesShift =
@@ -345,11 +361,26 @@ export const TeacherManagement: React.FC = () => {
   });
 
   // Summary Metrics
+  const checkNonTech = (t: (typeof teachers)[number]) => {
+    const deptLower = (t.department || '').toLowerCase();
+    const facLower = (t.faculty || '').toLowerCase();
+    const desigLower = (t.designation || '').toLowerCase();
+    const catUpper = (t.category || '').toUpperCase();
+    return (
+      deptLower.includes('নন-টেক') ||
+      deptLower.includes('non-tech') ||
+      facLower.includes('নন-টেক') ||
+      facLower.includes('non-tech') ||
+      desigLower.includes('নন-টেক') ||
+      desigLower.includes('non-tech') ||
+      catUpper === 'NON_TECH'
+    );
+  };
   const totalCount = teachers.length;
   const principalCount = teachers.filter(t => t.isPrincipal).length;
   const hodCount = teachers.filter(t => t.isHOD && !t.isPrincipal).length;
-  const nonTechCount = teachers.filter(t => t.department.includes('নন-টেক') || (t.faculty && t.faculty.includes('নন-টেক')) || t.designation.includes('নন-টেক')).length;
-  const techCount = teachers.filter(t => !t.isPrincipal && !t.isHOD && !(t.department.includes('নন-টেক') || (t.faculty && t.faculty.includes('নন-টেক')) || t.designation.includes('নন-টেক'))).length;
+  const nonTechCount = teachers.filter(t => !t.isPrincipal && !t.isHOD && checkNonTech(t)).length;
+  const techCount = teachers.filter(t => !t.isPrincipal && !t.isHOD && !checkNonTech(t)).length;
 
   return (
     <div className="space-y-6">

@@ -94,8 +94,8 @@ export async function initMongoDb(): Promise<Db | null> {
     const explicitUri = normalizeMongoUri(process.env.MONGODB_URI);
     const hasSql = Boolean(process.env.SQL_HOST);
 
-    // Only attempt localhost:27017 automatically when MONGODB_URI is set OR SQL_HOST is absent (local PC run)
-    const uriToUse = explicitUri || (!hasSql ? 'mongodb://127.0.0.1:27017' : '');
+    // Do not attempt localhost:27017 automatically unless MONGODB_URI is explicitly provided
+    const uriToUse = explicitUri;
     if (!uriToUse) {
       global._mongoChecked = true;
       global._mongoNotice = undefined;
@@ -108,7 +108,7 @@ export async function initMongoDb(): Promise<Db | null> {
       if (hasSql) {
         console.info(`${global._mongoNotice} Using Cloud SQL PostgreSQL.`);
       } else {
-        console.error(global._mongoNotice);
+        console.warn(`${global._mongoNotice} Using in-memory store.`);
       }
       return null;
     }
@@ -121,8 +121,8 @@ export async function initMongoDb(): Promise<Db | null> {
     let client: MongoClient | undefined;
     try {
       client = new MongoClient(uriToUse, {
-        serverSelectionTimeoutMS: 8000,
-        connectTimeoutMS: 8000,
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
         family: 4,
       });
       await client.connect();
@@ -146,7 +146,7 @@ export async function initMongoDb(): Promise<Db | null> {
       if (hasSql) {
         console.info(`${reason} Falling back to Cloud SQL PostgreSQL.`);
       } else {
-        console.error(`${reason} No SQL fallback configured.`);
+        console.warn(`${reason} Falling back to in-memory store.`);
       }
       return null;
     } finally {
@@ -174,8 +174,10 @@ export function isMongoActive(): boolean {
   return Boolean(global._mongoDb);
 }
 
-export function getActiveDatabaseType(): 'mongodb' | 'cloudsql-postgresql' {
-  return global._mongoDb ? 'mongodb' : 'cloudsql-postgresql';
+export function getActiveDatabaseType(): 'mongodb' | 'cloudsql-postgresql' | 'in-memory' {
+  if (global._mongoDb) return 'mongodb';
+  if (process.env.SQL_HOST || process.env.DATABASE_URL) return 'cloudsql-postgresql';
+  return 'in-memory';
 }
 
 export function getMongoNotice(): string | undefined {

@@ -1,6 +1,7 @@
-import { db } from './index.ts';
+import { db, isSqlConfigured } from './index.ts';
 import { getMongoDb } from './mongo.ts';
 import { hashPassword, isPasswordHashed, sanitizeUser } from './auth.ts';
+import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from '../mockData.ts';
 import {
   users,
   teachers,
@@ -24,6 +25,76 @@ import {
   systemSettings,
 } from './schema.ts';
 import { eq, desc } from 'drizzle-orm';
+
+interface InMemoryStore {
+  users: any[];
+  teachers: any[];
+  students: any[];
+  departments: any[];
+  subjects: any[];
+  routines: any[];
+  examSchedules: any[];
+  notices: any[];
+  assignments: any[];
+  submissions: any[];
+  studyMaterials: any[];
+  attendanceRecords: any[];
+  results: any[];
+  fees: any[];
+  leaveRequests: any[];
+  events: any[];
+  chatMessages: any[];
+  notifications: any[];
+  systemLogs: any[];
+  systemSettings: any | null;
+}
+
+declare global {
+  var _campusInMemoryStore: InMemoryStore | undefined;
+}
+
+function createInitialMemoryStore(): InMemoryStore {
+  return {
+    users: [],
+    teachers: INITIAL_TEACHERS.map((t) => ({ ...t })),
+    students: [],
+    departments: INITIAL_DEPARTMENTS.map((d) => ({ ...d })),
+    subjects: [],
+    routines: [],
+    examSchedules: [],
+    notices: [],
+    assignments: [],
+    submissions: [],
+    studyMaterials: [],
+    attendanceRecords: [],
+    results: [],
+    fees: [],
+    leaveRequests: [],
+    events: [],
+    chatMessages: [],
+    notifications: [],
+    systemLogs: [],
+    systemSettings: null,
+  };
+}
+
+function getMemoryStore(): InMemoryStore {
+  if (!global._campusInMemoryStore) {
+    global._campusInMemoryStore = createInitialMemoryStore();
+  }
+  return global._campusInMemoryStore;
+}
+
+function upsertInMemoryList(list: any[], keyField: string, item: any) {
+  const key = item[keyField];
+  const idx = list.findIndex((x) => x[keyField] === key);
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], ...item };
+    return list[idx];
+  }
+  list.push(item);
+  return item;
+}
 
 function isTransientError(error: any): boolean {
   if (!error) return false;
@@ -147,6 +218,13 @@ export async function getAllUsers(includePassword = false): Promise<any[]> {
     return docs.map((d) => (includePassword ? stripMongoId(d) : sanitizeUser(d)));
   }
 
+  if (!isSqlConfigured()) {
+    const rows = [...getMemoryStore().users].sort((a, b) =>
+      String(b.registeredAt || '').localeCompare(String(a.registeredAt || ''))
+    );
+    return includePassword ? rows.map((r) => ({ ...r })) : rows.map((r) => sanitizeUser(r));
+  }
+
   return withTransientRetry(async () => {
     const rows = await db.select().from(users).orderBy(desc(users.registeredAt));
     return includePassword ? rows : rows.map((r) => sanitizeUser(r));
@@ -162,6 +240,12 @@ export async function getUserByUid(uid: string, includePassword = false): Promis
     const doc = await mongo.collection('users').findOne({ uid: cleanUid });
     if (!doc) return null;
     return includePassword ? stripMongoId(doc) : sanitizeUser(doc);
+  }
+
+  if (!isSqlConfigured()) {
+    const row = getMemoryStore().users.find((u) => u.uid === cleanUid) || null;
+    if (!row) return null;
+    return includePassword ? { ...row } : sanitizeUser(row);
   }
 
   return withTransientRetry(async () => {
@@ -191,6 +275,27 @@ export async function findUserByLogin(identifier: string, selectedRole?: string)
     }
     const anyMatch = await mongo.collection('users').findOne(identQuery);
     return anyMatch ? stripMongoId(anyMatch) : null;
+  }
+
+  if (!isSqlConfigured()) {
+    const all = getMemoryStore().users;
+    if (selectedRole) {
+      const roleMatch = all.find(
+        (u) =>
+          u.role === selectedRole &&
+          ((u.email && u.email.toLowerCase() === cleanIdent) ||
+            (u.identifier && u.identifier.toLowerCase() === cleanIdent) ||
+            (u.uid && u.uid.toLowerCase() === cleanIdent))
+      );
+      if (roleMatch) return { ...roleMatch };
+    }
+    const found = all.find(
+      (u) =>
+        (u.email && u.email.toLowerCase() === cleanIdent) ||
+        (u.identifier && u.identifier.toLowerCase() === cleanIdent) ||
+        (u.uid && u.uid.toLowerCase() === cleanIdent)
+    );
+    return found ? { ...found } : null;
   }
 
   return withTransientRetry(async () => {
@@ -228,6 +333,16 @@ export async function findUserByEmailOrIdentifier(email: string, identifier?: st
     if (ors.length === 0) return null;
     const doc = await mongo.collection('users').findOne({ $or: ors });
     return doc ? stripMongoId(doc) : null;
+  }
+
+  if (!isSqlConfigured()) {
+    const all = getMemoryStore().users;
+    const found = all.find(
+      (u) =>
+        (cleanEmail && u.email && u.email.toLowerCase() === cleanEmail) ||
+        (cleanIdent && u.identifier && u.identifier.toLowerCase() === cleanIdent)
+    );
+    return found ? { ...found } : null;
   }
 
   return withTransientRetry(async () => {
@@ -281,6 +396,12 @@ export async function upsertUser(data: Partial<typeof users.$inferInsert> & { ui
     return sanitizeUser(saved || { ...record, registeredAt: now });
   }
 
+  if (!isSqlConfigured()) {
+    const now = existing?.registeredAt || new Date().toISOString();
+    const saved = upsertInMemoryList(getMemoryStore().users, 'uid', { ...record, registeredAt: now });
+    return sanitizeUser(saved);
+  }
+
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(users)
@@ -313,6 +434,12 @@ export async function deleteUserRecord(uid: string) {
     const res = await mongo.collection('users').deleteOne({ uid: cleanUid });
     return { deletedCount: res.deletedCount };
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.users.length;
+    store.users = store.users.filter((u) => u.uid !== cleanUid);
+    return { deletedCount: before - store.users.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(users).where(eq(users.uid, cleanUid)).returning();
   });
@@ -325,6 +452,9 @@ export async function getAllTeachers() {
     const docs = await mongo.collection('teachers').find({}).toArray();
     return docs.map(normalizeTeacherRow);
   }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().teachers.map(normalizeTeacherRow);
+  }
   return withTransientRetry(async () => {
     const rows = await db.select().from(teachers);
     return rows.map(normalizeTeacherRow);
@@ -333,11 +463,14 @@ export async function getAllTeachers() {
 
 export async function upsertTeacher(data: any) {
   const cleanId = asString(data.id);
-  const subjectsStr = Array.isArray(data.subjects)
-    ? JSON.stringify(data.subjects)
-    : typeof data.subjects === 'string'
+  const subjectsArr = Array.isArray(data.subjects)
     ? data.subjects
-    : '[]';
+    : typeof data.subjects === 'string'
+    ? safeJsonParse<string[]>(data.subjects, [])
+    : data.subjectSpecialty
+    ? [String(data.subjectSpecialty)]
+    : [];
+  const subjectsStr = JSON.stringify(subjectsArr);
 
   const mongoPayload = {
     id: cleanId,
@@ -347,6 +480,11 @@ export async function upsertTeacher(data: any) {
     avatar: data.avatar ?? '',
     designation: asString(data.designation || 'Lecturer'),
     department: asString(data.department || ''),
+    departmentCode: data.departmentCode ?? null,
+    category: data.category ?? null,
+    role: data.role ?? null,
+    isDepartmentHead: Boolean(data.isDepartmentHead),
+    subjectSpecialty: data.subjectSpecialty ?? null,
     faculty: data.faculty ?? null,
     shift: data.shift ?? null,
     bcsBatch: data.bcsBatch ?? null,
@@ -358,9 +496,9 @@ export async function upsertTeacher(data: any) {
     experienceYears: Number(data.experienceYears) || 0,
     biography: data.biography ?? null,
     officeHours: data.officeHours ?? null,
-    subjects: Array.isArray(data.subjects) ? data.subjects : safeJsonParse<string[]>(subjectsStr, []),
-    isPrincipal: Boolean(data.isPrincipal),
-    isHOD: Boolean(data.isHOD),
+    subjects: subjectsArr,
+    isPrincipal: Boolean(data.isPrincipal || data.role === 'PRINCIPAL'),
+    isHOD: Boolean(data.isHOD || data.isDepartmentHead || data.role === 'HOD'),
     isAdmin: Boolean(data.isAdmin),
     speechText: data.speechText ?? null,
   };
@@ -373,8 +511,37 @@ export async function upsertTeacher(data: any) {
     return normalizeTeacherRow(mongoPayload);
   }
 
+  if (!isSqlConfigured()) {
+    const saved = upsertInMemoryList(getMemoryStore().teachers, 'id', mongoPayload);
+    return normalizeTeacherRow(saved);
+  }
+
   return withTransientRetry(async () => {
-    const sqlPayload = { ...mongoPayload, subjects: subjectsStr };
+    const sqlPayload = {
+      id: mongoPayload.id,
+      userId: mongoPayload.userId,
+      name: mongoPayload.name,
+      email: mongoPayload.email,
+      avatar: mongoPayload.avatar,
+      designation: mongoPayload.designation,
+      department: mongoPayload.department,
+      faculty: mongoPayload.faculty,
+      shift: mongoPayload.shift,
+      bcsBatch: mongoPayload.bcsBatch,
+      phone: mongoPayload.phone,
+      mobilePhone: mongoPayload.mobilePhone,
+      officePhone: mongoPayload.officePhone,
+      officeRoom: mongoPayload.officeRoom,
+      qualification: mongoPayload.qualification,
+      experienceYears: mongoPayload.experienceYears,
+      biography: mongoPayload.biography,
+      officeHours: mongoPayload.officeHours,
+      subjects: subjectsStr,
+      isPrincipal: mongoPayload.isPrincipal,
+      isHOD: mongoPayload.isHOD,
+      isAdmin: mongoPayload.isAdmin,
+      speechText: mongoPayload.speechText,
+    };
     const inserted = await db
       .insert(teachers)
       .values(sqlPayload)
@@ -417,6 +584,12 @@ export async function deleteTeacherRecord(id: string) {
     const res = await mongo.collection('teachers').deleteOne({ id: cleanId });
     return { deletedCount: res.deletedCount };
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.teachers.length;
+    store.teachers = store.teachers.filter((t) => t.id !== cleanId);
+    return { deletedCount: before - store.teachers.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(teachers).where(eq(teachers.id, cleanId)).returning();
   });
@@ -428,6 +601,9 @@ export async function getAllStudents() {
   if (mongo) {
     const docs = await mongo.collection('students').find({}).toArray();
     return docs.map(normalizeStudentRow);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().students.map(normalizeStudentRow);
   }
   return withTransientRetry(async () => {
     const rows = await db.select().from(students);
@@ -465,6 +641,11 @@ export async function upsertStudent(data: any) {
       .collection('students')
       .updateOne({ id: cleanId }, { $set: mongoPayload }, { upsert: true });
     return normalizeStudentRow(mongoPayload);
+  }
+
+  if (!isSqlConfigured()) {
+    const saved = upsertInMemoryList(getMemoryStore().students, 'id', mongoPayload);
+    return normalizeStudentRow(saved);
   }
 
   return withTransientRetry(async () => {
@@ -511,6 +692,12 @@ export async function deleteStudentRecord(id: string) {
     const res = await mongo.collection('students').deleteOne({ id: cleanId });
     return { deletedCount: res.deletedCount };
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.students.length;
+    store.students = store.students.filter((s) => s.id !== cleanId);
+    return { deletedCount: before - store.students.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(students).where(eq(students.id, cleanId)).returning();
   });
@@ -522,6 +709,9 @@ export async function getAllDepartments() {
   if (mongo) {
     const docs = await mongo.collection('departments').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().departments.map((d) => ({ ...d }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(departments);
@@ -545,6 +735,9 @@ export async function upsertDepartment(data: any) {
     await mongo.collection('departments').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().departments, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(departments)
@@ -561,6 +754,9 @@ export async function getAllSubjects() {
   if (mongo) {
     const docs = await mongo.collection('subjects').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().subjects.map((s) => ({ ...s }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(subjects);
@@ -584,6 +780,9 @@ export async function upsertSubject(data: any) {
     await mongo.collection('subjects').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().subjects, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(subjects)
@@ -600,6 +799,12 @@ export async function deleteSubjectRecord(id: string) {
   if (mongo) {
     return await mongo.collection('subjects').deleteOne({ id: cleanId });
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.subjects.length;
+    store.subjects = store.subjects.filter((s) => s.id !== cleanId);
+    return { deletedCount: before - store.subjects.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(subjects).where(eq(subjects.id, cleanId)).returning();
   });
@@ -611,6 +816,9 @@ export async function getAllRoutines() {
   if (mongo) {
     const docs = await mongo.collection('routines').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().routines.map((r) => ({ ...r }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(routines);
@@ -636,6 +844,9 @@ export async function upsertRoutine(data: any) {
     await mongo.collection('routines').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().routines, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(routines)
@@ -652,6 +863,12 @@ export async function deleteRoutineRecord(id: string) {
   if (mongo) {
     return await mongo.collection('routines').deleteOne({ id: cleanId });
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.routines.length;
+    store.routines = store.routines.filter((r) => r.id !== cleanId);
+    return { deletedCount: before - store.routines.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(routines).where(eq(routines.id, cleanId)).returning();
   });
@@ -663,6 +880,9 @@ export async function getAllExamSchedules() {
   if (mongo) {
     const docs = await mongo.collection('exam_schedules').find({}).toArray();
     return docs.map(normalizeExamRow);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().examSchedules.map(normalizeExamRow);
   }
   return withTransientRetry(async () => {
     const rows = await db.select().from(examSchedules);
@@ -693,6 +913,14 @@ export async function upsertExamSchedule(data: any) {
     await mongo.collection('exam_schedules').updateOne({ id: cleanId }, { $set: mongoPayload }, { upsert: true });
     return normalizeExamRow(mongoPayload);
   }
+  if (!isSqlConfigured()) {
+    const saved = upsertInMemoryList(getMemoryStore().examSchedules, 'id', {
+      ...sqlPayload,
+      date: sqlPayload.examDate,
+      invigilator: sqlPayload.examType,
+    });
+    return normalizeExamRow(saved);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(examSchedules)
@@ -709,6 +937,9 @@ export async function getAllNotices() {
   if (mongo) {
     const docs = await mongo.collection('notices').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().notices.map((n) => ({ ...n }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(notices);
@@ -734,6 +965,9 @@ export async function upsertNotice(data: any) {
     await mongo.collection('notices').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().notices, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(notices)
@@ -750,6 +984,12 @@ export async function deleteNoticeRecord(id: string) {
   if (mongo) {
     return await mongo.collection('notices').deleteOne({ id: cleanId });
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.notices.length;
+    store.notices = store.notices.filter((n) => n.id !== cleanId);
+    return { deletedCount: before - store.notices.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(notices).where(eq(notices.id, cleanId)).returning();
   });
@@ -761,6 +1001,9 @@ export async function getAllAssignments() {
   if (mongo) {
     const docs = await mongo.collection('assignments').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().assignments.map((a) => ({ ...a }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(assignments);
@@ -790,6 +1033,9 @@ export async function upsertAssignment(data: any) {
     await mongo.collection('assignments').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().assignments, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(assignments)
@@ -806,6 +1052,12 @@ export async function deleteAssignmentRecord(id: string) {
   if (mongo) {
     return await mongo.collection('assignments').deleteOne({ id: cleanId });
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.assignments.length;
+    store.assignments = store.assignments.filter((a) => a.id !== cleanId);
+    return { deletedCount: before - store.assignments.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(assignments).where(eq(assignments.id, cleanId)).returning();
   });
@@ -816,6 +1068,9 @@ export async function getAllSubmissions() {
   if (mongo) {
     const docs = await mongo.collection('assignment_submissions').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().submissions.map((s) => ({ ...s }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(assignmentSubmissions);
@@ -845,6 +1100,9 @@ export async function upsertSubmission(data: any) {
       .updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().submissions, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(assignmentSubmissions)
@@ -861,6 +1119,9 @@ export async function getAllStudyMaterials() {
   if (mongo) {
     const docs = await mongo.collection('study_materials').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().studyMaterials.map((m) => ({ ...m }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(studyMaterials);
@@ -893,6 +1154,9 @@ export async function upsertStudyMaterial(data: any) {
       .updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().studyMaterials, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(studyMaterials)
@@ -909,6 +1173,12 @@ export async function deleteStudyMaterialRecord(id: string) {
   if (mongo) {
     return await mongo.collection('study_materials').deleteOne({ id: cleanId });
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.studyMaterials.length;
+    store.studyMaterials = store.studyMaterials.filter((m) => m.id !== cleanId);
+    return { deletedCount: before - store.studyMaterials.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(studyMaterials).where(eq(studyMaterials.id, cleanId)).returning();
   });
@@ -920,6 +1190,9 @@ export async function getAllAttendance() {
   if (mongo) {
     const docs = await mongo.collection('attendance_records').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().attendanceRecords.map((a) => ({ ...a }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(attendanceRecords);
@@ -949,6 +1222,14 @@ export async function saveAttendanceRecords(records: any[]) {
     return normalized;
   }
 
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    for (const rec of normalized) {
+      upsertInMemoryList(store.attendanceRecords, 'id', rec);
+    }
+    return normalized;
+  }
+
   return withTransientRetry(async () => {
     const saved: any[] = [];
     for (const rec of normalized) {
@@ -969,6 +1250,9 @@ export async function getAllResults() {
   if (mongo) {
     const docs = await mongo.collection('results').find({}).toArray();
     return docs.map(normalizeResultRow);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().results.map(normalizeResultRow);
   }
   return withTransientRetry(async () => {
     const rows = await db.select().from(results);
@@ -998,6 +1282,11 @@ export async function upsertResult(data: any) {
     return normalizeResultRow(mongoPayload);
   }
 
+  if (!isSqlConfigured()) {
+    const saved = upsertInMemoryList(getMemoryStore().results, 'id', mongoPayload);
+    return normalizeResultRow(saved);
+  }
+
   return withTransientRetry(async () => {
     const sqlPayload = {
       ...mongoPayload,
@@ -1019,6 +1308,9 @@ export async function getAllFees() {
   if (mongo) {
     const docs = await mongo.collection('fees').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().fees.map((f) => ({ ...f }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(fees);
@@ -1046,6 +1338,9 @@ export async function upsertFee(data: any) {
     await mongo.collection('fees').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().fees, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(fees)
@@ -1062,6 +1357,9 @@ export async function getAllLeaveRequests() {
   if (mongo) {
     const docs = await mongo.collection('leave_requests').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().leaveRequests.map((l) => ({ ...l }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(leaveRequests);
@@ -1091,6 +1389,9 @@ export async function upsertLeaveRequest(data: any) {
       .updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().leaveRequests, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(leaveRequests)
@@ -1107,6 +1408,9 @@ export async function getAllEvents() {
   if (mongo) {
     const docs = await mongo.collection('events').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().events.map((e) => ({ ...e }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(events);
@@ -1131,6 +1435,9 @@ export async function upsertEvent(data: any) {
     await mongo.collection('events').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().events, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(events)
@@ -1147,6 +1454,12 @@ export async function deleteEventRecord(id: string) {
   if (mongo) {
     return await mongo.collection('events').deleteOne({ id: cleanId });
   }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.events.length;
+    store.events = store.events.filter((e) => e.id !== cleanId);
+    return { deletedCount: before - store.events.length };
+  }
   return withTransientRetry(async () => {
     return await db.delete(events).where(eq(events.id, cleanId)).returning();
   });
@@ -1158,6 +1471,9 @@ export async function getAllChatMessages() {
   if (mongo) {
     const docs = await mongo.collection('chat_messages').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().chatMessages.map((m) => ({ ...m }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(chatMessages);
@@ -1184,6 +1500,9 @@ export async function upsertChatMessage(data: any) {
       .updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().chatMessages, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(chatMessages)
@@ -1200,6 +1519,9 @@ export async function getAllNotifications() {
   if (mongo) {
     const docs = await mongo.collection('notifications').find({}).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return getMemoryStore().notifications.map((n) => ({ ...n }));
   }
   return withTransientRetry(async () => {
     return await db.select().from(notifications);
@@ -1225,6 +1547,9 @@ export async function upsertNotification(data: any) {
       .updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().notifications, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(notifications)
@@ -1241,6 +1566,10 @@ export async function clearAllNotificationsRecord() {
     await mongo.collection('notifications').deleteMany({});
     return { cleared: true };
   }
+  if (!isSqlConfigured()) {
+    getMemoryStore().notifications = [];
+    return { cleared: true };
+  }
   return withTransientRetry(async () => {
     await db.delete(notifications);
     return { cleared: true };
@@ -1253,6 +1582,11 @@ export async function getAllSystemLogs() {
   if (mongo) {
     const docs = await mongo.collection('system_logs').find({}).sort({ timestamp: -1 }).limit(200).toArray();
     return docs.map(stripMongoId);
+  }
+  if (!isSqlConfigured()) {
+    return [...getMemoryStore().systemLogs]
+      .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')))
+      .slice(0, 200);
   }
   return withTransientRetry(async () => {
     return await db.select().from(systemLogs).orderBy(desc(systemLogs.timestamp)).limit(200);
@@ -1275,6 +1609,9 @@ export async function insertSystemLog(data: any) {
     await mongo.collection('system_logs').updateOne({ id: cleanId }, { $set: payload }, { upsert: true });
     return payload;
   }
+  if (!isSqlConfigured()) {
+    return upsertInMemoryList(getMemoryStore().systemLogs, 'id', payload);
+  }
   return withTransientRetry(async () => {
     const inserted = await db
       .insert(systemLogs)
@@ -1291,6 +1628,10 @@ export async function getSystemSettingsRecord() {
   if (mongo) {
     const doc = await mongo.collection('system_settings').findOne({ id: 'current' });
     return doc ? stripMongoId(doc) : null;
+  }
+  if (!isSqlConfigured()) {
+    const s = getMemoryStore().systemSettings;
+    return s ? { ...s } : null;
   }
   return withTransientRetry(async () => {
     const rows = await db.select().from(systemSettings).where(eq(systemSettings.id, 'current')).limit(1);
@@ -1310,6 +1651,11 @@ export async function upsertSystemSettings(data: Partial<typeof systemSettings.$
       .updateOne({ id: 'current' }, { $set: { id: 'current', ...cleanData } }, { upsert: true });
     const doc = await mongo.collection('system_settings').findOne({ id: 'current' });
     return doc ? stripMongoId(doc) : { id: 'current', ...cleanData };
+  }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    store.systemSettings = { id: 'current', ...(store.systemSettings || {}), ...cleanData };
+    return { ...store.systemSettings };
   }
   return withTransientRetry(async () => {
     const inserted = await db
@@ -1351,6 +1697,11 @@ export async function resetAllDatabaseData() {
       'system_settings',
     ];
     await Promise.all(collections.map((c) => mongo.collection(c).deleteMany({})));
+    return { reset: true };
+  }
+
+  if (!isSqlConfigured()) {
+    global._campusInMemoryStore = createInitialMemoryStore();
     return { reset: true };
   }
 

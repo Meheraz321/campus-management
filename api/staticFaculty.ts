@@ -75,7 +75,7 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
     role: 'CI',
     category: 'NON_TECH',
     designation: 'Chief Instructor',
-    department: 'Null',
+    department: 'Electrical Technology',
     departmentCode: 'EEE',
     isDepartmentHead: false,
     subjectSpecialty: 'Examinations, Workshops, and Industrial Attachments',
@@ -84,7 +84,7 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
     qualification: '...',
     officeHours: 'Sunday – Thursday (10:30 AM – 2:00 PM)',
     biography: 'Coordinates the academic curriculum, training, and departmental activities.',
-    avatar: '/faculty/ci-2.jpg'
+    avatar: '/faculty/ci-2.png'
   },
 
   // =========================================================================
@@ -183,7 +183,7 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
     qualification: '...',
     officeHours: 'Sunday – Thursday (11:00 AM – 2:00 PM)',
     biography: 'Coordinates the academic curriculum, training, and departmental activities.',
-    avatar: '/faculty/Hod-1.jpg'
+    avatar: '/faculty/Hod-3.jpg'
   },
 
   // =========================================================================
@@ -627,8 +627,38 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
   }
 ];
 
-export const STATIC_FACULTY_TEACHERS: TeacherProfile[] =
-  STATIC_FACULTY_MEMBERS as unknown as TeacherProfile[];
+export const STATIC_FACULTY_TEACHERS: TeacherProfile[] = STATIC_FACULTY_MEMBERS.map(member => ({
+  id: member.id,
+  userId: '',
+  name: member.name,
+  email: member.email,
+  avatar: member.avatar,
+  designation: member.designation,
+  department: member.department === 'Null' ? 'Electrical Technology' : member.department,
+  departmentCode: member.departmentCode,
+  category: member.category,
+  role: member.role,
+  isDepartmentHead: member.isDepartmentHead,
+  subjectSpecialty: member.subjectSpecialty,
+  faculty:
+    member.category === 'NON_TECH'
+      ? 'নন-টেক (Non-Tech)'
+      : member.category === 'TECH'
+        ? 'টেকনিক্যাল (Tech)'
+        : 'প্রশাসন (Admin)',
+  subjects: member.subjectSpecialty ? [member.subjectSpecialty] : [],
+  phone: member.phone,
+  mobilePhone: member.phone,
+  officeRoom: member.officeRoom,
+  qualification: member.qualification,
+  experienceYears:
+    member.role === 'PRINCIPAL' ? 15 : member.role === 'CI' ? 12 : member.role === 'HOD' ? 10 : 5,
+  biography: member.biography,
+  officeHours: member.officeHours,
+  isPrincipal: member.role === 'PRINCIPAL',
+  isHOD: member.role === 'HOD' || Boolean(member.isDepartmentHead),
+  isAdmin: false,
+}));
 
 export const getStaticFacultyByRole = (role: FacultyRoleType): StaticFacultyEntry[] =>
   STATIC_FACULTY_MEMBERS.filter(member => member.role === role);

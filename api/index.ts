@@ -11,7 +11,7 @@ import {
     clearSessionCookie,
 } from './db/auth.js';
 // import { adminAuth } from './lib/firebase-admin.js';
-import { STATIC_FACULTY_MEMBERS, StaticFacultyEntry } from './staticFaculty.js';
+import { STATIC_FACULTY_MEMBERS, STATIC_FACULTY_TEACHERS, StaticFacultyEntry } from './staticFaculty.js';
 import {
     getAllUsers,
     getUserByUid,
@@ -69,6 +69,37 @@ import {
     resetAllDatabaseData,
 } from './db/queries.js';
 
+const STATIC_TEACHER_BY_ID = new Map(STATIC_FACULTY_TEACHERS.map((t) => [t.id, t]));
+
+function normalizeTeacherWithStatic(t: any) {
+    if (!t) return t;
+    const base = STATIC_TEACHER_BY_ID.get(t.id);
+    if (!base) return t;
+    const fixedAvatar =
+        !t.avatar || t.avatar === '/faculty/ci-2.jpg'
+            ? base.avatar
+            : t.avatar;
+    const fixedDept =
+        !t.department || t.department === 'Null'
+            ? base.department
+            : t.department;
+    return {
+        ...t,
+        avatar: fixedAvatar,
+        department: fixedDept,
+        departmentCode: t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode,
+        category: t.category || base.category,
+        role: t.role || base.role,
+        isDepartmentHead: t.isDepartmentHead ?? base.isDepartmentHead,
+        subjectSpecialty: t.subjectSpecialty || base.subjectSpecialty,
+        faculty: t.faculty || base.faculty,
+        subjects: Array.isArray(t.subjects) && t.subjects.length > 0 ? t.subjects : base.subjects,
+        experienceYears: Number(t.experienceYears) > 0 ? Number(t.experienceYears) : base.experienceYears,
+        isPrincipal: Boolean(t.isPrincipal || base.isPrincipal),
+        isHOD: Boolean(t.isHOD || base.isHOD),
+    };
+}
+
 let hasSyncedStaticFaculty = false;
 
 export async function syncStaticFacultyToDatabase(force = false): Promise<number> {
@@ -76,32 +107,78 @@ export async function syncStaticFacultyToDatabase(force = false): Promise<number
         return 0;
     }
 
+    const existingTeachers = await getAllTeachers();
+    const existingById = new Map<string, any>();
+    for (const row of existingTeachers || []) {
+        existingById.set(row.id, row);
+    }
+
     let syncedCount = 0;
 
     for (const member of STATIC_FACULTY_MEMBERS as StaticFacultyEntry[]) {
-        await upsertTeacher({
-            ...member,
+        const base = STATIC_TEACHER_BY_ID.get(member.id);
+        const existing = existingById.get(member.id);
+        const candidate = {
+            ...(base || member),
             id: member.id,
             name: member.name,
             email: member.email,
             phone: member.phone,
-            department: member.department,
+            mobilePhone: member.phone,
+            department: member.department === 'Null' ? 'Electrical Technology' : member.department,
             departmentCode: member.departmentCode,
             designation: member.designation,
             role: member.role,
             category: member.category,
+            faculty:
+                member.category === 'NON_TECH'
+                    ? 'নন-টেক (Non-Tech)'
+                    : member.category === 'TECH'
+                      ? 'টেকনিক্যাল (Tech)'
+                      : 'প্রশাসন (Admin)',
             isDepartmentHead: member.isDepartmentHead,
+            isPrincipal: member.role === 'PRINCIPAL',
+            isHOD: member.role === 'HOD' || Boolean(member.isDepartmentHead),
+            isAdmin: false,
+            subjects: member.subjectSpecialty ? [member.subjectSpecialty] : [],
+            experienceYears:
+                member.role === 'PRINCIPAL' ? 15 : member.role === 'CI' ? 12 : member.role === 'HOD' ? 10 : 5,
             qualification: member.qualification,
             officeRoom: member.officeRoom,
             officeHours: member.officeHours,
             biography: member.biography,
             avatar: member.avatar,
-        } as any);
-        syncedCount += 1;
+        };
+
+        if (!existing) {
+            await upsertTeacher(candidate as any);
+            syncedCount += 1;
+            continue;
+        }
+
+        const needsRepair =
+            existing.department === 'Null' ||
+            !existing.department ||
+            existing.avatar === '/faculty/ci-2.jpg' ||
+            !existing.avatar ||
+            !existing.departmentCode ||
+            !existing.role ||
+            !existing.experienceYears ||
+            (candidate.isPrincipal && !existing.isPrincipal) ||
+            (candidate.isHOD && !existing.isHOD) ||
+            !Array.isArray(existing.subjects) ||
+            existing.subjects.length === 0;
+
+        if (needsRepair) {
+            await upsertTeacher(normalizeTeacherWithStatic(existing) as any);
+            syncedCount += 1;
+        }
     }
 
     hasSyncedStaticFaculty = true;
-    console.log(`[Faculty Sync] Upserted ${syncedCount} static faculty members.`);
+    if (syncedCount > 0) {
+        console.log(`[Faculty Sync] Synced/repaired ${syncedCount} static faculty members.`);
+    }
     return syncedCount;
 }
 
@@ -280,11 +357,16 @@ app.get('/api/public/directory', async (req, res) => {
 
         // If teachers collection is empty, sync static faculty once and fetch again
         if (!Array.isArray(teachersList) || teachersList.length === 0) {
-            await syncStaticFacultyToDatabase();
+            await syncStaticFacultyToDatabase(true);
             teachersList = await getAllTeachers();
         }
 
-        const publicFaculty = (teachersList || []).map((t: any) => ({
+        const resolvedTeachers =
+            Array.isArray(teachersList) && teachersList.length > 0
+                ? teachersList.map(normalizeTeacherWithStatic)
+                : STATIC_FACULTY_TEACHERS;
+
+        const publicFaculty = resolvedTeachers.map((t: any) => ({
             id: t.id,
             userId: t.userId,
             name: t.name,
@@ -292,6 +374,11 @@ app.get('/api/public/directory', async (req, res) => {
             avatar: t.avatar,
             designation: t.designation,
             department: t.department,
+            departmentCode: t.departmentCode,
+            category: t.category,
+            role: t.role,
+            isDepartmentHead: t.isDepartmentHead,
+            subjectSpecialty: t.subjectSpecialty,
             faculty: t.faculty,
             shift: t.shift,
             bcsBatch: t.bcsBatch,
@@ -670,14 +757,19 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
             getSystemSettingsRecord(),
         ]);
 
-        const formattedUsers = usersList.map((u: any) => formatUserForFrontend(u, studentsList, teachersList));
-        const currentUser = formatUserForFrontend(req.authUser, studentsList, teachersList);
+        const resolvedTeachers =
+            Array.isArray(teachersList) && teachersList.length > 0
+                ? teachersList.map(normalizeTeacherWithStatic)
+                : STATIC_FACULTY_TEACHERS;
+
+        const formattedUsers = usersList.map((u: any) => formatUserForFrontend(u, studentsList, resolvedTeachers));
+        const currentUser = formatUserForFrontend(req.authUser, studentsList, resolvedTeachers);
 
         res.json({
             database: getActiveDatabaseType(),
             currentUser,
             registeredUsers: formattedUsers,
-            teachers: teachersList,
+            teachers: resolvedTeachers,
             students: studentsList,
             departments: departmentsList,
             subjects: subjectsList,
@@ -841,7 +933,8 @@ app.delete('/api/users/:uid', requireAuth, requireRole(new Set(['ADMIN'])), asyn
 // ==================== TEACHERS API ====================
 app.get('/api/teachers', requireAuth, async (req, res) => {
     try {
-        res.json(await getAllTeachers());
+        const list = await getAllTeachers();
+        res.json((list || []).map(normalizeTeacherWithStatic));
     } catch (error: any) {
         res.status(500).json({ error: error.message || 'Failed to fetch teachers' });
     }

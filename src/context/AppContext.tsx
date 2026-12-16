@@ -25,7 +25,7 @@ import {
   SystemLog
 } from '../types';
 import { getTranslation } from '../utils/translations';
-import { INITIAL_DEPARTMENTS } from '../mockData';
+import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from '../mockData';
 import { apiFetch } from '../lib/api';
 import {
   exportRegisteredUsersExcel,
@@ -188,6 +188,43 @@ function getDefaultTabForRole(r: UserRole): string {
     default:
       return 'dashboard_student';
   }
+}
+
+const STATIC_TEACHER_MAP = new Map<string, TeacherProfile>(
+  INITIAL_TEACHERS.map(t => [t.id, t])
+);
+
+function mergeTeachersWithStaticDefaults(incoming: TeacherProfile[]): TeacherProfile[] {
+  if (!Array.isArray(incoming) || incoming.length === 0) {
+    return INITIAL_TEACHERS;
+  }
+  return incoming.map(t => {
+    const base = STATIC_TEACHER_MAP.get(t.id);
+    if (!base) return t;
+    const fixedAvatar =
+      !t.avatar || t.avatar === '/faculty/ci-2.jpg'
+        ? base.avatar
+        : t.avatar;
+    const fixedDept =
+      !t.department || t.department === 'Null'
+        ? base.department
+        : t.department;
+    return {
+      ...t,
+      avatar: fixedAvatar,
+      department: fixedDept,
+      departmentCode: t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode,
+      category: t.category || base.category,
+      role: t.role || base.role,
+      isDepartmentHead: t.isDepartmentHead ?? base.isDepartmentHead,
+      subjectSpecialty: t.subjectSpecialty || base.subjectSpecialty,
+      faculty: t.faculty || base.faculty,
+      subjects: Array.isArray(t.subjects) && t.subjects.length > 0 ? t.subjects : base.subjects,
+      experienceYears: Number(t.experienceYears) > 0 ? Number(t.experienceYears) : base.experienceYears,
+      isPrincipal: Boolean(t.isPrincipal || base.isPrincipal),
+      isHOD: Boolean(t.isHOD || base.isHOD),
+    };
+  });
 }
 
 interface AppContextType {
@@ -380,7 +417,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Live Database State (Zero mock defaults)
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>([]);
   const [departments, setDepartments] = useState<Department[]>(INITIAL_DEPARTMENTS);
-  const [teachers, setTeachers] = useState<TeacherProfile[]>([]);
+  const [teachers, setTeachers] = useState<TeacherProfile[]>(INITIAL_TEACHERS);
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [routines, setRoutines] = useState<RoutineItem[]>([]);
@@ -575,7 +612,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const data = await apiFetch<any>('/api/bootstrap');
       if (Array.isArray(data.registeredUsers)) setRegisteredUsers(data.registeredUsers);
-      if (Array.isArray(data.teachers)) setTeachers(data.teachers);
+      const mergedTeachers = Array.isArray(data.teachers) && data.teachers.length > 0
+        ? mergeTeachersWithStaticDefaults(data.teachers)
+        : INITIAL_TEACHERS;
+      if (Array.isArray(data.teachers) && data.teachers.length > 0) setTeachers(mergedTeachers);
       if (Array.isArray(data.students)) setStudents(data.students);
       if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments);
       if (Array.isArray(data.subjects)) setSubjects(data.subjects);
@@ -599,7 +639,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (data.currentUser) {
         currentUserUidRef.current = data.currentUser.id;
         setRole(data.currentUser.role);
-        syncActiveProfilesFromUser(data.currentUser, data.students || [], data.teachers || []);
+        syncActiveProfilesFromUser(data.currentUser, data.students || [], mergedTeachers);
       }
     } catch (err: any) {
       if (err?.status === 401 || err?.status === 403) {
@@ -624,8 +664,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!mounted) return;
 
         if (dirRes.status === 'fulfilled' && dirRes.value) {
-          if (Array.isArray(dirRes.value.teachers)) {
-            setTeachers(dirRes.value.teachers);
+          if (Array.isArray(dirRes.value.teachers) && dirRes.value.teachers.length > 0) {
+            setTeachers(mergeTeachersWithStaticDefaults(dirRes.value.teachers));
           }
           if (dirRes.value.systemSettings) {
             setSystemSettings(prev => ({ ...prev, ...dirRes.value.systemSettings }));

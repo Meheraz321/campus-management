@@ -14,6 +14,7 @@ import {
   clearSessionCookie,
 } from './src/db/auth.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
+import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from './src/mockData.ts';
 import {
   getAllUsers,
   getUserByUid,
@@ -227,14 +228,53 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+const STATIC_TEACHER_BY_ID = new Map(INITIAL_TEACHERS.map((t) => [t.id, t]));
+let hasSyncedStaticData = false;
+
+function normalizeTeacherWithStatic(t: any) {
+  if (!t) return t;
+  const base = STATIC_TEACHER_BY_ID.get(t.id);
+  if (!base) return t;
+  const fixedAvatar =
+    !t.avatar || t.avatar === '/faculty/ci-2.jpg'
+      ? base.avatar
+      : t.avatar;
+  const fixedDept =
+    !t.department || t.department === 'Null'
+      ? base.department
+      : t.department;
+  return {
+    ...t,
+    avatar: fixedAvatar,
+    department: fixedDept,
+    departmentCode: t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode,
+    category: t.category || base.category,
+    role: t.role || base.role,
+    isDepartmentHead: t.isDepartmentHead ?? base.isDepartmentHead,
+    subjectSpecialty: t.subjectSpecialty || base.subjectSpecialty,
+    faculty: t.faculty || base.faculty,
+    subjects: Array.isArray(t.subjects) && t.subjects.length > 0 ? t.subjects : base.subjects,
+    experienceYears: Number(t.experienceYears) > 0 ? Number(t.experienceYears) : base.experienceYears,
+    isPrincipal: Boolean(t.isPrincipal || base.isPrincipal),
+    isHOD: Boolean(t.isHOD || base.isHOD),
+  };
+}
+
 // Public Faculty Directory (Sanitized read-only preview for login page)
 app.get('/api/public/directory', async (req, res) => {
   try {
-    const [teachersList, usersList, settings] = await Promise.all([
+    if (!hasSyncedStaticData) {
+      await syncStaticDataOnBoot();
+    }
+    const [rawTeachersList, usersList, settings] = await Promise.all([
       getAllTeachers(),
       getAllUsers(false),
       getSystemSettingsRecord(),
     ]);
+    const teachersList =
+      Array.isArray(rawTeachersList) && rawTeachersList.length > 0
+        ? rawTeachersList.map(normalizeTeacherWithStatic)
+        : INITIAL_TEACHERS;
     const publicFaculty = teachersList.map((t: any) => ({
       id: t.id,
       userId: t.userId,
@@ -243,6 +283,11 @@ app.get('/api/public/directory', async (req, res) => {
       avatar: t.avatar,
       designation: t.designation,
       department: t.department,
+      departmentCode: t.departmentCode,
+      category: t.category,
+      role: t.role,
+      isDepartmentHead: t.isDepartmentHead,
+      subjectSpecialty: t.subjectSpecialty,
       faculty: t.faculty,
       shift: t.shift,
       bcsBatch: t.bcsBatch,
@@ -622,13 +667,20 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
     const formattedUsers = usersList.map((u: any) => formatUserForFrontend(u, studentsList, teachersList));
     const currentUser = formatUserForFrontend(req.authUser, studentsList, teachersList);
 
+    const resolvedTeachers =
+      Array.isArray(teachersList) && teachersList.length > 0
+        ? teachersList.map(normalizeTeacherWithStatic)
+        : INITIAL_TEACHERS;
+    const resolvedDepartments =
+      Array.isArray(departmentsList) && departmentsList.length > 0 ? departmentsList : INITIAL_DEPARTMENTS;
+
     res.json({
       database: getActiveDatabaseType(),
       currentUser,
       registeredUsers: formattedUsers,
-      teachers: teachersList,
+      teachers: resolvedTeachers,
       students: studentsList,
-      departments: departmentsList,
+      departments: resolvedDepartments,
       subjects: subjectsList,
       routines: routinesList,
       examSchedules: examSchedulesList,
@@ -790,7 +842,8 @@ app.delete('/api/users/:uid', requireAuth, requireRole(new Set(['ADMIN'])), asyn
 // ==================== TEACHERS API ====================
 app.get('/api/teachers', requireAuth, async (req, res) => {
   try {
-    res.json(await getAllTeachers());
+    const list = await getAllTeachers();
+    res.json((list || []).map(normalizeTeacherWithStatic));
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch teachers' });
   }
@@ -1463,8 +1516,64 @@ app.post('/api/system/reset', requireAuth, requireRole(new Set(['ADMIN'])), asyn
   }
 });
 
+async function syncStaticDataOnBoot() {
+  try {
+    const [existingTeachers, existingDepartments] = await Promise.all([
+      getAllTeachers(),
+      getAllDepartments(),
+    ]);
+
+    if (!Array.isArray(existingDepartments) || existingDepartments.length === 0) {
+      for (const dept of INITIAL_DEPARTMENTS) {
+        await upsertDepartment(dept);
+      }
+    }
+
+    const teacherById = new Map<string, any>();
+    for (const t of existingTeachers || []) {
+      teacherById.set(t.id, t);
+    }
+
+    let syncedCount = 0;
+    for (const member of INITIAL_TEACHERS) {
+      const existing = teacherById.get(member.id);
+      if (!existing) {
+        await upsertTeacher(member);
+        syncedCount += 1;
+        continue;
+      }
+
+      const needsRepair =
+        existing.department === 'Null' ||
+        !existing.department ||
+        existing.avatar === '/faculty/ci-2.jpg' ||
+        !existing.avatar ||
+        !existing.departmentCode ||
+        !existing.role ||
+        !existing.experienceYears ||
+        (member.isPrincipal && !existing.isPrincipal) ||
+        (member.isHOD && !existing.isHOD) ||
+        !Array.isArray(existing.subjects) ||
+        existing.subjects.length === 0;
+
+      if (needsRepair) {
+        await upsertTeacher(normalizeTeacherWithStatic(existing));
+        syncedCount += 1;
+      }
+    }
+
+    hasSyncedStaticData = true;
+    if (syncedCount > 0) {
+      console.log(`[Faculty Sync] Synced/repaired ${syncedCount} static faculty records.`);
+    }
+  } catch (err) {
+    console.warn('[Faculty Sync] Boot sync warning:', err);
+  }
+}
+
 async function startServer() {
   await initMongoDb();
+  await syncStaticDataOnBoot();
 
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static('dist'));

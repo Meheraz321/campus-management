@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
 import { PublicFacultyDirectory } from '../common/PublicFacultyDirectory';
 import { auth, googleAuthProvider } from '../../lib/firebase.ts';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import {
   GraduationCap,
   UserCheck,
@@ -59,36 +59,114 @@ export const AuthScreen: React.FC = () => {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleGoogleSignIn = async () => {
-    try {
-      setIsGoogleLoading(true);
-      const result = await signInWithPopup(auth, googleAuthProvider);
-      if (result.user) {
-        const idToken = await result.user.getIdToken();
-        await loginWithGoogle({
-          idToken,
-          uid: result.user.uid,
-          email: result.user.email,
-          displayName: result.user.displayName,
-          photoURL: result.user.photoURL
-        });
-      }
-    } catch (err: any) {
-      console.error('Google sign-in error:', err);
-      setFeedback({
-        type: 'error',
-        message: language === 'BN' ? 'গুগল সাইন-ইন সম্পন্ন করা যায়নি।' : 'Google Sign-In could not be completed.'
-      });
-    } finally {
-      setIsGoogleLoading(false);
-    }
-  };
-
   const [selectedRole, setSelectedRole] = useState<UserRole>('STUDENT');
   const [authMode, setAuthMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [showPassword, setShowPassword] = useState(false);
   const [showPublicDirectory, setShowPublicDirectory] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string; userObj?: any } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string; userObj?: any; openInNewTabUrl?: string } | null>(null);
+
+  const completeFirebaseUserLogin = async (firebaseUser: {
+    getIdToken: () => Promise<string>;
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+    photoURL: string | null;
+  }) => {
+    const idToken = await firebaseUser.getIdToken();
+    await loginWithGoogle({
+      idToken,
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      displayName: firebaseUser.displayName,
+      photoURL: firebaseUser.photoURL
+    });
+  };
+
+  useEffect(() => {
+    let active = true;
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!active || !result?.user) return;
+        setIsGoogleLoading(true);
+        await completeFirebaseUserLogin(result.user);
+      })
+      .catch((err: any) => {
+        if (!active) return;
+        console.warn('Google redirect sign-in notice:', err?.code || err?.message);
+        setFeedback({
+          type: 'error',
+          message:
+            language === 'BN'
+              ? 'গুগল সাইন-ইন সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+              : 'Google Sign-In could not be completed. Please try again.'
+        });
+      })
+      .finally(() => {
+        if (active) setIsGoogleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    setFeedback(null);
+    try {
+      setIsGoogleLoading(true);
+      const result = await signInWithPopup(auth, googleAuthProvider);
+      if (result.user) {
+        await completeFirebaseUserLogin(result.user);
+      }
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-blocked') {
+        const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+        if (!isInIframe) {
+          try {
+            await signInWithRedirect(auth, googleAuthProvider);
+            return;
+          } catch (redirectErr: any) {
+            console.warn('Google redirect fallback failed:', redirectErr?.code || redirectErr?.message);
+          }
+        }
+        setFeedback({
+          type: 'error',
+          message:
+            language === 'BN'
+              ? 'ব্রাউজার গুগল সাইন-ইন পপ-আপ ব্লক করেছে। অনুগ্রহ করে অ্যাড্রেস বার থেকে এই সাইটের জন্য পপ-আপ অনুমতি দিন, নতুন ট্যাবে খুলুন, অথবা ইমেইল/রোল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+              : 'Your browser blocked the Google Sign-In popup. Allow pop-ups for this site in your browser bar, open in a new tab, or sign in with your email and password.',
+          openInNewTabUrl: typeof window !== 'undefined' ? window.location.href : undefined
+        });
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setFeedback({
+          type: 'error',
+          message:
+            language === 'BN'
+              ? 'গুগল সাইন-ইন উইন্ডোটি বন্ধ করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+              : 'Google Sign-In popup was closed before completing sign-in. Please try again.'
+        });
+      } else if (code === 'auth/unauthorized-domain') {
+        setFeedback({
+          type: 'error',
+          message:
+            language === 'BN'
+              ? 'এই ডোমেইনটি গুগল সাইন-ইনের জন্য অনুমোদিত নয়।'
+              : 'This domain is not authorized for Google Sign-In.'
+        });
+      } else {
+        console.warn('Google sign-in failed:', code || err?.message || err);
+        setFeedback({
+          type: 'error',
+          message:
+            language === 'BN'
+              ? 'গুগল সাইন-ইন সম্পন্ন করা যায়নি।'
+              : err?.message || 'Google Sign-In could not be completed.'
+        });
+      }
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
 
   // Login form state
   const [identifier, setIdentifier] = useState('');
@@ -562,6 +640,20 @@ export const AuthScreen: React.FC = () => {
                 )}
                 <span className="font-semibold text-sm">{feedback.message}</span>
               </div>
+
+              {feedback.type === 'error' && feedback.openInNewTabUrl && (
+                <div className="mt-2.5">
+                  <a
+                    href={feedback.openInNewTabUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-800/80 hover:bg-rose-700 text-white text-xs font-semibold transition"
+                  >
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>{isBN ? 'নতুন ট্যাবে খুলে গুগল লগইন করুন' : 'Open in New Tab for Google Sign-In'}</span>
+                  </a>
+                </div>
+              )}
 
               {feedback.type === 'success' && feedback.userObj && (
                 <div className="mt-3 pt-3 border-t border-emerald-800/50 flex flex-wrap gap-2">
