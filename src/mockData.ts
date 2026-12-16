@@ -265,7 +265,7 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
     qualification: '...',
     officeHours: 'Sunday – Thursday (11:00 AM – 2:00 PM)',
     biography: 'Coordinates the academic curriculum, training, and departmental activities.',
-    avatar: '/faculty/Hod-3.jpg'
+    avatar: '/faculty/Hod-1.jpg'
   },
 
   // =========================================================================
