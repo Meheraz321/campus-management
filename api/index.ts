@@ -420,6 +420,24 @@ app.get('/api/public/directory', async (req, res) => {
     }
 });
 
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Vercel serverless body fallback
+app.use((req, _res, next) => {
+    if (typeof req.body === 'string' && req.body.length > 0) {
+        try {
+            req.body = JSON.parse(req.body);
+        } catch { }
+    } else if (Buffer.isBuffer(req.body)) {
+        try {
+            req.body = JSON.parse(req.body.toString('utf8'));
+        } catch { }
+    }
+    next();
+});
+
+
 // ==================== AUTH ROUTES ====================
 app.get('/api/auth/me', async (req: AuthenticatedRequest, res) => {
     try {
