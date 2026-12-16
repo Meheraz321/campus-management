@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserAvatar } from './UserAvatar';
-import { Send, Hash, MessageSquare, Search, User, Sparkles, Image, Paperclip } from 'lucide-react';
+import { Send, Hash } from 'lucide-react';
 
 export const ChatModule: React.FC = () => {
-  const { role, principalUser, hodUser, currentTeacher, currentStudent, messages, sendChatMessage, language } = useApp();
+  const {
+    role,
+    principalUser,
+    hodUser,
+    currentTeacher,
+    currentStudent,
+    messages,
+    sendChatMessage,
+    language
+  } = useApp();
   const isBN = language === 'BN';
 
   const [activeChannel, setActiveChannel] = useState<'#CSE-Department' | '#Faculty-Lounge' | '#General-Campus'>('#CSE-Department');
@@ -12,12 +21,32 @@ export const ChatModule: React.FC = () => {
 
   const currentUserInfo =
     role === 'ADMIN'
-      ? { id: principalUser?.id || 'admin', name: principalUser?.name || 'Principal', role: 'ADMIN', avatar: principalUser?.avatar || '' }
+      ? {
+        id: principalUser?.id || 'admin',
+        name: principalUser?.name || 'Principal',
+        role: 'ADMIN',
+        avatar: principalUser?.avatar || ''
+      }
       : role === 'HOD'
-      ? { id: hodUser?.id || 'hod', name: hodUser?.name || 'Head of Dept', role: 'HOD', avatar: hodUser?.avatar || '' }
-      : role === 'TEACHER'
-      ? { id: currentTeacher?.id || 'teacher', name: currentTeacher?.name || 'Faculty', role: 'TEACHER', avatar: currentTeacher?.avatar || '' }
-      : { id: currentStudent?.id || 'student', name: currentStudent?.name || 'Student', role: 'STUDENT', avatar: currentStudent?.avatar || '' };
+        ? {
+          id: hodUser?.id || 'hod',
+          name: hodUser?.name || 'Head of Dept',
+          role: 'HOD',
+          avatar: hodUser?.avatar || ''
+        }
+        : role === 'TEACHER'
+          ? {
+            id: currentTeacher?.id || 'teacher',
+            name: currentTeacher?.name || 'Faculty',
+            role: 'TEACHER',
+            avatar: currentTeacher?.avatar || ''
+          }
+          : {
+            id: currentStudent?.id || 'student',
+            name: currentStudent?.name || 'Student',
+            role: 'STUDENT',
+            avatar: currentStudent?.avatar || ''
+          };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,7 +57,9 @@ export const ChatModule: React.FC = () => {
   };
 
   const safeMessages = messages || [];
-  const filteredMessages = safeMessages.filter(m => !m.channel || m.channel === activeChannel);
+  const filteredMessages = safeMessages.filter(
+    m => !(m as any).channel || (m as any).channel === activeChannel
+  );
 
   return (
     <div className="flex flex-col h-[calc(100vh-10rem)] rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
@@ -43,20 +74,26 @@ export const ChatModule: React.FC = () => {
             {(['#CSE-Department', '#Faculty-Lounge', '#General-Campus'] as const).map(ch => (
               <button
                 key={ch}
+                type="button"
                 onClick={() => setActiveChannel(ch)}
-                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                  activeChannel === ch
+                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${activeChannel === ch
                     ? 'bg-indigo-600 text-white shadow-md'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
+                  }`}
               >
                 <Hash className="h-3.5 w-3.5" />
                 <span>
                   {ch === '#CSE-Department'
-                    ? (isBN ? 'সিএসই বিভাগ' : 'CSE Department')
+                    ? isBN
+                      ? 'সিএসই বিভাগ'
+                      : 'CSE Department'
                     : ch === '#Faculty-Lounge'
-                    ? (isBN ? 'শিক্ষক লাউঞ্জ' : 'Faculty Lounge')
-                    : (isBN ? 'সাধারণ ক্যাম্পাস' : 'General Campus')}
+                      ? isBN
+                        ? 'শিক্ষক লাউঞ্জ'
+                        : 'Faculty Lounge'
+                      : isBN
+                        ? 'সাধারণ ক্যাম্পাস'
+                        : 'General Campus'}
                 </span>
               </button>
             ))}
@@ -76,7 +113,9 @@ export const ChatModule: React.FC = () => {
                 <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
                   {currentUserInfo.name}
                 </div>
-                <div className="text-[10px] font-semibold text-emerald-500">● {isBN ? 'অনলাইন' : 'Online'}</div>
+                <div className="text-[10px] font-semibold text-emerald-500">
+                  ● {isBN ? 'অনলাইন' : 'Online'}
+                </div>
               </div>
             </div>
           </div>
@@ -93,7 +132,7 @@ export const ChatModule: React.FC = () => {
                   {activeChannel}
                 </h2>
                 <p className="text-[11px] text-slate-400">
-                  {isBN 
+                  {isBN
                     ? 'শিক্ষক, শিক্ষার্থী ও প্রশাসনের জন্য ডিজিটাল আলোচনা চ্যানেল'
                     : 'Campus discussion channel for teachers, students & administration'}
                 </p>
@@ -103,12 +142,22 @@ export const ChatModule: React.FC = () => {
             {/* Mobile Channel Switcher */}
             <select
               value={activeChannel}
-              onChange={e => setActiveChannel(e.target.value as any)}
+              onChange={e =>
+                setActiveChannel(
+                  e.target.value as '#CSE-Department' | '#Faculty-Lounge' | '#General-Campus'
+                )
+              }
               className="sm:hidden rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="#CSE-Department">{isBN ? '#সিএসই-বিভাগ' : '#CSE-Department'}</option>
-              <option value="#Faculty-Lounge">{isBN ? '#শিক্ষক-লাউঞ্জ' : '#Faculty-Lounge'}</option>
-              <option value="#General-Campus">{isBN ? '#সাধারণ-ক্যাম্পাস' : '#General-Campus'}</option>
+              <option value="#CSE-Department">
+                {isBN ? '#সিএসই-বিভাগ' : '#CSE-Department'}
+              </option>
+              <option value="#Faculty-Lounge">
+                {isBN ? '#শিক্ষক-লাউঞ্জ' : '#Faculty-Lounge'}
+              </option>
+              <option value="#General-Campus">
+                {isBN ? '#সাধারণ-ক্যাম্পাস' : '#General-Campus'}
+              </option>
             </select>
           </div>
 
@@ -131,17 +180,18 @@ export const ChatModule: React.FC = () => {
                       <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
                         {msg.senderName}
                       </span>
-                      <span className="text-[9px] font-mono text-slate-400">{msg.timestamp}</span>
+                      <span className="text-[9px] font-mono text-slate-400">
+                        {msg.timestamp}
+                      </span>
                     </div>
 
                     <div
-                      className={`rounded-2xl p-3 text-xs leading-relaxed ${
-                        isMe
+                      className={`rounded-2xl p-3 text-xs leading-relaxed ${isMe
                           ? 'bg-indigo-600 text-white rounded-tr-none'
                           : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 rounded-tl-none'
-                      }`}
+                        }`}
                     >
-                      {msg.message || (msg as any).content}
+                      {(msg as any).message || (msg as any).content}
                     </div>
                   </div>
                 </div>
@@ -156,7 +206,9 @@ export const ChatModule: React.FC = () => {
           >
             <input
               type="text"
-              placeholder={isBN ? `${activeChannel}-এ মেসেজ লিখুন...` : `Message ${activeChannel}...`}
+              placeholder={
+                isBN ? `${activeChannel}-এ মেসেজ লিখুন...` : `Message ${activeChannel}...`
+              }
               value={inputMessage}
               onChange={e => setInputMessage(e.target.value)}
               className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"

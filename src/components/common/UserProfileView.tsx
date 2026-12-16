@@ -10,16 +10,36 @@ import {
   Sparkles,
   Mail,
   Phone,
-  MapPin,
   Building2,
   BookOpen,
   CheckCircle2,
   Download,
   Camera,
   Upload,
-  Trash2,
-  Image as ImageIcon
+  Trash2
 } from 'lucide-react';
+
+interface ProfileFormState {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  department: string;
+  semester: string;
+  designation: string;
+  rollNumber: string;
+  registrationNumber: string;
+  guardianName: string;
+  guardianPhone: string;
+  bloodGroup: string;
+  officeRoom: string;
+  officeHours: string;
+  qualification: string;
+  biography: string;
+  avatar: string;
+  cgpa?: number;
+  attendance?: number;
+}
 
 export const UserProfileView: React.FC = () => {
   const {
@@ -37,7 +57,7 @@ export const UserProfileView: React.FC = () => {
   const isBN = language === 'BN';
 
   // Determine current active user data based on role
-  const getUserData = () => {
+  const getUserData = (): ProfileFormState => {
     if (role === 'STUDENT') {
       return {
         name: currentStudent.name || '',
@@ -52,6 +72,10 @@ export const UserProfileView: React.FC = () => {
         guardianName: currentStudent.guardianName || '',
         guardianPhone: currentStudent.guardianPhone || '',
         bloodGroup: currentStudent.bloodGroup || 'O+',
+        officeRoom: '',
+        officeHours: '',
+        qualification: '',
+        biography: '',
         avatar: currentStudent.avatar || '',
         cgpa: currentStudent.cgpa,
         attendance: currentStudent.attendancePercentage
@@ -65,6 +89,11 @@ export const UserProfileView: React.FC = () => {
         department: currentTeacher.department || '',
         semester: '',
         designation: currentTeacher.designation || 'Assistant Professor',
+        rollNumber: '',
+        registrationNumber: '',
+        guardianName: '',
+        guardianPhone: '',
+        bloodGroup: 'O+',
         officeRoom: currentTeacher.officeRoom || '',
         officeHours: currentTeacher.officeHours || '',
         qualification: currentTeacher.qualification || '',
@@ -80,6 +109,11 @@ export const UserProfileView: React.FC = () => {
         department: hodUser.department || '',
         semester: '',
         designation: hodUser.designation || 'Head of Department',
+        rollNumber: '',
+        registrationNumber: '',
+        guardianName: '',
+        guardianPhone: '',
+        bloodGroup: 'O+',
         officeRoom: hodUser.officeRoom || '',
         officeHours: hodUser.officeHours || '',
         qualification: hodUser.qualification || '',
@@ -96,6 +130,11 @@ export const UserProfileView: React.FC = () => {
         department: principalUser.department || 'Administration',
         semester: '',
         designation: principalUser.designation || 'Principal & Administrator',
+        rollNumber: '',
+        registrationNumber: '',
+        guardianName: '',
+        guardianPhone: '',
+        bloodGroup: 'O+',
         officeRoom: principalUser.officeRoom || '',
         officeHours: principalUser.officeHours || '',
         qualification: principalUser.qualification || '',
@@ -105,9 +144,7 @@ export const UserProfileView: React.FC = () => {
     }
   };
 
-  const initialData = getUserData();
-
-  const [form, setForm] = useState(initialData);
+  const [form, setForm] = useState<ProfileFormState>(getUserData);
   const [isEditing, setIsEditing] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const bannerFileInputRef = useRef<HTMLInputElement>(null);
@@ -121,7 +158,7 @@ export const UserProfileView: React.FC = () => {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     updateUserProfile(form);
-    setSuccessMsg(isBN ? 'প্রোফাইল তথ্য সফলভাবে সংরক্ষিত হয়েছে!' : 'Profile updated successfully!');
+    setSuccessMsg(isBN ? 'প্রোফাইল তথ্য সফলভাবে সংরক্ষিত হয়েছে!' : 'Profile updated successfully!');
     setIsEditing(false);
     setTimeout(() => setSuccessMsg(''), 4000);
   };
@@ -136,9 +173,12 @@ export const UserProfileView: React.FC = () => {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = reader.result as string;
-      setForm(prev => ({ ...prev, avatar: dataUrl }));
-      updateUserProfile({ ...form, avatar: dataUrl });
-      setSuccessMsg(isBN ? 'প্রোফাইল ছবি সফলভাবে যুক্ত হয়েছে!' : 'Profile photo added successfully!');
+      setForm(prev => {
+        const updated = { ...prev, avatar: dataUrl };
+        updateUserProfile(updated);
+        return updated;
+      });
+      setSuccessMsg(isBN ? 'প্রোফাইল ছবি সফলভাবে যুক্ত হয়েছে!' : 'Profile photo added successfully!');
       setTimeout(() => setSuccessMsg(''), 4000);
     };
     reader.readAsDataURL(file);
@@ -146,9 +186,12 @@ export const UserProfileView: React.FC = () => {
   };
 
   const handleRemovePhoto = () => {
-    setForm(prev => ({ ...prev, avatar: '' }));
-    updateUserProfile({ ...form, avatar: '' });
-    setSuccessMsg(isBN ? 'প্রোফাইল ছবি মুছে ফেলা হয়েছে!' : 'Profile photo removed!');
+    setForm(prev => {
+      const updated = { ...prev, avatar: '' };
+      updateUserProfile(updated);
+      return updated;
+    });
+    setSuccessMsg(isBN ? 'প্রোফাইল ছবি মুছে ফেলা হয়েছে!' : 'Profile photo removed!');
     setTimeout(() => setSuccessMsg(''), 4000);
   };
 
@@ -166,15 +209,26 @@ export const UserProfileView: React.FC = () => {
                 size="2xl"
                 editable={true}
                 onPhotoChange={(newPhoto) => {
-                  setForm(prev => ({ ...prev, avatar: newPhoto }));
-                  updateUserProfile({ ...form, avatar: newPhoto });
-                  setSuccessMsg(isBN ? 'প্রোফাইল ছবি সফলভাবে আপডেট হয়েছে!' : 'Photo updated successfully!');
+                  setForm(prev => {
+                    const updated = { ...prev, avatar: newPhoto };
+                    updateUserProfile(updated);
+                    return updated;
+                  });
+                  setSuccessMsg(isBN ? 'প্রোফাইল ছবি সফলভাবে আপডেট হয়েছে!' : 'Photo updated successfully!');
                   setTimeout(() => setSuccessMsg(''), 4000);
                 }}
                 onPhotoRemove={handleRemovePhoto}
               />
               <span className="absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-indigo-600 text-white shadow">
-                {role === 'STUDENT' ? <GraduationCap className="h-4 w-4" /> : role === 'ADMIN' ? <Shield className="h-4 w-4" /> : role === 'HOD' ? <Award className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+                {role === 'STUDENT' ? (
+                  <GraduationCap className="h-4 w-4" />
+                ) : role === 'ADMIN' ? (
+                  <Shield className="h-4 w-4" />
+                ) : role === 'HOD' ? (
+                  <Award className="h-4 w-4" />
+                ) : (
+                  <UserCheck className="h-4 w-4" />
+                )}
               </span>
             </div>
 
@@ -215,7 +269,17 @@ export const UserProfileView: React.FC = () => {
             {role === 'STUDENT' && (
               <button
                 type="button"
-                onClick={() => downloadSlipPDF({ name: form.name, email: form.email, role: 'STUDENT', identifier: form.rollNumber, department: form.department, semester: form.semester, registeredAt: 'Active' })}
+                onClick={() =>
+                  downloadSlipPDF({
+                    name: form.name,
+                    email: form.email,
+                    role: 'STUDENT',
+                    identifier: form.rollNumber,
+                    department: form.department,
+                    semester: form.semester,
+                    registeredAt: 'Active'
+                  })
+                }
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition border border-white/20 shadow-md"
               >
                 <Download className="h-4 w-4" />
@@ -228,8 +292,8 @@ export const UserProfileView: React.FC = () => {
               onClick={() => setIsEditing(!isEditing)}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs shadow-lg shadow-indigo-500/30 transition"
             >
-              {isEditing 
-                ? (isBN ? 'সম্পাদনা বাতিল' : 'Cancel Editing') 
+              {isEditing
+                ? (isBN ? 'সম্পাদনা বাতিল' : 'Cancel Editing')
                 : (isBN ? 'প্রোফাইল তথ্য সম্পাদনা' : 'Edit Profile Details')}
             </button>
           </div>
@@ -278,7 +342,9 @@ export const UserProfileView: React.FC = () => {
                 <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
                   <Phone className="h-3 w-3" /> {isBN ? 'মোবাইল নম্বর' : 'Phone Number'}
                 </div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">{form.phone || (isBN ? 'প্রদান করা হয়নি' : 'Not Provided')}</div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {form.phone || (isBN ? 'প্রদান করা হয়নি' : 'Not Provided')}
+                </div>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
@@ -301,14 +367,18 @@ export const UserProfileView: React.FC = () => {
                     <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       {isBN ? 'রোল / আইডি নম্বর' : 'Roll / ID Number'}
                     </div>
-                    <div className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">{form.rollNumber}</div>
+                    <div className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                      {form.rollNumber}
+                    </div>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                     <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       {isBN ? 'অভিভাবকের নাম ও ফোন' : 'Guardian Name & Contact'}
                     </div>
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{form.guardianName} ({form.guardianPhone})</div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      {form.guardianName} ({form.guardianPhone})
+                    </div>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
@@ -331,14 +401,18 @@ export const UserProfileView: React.FC = () => {
                     <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       {isBN ? 'অফিস রুম নং' : 'Office Room'}
                     </div>
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{form.officeRoom || (isBN ? 'ফ্যাকাল্টি স্যুট' : 'Faculty Suite')}</div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      {form.officeRoom || (isBN ? 'ফ্যাকাল্টি স্যুট' : 'Faculty Suite')}
+                    </div>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                     <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       {isBN ? 'শিক্ষাগত যোগ্যতা' : 'Qualification'}
                     </div>
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{form.qualification || 'M.Sc / Ph.D'}</div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                      {form.qualification || 'M.Sc / Ph.D'}
+                    </div>
                   </div>
                 </>
               )}
@@ -347,7 +421,7 @@ export const UserProfileView: React.FC = () => {
             {form.biography && (
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                 <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                  {isBN ? 'সংক্ষিপ্ত পরিচিতি ও বায়োগ্রাফি' : 'Biography / Info'}
+                  {isBN ? 'সংক্ষিপ্ত পরিচিতি ও বায়োগ্রাফি' : 'Biography / Info'}
                 </div>
                 <div className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{form.biography}</div>
               </div>
@@ -367,94 +441,94 @@ export const UserProfileView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            {/* Dedicated Profile Picture Upload & Control Section */}
-            <div className="col-span-full rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 p-4 border border-indigo-100 dark:border-indigo-900/50">
-              <div className="flex flex-col sm:flex-row items-center gap-4">
-                <UserAvatar
-                  src={form.avatar}
-                  name={form.name}
-                  size="xl"
-                  editable={false}
-                />
-                <div className="flex-1 space-y-2 text-center sm:text-left">
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                      {isBN ? 'প্রোফাইল ছবি' : 'Profile Picture'}
-                    </span>
-                    {form.avatar ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
-                        {isBN ? 'যুক্ত করা হয়েছে' : 'Active Photo'}
+              {/* Dedicated Profile Picture Upload & Control Section */}
+              <div className="col-span-full rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 p-4 border border-indigo-100 dark:border-indigo-900/50">
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  <UserAvatar
+                    src={form.avatar}
+                    name={form.name}
+                    size="xl"
+                    editable={false}
+                  />
+                  <div className="flex-1 space-y-2 text-center sm:text-left">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        {isBN ? 'প্রোফাইল ছবি' : 'Profile Picture'}
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
-                        {isBN ? 'এখনও ছবি যোগ করা হয়নি' : 'No Photo Added'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {isBN 
-                      ? 'লগইন করার পর ছবি যোগ করলেই কেবল প্রোফাইল পিকচার প্রদর্শিত হবে।' 
-                      : 'Upload a picture from your device or paste a URL to show as your profile photo.'}
-                  </p>
+                      {form.avatar ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                          {isBN ? 'যুক্ত করা হয়েছে' : 'Active Photo'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
+                          {isBN ? 'এখনও ছবি যোগ করা হয়নি' : 'No Photo Added'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {isBN
+                        ? 'লগইন করার পর ছবি যোগ করলেই কেবল প্রোফাইল পিকচার প্রদর্শিত হবে।'
+                        : 'Upload a picture from your device or paste a URL to show as your profile photo.'}
+                    </p>
 
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-                    <input
-                      type="file"
-                      ref={formFileInputRef}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (!file.type.startsWith('image/')) {
-                          alert(isBN ? 'অনুগ্রহ করে ছবি ফাইল নির্বাচন করুন।' : 'Please select an image file.');
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const dataUrl = reader.result as string;
-                          setForm(prev => ({ ...prev, avatar: dataUrl }));
-                        };
-                        reader.readAsDataURL(file);
-                        e.target.value = '';
-                      }}
-                      accept="image/*"
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => formFileInputRef.current?.click()}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-sm transition cursor-pointer"
-                    >
-                      <Upload className="h-3.5 w-3.5" />
-                      <span>{isBN ? 'ডিভাইস থেকে ছবি আপলোড করুন' : 'Upload from Device'}</span>
-                    </button>
-                    {form.avatar && (
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                      <input
+                        type="file"
+                        ref={formFileInputRef}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (!file.type.startsWith('image/')) {
+                            alert(isBN ? 'অনুগ্রহ করে ছবি ফাইল নির্বাচন করুন।' : 'Please select an image file.');
+                            return;
+                          }
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const dataUrl = reader.result as string;
+                            setForm(prev => ({ ...prev, avatar: dataUrl }));
+                          };
+                          reader.readAsDataURL(file);
+                          e.target.value = '';
+                        }}
+                        accept="image/*"
+                        className="hidden"
+                      />
                       <button
                         type="button"
-                        onClick={() => setForm(prev => ({ ...prev, avatar: '' }))}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900 font-semibold text-xs transition cursor-pointer"
+                        onClick={() => formFileInputRef.current?.click()}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-sm transition cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>{isBN ? 'ছবি মুছুন' : 'Remove Photo'}</span>
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>{isBN ? 'ডিভাইস থেকে ছবি আপলোড করুন' : 'Upload from Device'}</span>
                       </button>
-                    )}
+                      {form.avatar && (
+                        <button
+                          type="button"
+                          onClick={() => setForm(prev => ({ ...prev, avatar: '' }))}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900 font-semibold text-xs transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>{isBN ? 'ছবি মুছুন' : 'Remove Photo'}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Optional URL input */}
-              <div className="mt-3 pt-3 border-t border-indigo-100/70 dark:border-indigo-900/40">
-                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                  {isBN ? 'অথবা সরাসরি ছবির লিঙ্ক (Image URL) দিন:' : 'Or enter direct Image URL:'}
-                </label>
-                <input
-                  type="url"
-                  value={form.avatar}
-                  onChange={e => setForm({ ...form, avatar: e.target.value })}
-                  placeholder="https://example.com/my-photo.jpg"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
+                {/* Optional URL input */}
+                <div className="mt-3 pt-3 border-t border-indigo-100/70 dark:border-indigo-900/40">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                    {isBN ? 'অথবা সরাসরি ছবির লিঙ্ক (Image URL) দিন:' : 'Or enter direct Image URL:'}
+                  </label>
+                  <input
+                    type="url"
+                    value={form.avatar}
+                    onChange={e => setForm(prev => ({ ...prev, avatar: e.target.value }))}
+                    placeholder="https://example.com/my-photo.jpg"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
               </div>
-            </div>
 
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300">
@@ -464,7 +538,7 @@ export const UserProfileView: React.FC = () => {
                   type="text"
                   required
                   value={form.name}
-                  onChange={e => setForm({ ...form, name: e.target.value })}
+                  onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -477,7 +551,7 @@ export const UserProfileView: React.FC = () => {
                   type="email"
                   required
                   value={form.email}
-                  onChange={e => setForm({ ...form, email: e.target.value })}
+                  onChange={e => setForm(prev => ({ ...prev, email: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -489,7 +563,7 @@ export const UserProfileView: React.FC = () => {
                 <input
                   type="text"
                   value={form.phone}
-                  onChange={e => setForm({ ...form, phone: e.target.value })}
+                  onChange={e => setForm(prev => ({ ...prev, phone: e.target.value }))}
                   placeholder={isBN ? 'যেমন: ০১৭০০-০০০০০০' : 'e.g. +1 (555) 019-2831'}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
@@ -501,7 +575,7 @@ export const UserProfileView: React.FC = () => {
                 </label>
                 <select
                   value={form.department}
-                  onChange={e => setForm({ ...form, department: e.target.value })}
+                  onChange={e => setForm(prev => ({ ...prev, department: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {departments.map(d => (
@@ -519,7 +593,7 @@ export const UserProfileView: React.FC = () => {
                     <input
                       type="text"
                       value={form.rollNumber}
-                      onChange={e => setForm({ ...form, rollNumber: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, rollNumber: e.target.value }))}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
@@ -530,7 +604,7 @@ export const UserProfileView: React.FC = () => {
                     </label>
                     <select
                       value={form.semester}
-                      onChange={e => setForm({ ...form, semester: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, semester: e.target.value }))}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
                       <option value="1st Semester">1st Semester</option>
@@ -551,7 +625,7 @@ export const UserProfileView: React.FC = () => {
                     <input
                       type="text"
                       value={form.guardianName}
-                      onChange={e => setForm({ ...form, guardianName: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, guardianName: e.target.value }))}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
@@ -563,7 +637,7 @@ export const UserProfileView: React.FC = () => {
                     <input
                       type="text"
                       value={form.guardianPhone}
-                      onChange={e => setForm({ ...form, guardianPhone: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, guardianPhone: e.target.value }))}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
@@ -574,7 +648,7 @@ export const UserProfileView: React.FC = () => {
                     </label>
                     <select
                       value={form.bloodGroup}
-                      onChange={e => setForm({ ...form, bloodGroup: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, bloodGroup: e.target.value }))}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
                       <option value="A+">A+</option>
@@ -599,7 +673,7 @@ export const UserProfileView: React.FC = () => {
                     <input
                       type="text"
                       value={form.designation}
-                      onChange={e => setForm({ ...form, designation: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, designation: e.target.value }))}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
@@ -611,7 +685,7 @@ export const UserProfileView: React.FC = () => {
                     <input
                       type="text"
                       value={form.officeRoom}
-                      onChange={e => setForm({ ...form, officeRoom: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, officeRoom: e.target.value }))}
                       placeholder={isBN ? 'যেমন: রুম ৪০২, অ্যাকাডেমিক ভবন' : 'e.g. Room 402, Academic Bldg'}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
@@ -619,12 +693,12 @@ export const UserProfileView: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      {isBN ? 'অফিস কনসালটেশন সময়' : 'Office Consultation Hours'}
+                      {isBN ? 'অফিস কনসালটেশন সময়' : 'Office Consultation Hours'}
                     </label>
                     <input
                       type="text"
                       value={form.officeHours}
-                      onChange={e => setForm({ ...form, officeHours: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, officeHours: e.target.value }))}
                       placeholder={isBN ? 'যেমন: রবি-মঙ্গল ১০:০০ AM - ১২:০০ PM' : 'e.g. Sun-Tue 10:00 AM - 12:00 PM'}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
@@ -637,7 +711,7 @@ export const UserProfileView: React.FC = () => {
                     <input
                       type="text"
                       value={form.qualification}
-                      onChange={e => setForm({ ...form, qualification: e.target.value })}
+                      onChange={e => setForm(prev => ({ ...prev, qualification: e.target.value }))}
                       placeholder="e.g. B.Sc in CSE, M.Sc, Ph.D"
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
@@ -648,12 +722,12 @@ export const UserProfileView: React.FC = () => {
 
             <div>
               <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                {isBN ? 'সংক্ষিপ্ত বায়োগ্রাফি / পরিচিতি' : 'Biography / Short About'}
+                {isBN ? 'সংক্ষিপ্ত বায়োগ্রাফি / পরিচিতি' : 'Biography / Short About'}
               </label>
               <textarea
                 rows={3}
                 value={form.biography}
-                onChange={e => setForm({ ...form, biography: e.target.value })}
+                onChange={e => setForm(prev => ({ ...prev, biography: e.target.value }))}
                 placeholder={isBN ? 'আপনার সংক্ষিপ্ত একাডেমিক ব্যাকগ্রাউন্ড লিখুন...' : 'Brief introduction or background...'}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />

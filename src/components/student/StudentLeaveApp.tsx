@@ -8,8 +8,13 @@ export const StudentLeaveApp: React.FC = () => {
 
   const myLeaves = leaveRequests.filter(l => l.applicantId === currentStudent.id);
 
-  const [form, setForm] = useState({
-    leaveType: 'Medical' as const,
+  const [form, setForm] = useState<{
+    leaveType: 'Casual Leave' | 'Sick Leave' | 'Academic Leave' | 'Personal';
+    startDate: string;
+    endDate: string;
+    reason: string;
+  }>({
+    leaveType: 'Sick Leave',
     startDate: new Date().toISOString().split('T')[0],
     endDate: new Date().toISOString().split('T')[0],
     reason: ''
@@ -30,7 +35,7 @@ export const StudentLeaveApp: React.FC = () => {
       reason: form.reason
     });
     setForm({
-      leaveType: 'Medical',
+      leaveType: 'Sick Leave',
       startDate: new Date().toISOString().split('T')[0],
       endDate: new Date().toISOString().split('T')[0],
       reason: ''
@@ -47,8 +52,8 @@ export const StudentLeaveApp: React.FC = () => {
           {isBN ? 'ছুটির আবেদন ও ট্র্যাকিং' : 'Absence & Leave Applications'}
         </h1>
         <p className="text-xs text-slate-500">
-          {isBN 
-            ? 'অসুস্থতাজনিত বা জরুরি প্রয়োজনে ছুটির দরখাস্ত জমা দিন এবং অধ্যক্ষ মহোদয়ের অনুমোদনের অবস্থা পর্যবেক্ষণ করুন।' 
+          {isBN
+            ? 'অসুস্থতাজনিত বা জরুরি প্রয়োজনে ছুটির দরখাস্ত জমা দিন এবং অধ্যক্ষ মহোদয়ের অনুমোদনের অবস্থা পর্যবেক্ষণ করুন।'
             : 'Apply for medical or personal absence leaves and track Principal approval status.'}
         </p>
       </div>
@@ -157,13 +162,12 @@ export const StudentLeaveApp: React.FC = () => {
                       {l.leaveType} {isBN ? 'ছুটি' : 'Leave'}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        l.status === 'APPROVED'
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${l.status === 'APPROVED'
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                           : l.status === 'REJECTED'
-                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                      }`}
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
                     >
                       {l.status === 'APPROVED' ? (isBN ? 'অনুমোদিত' : 'APPROVED') : l.status === 'REJECTED' ? (isBN ? 'প্রত্যাখ্যাত' : 'REJECTED') : (isBN ? 'বিবেচনাধীন' : 'PENDING')}
                     </span>

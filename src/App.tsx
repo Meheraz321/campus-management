@@ -31,7 +31,6 @@ import { AttendanceMarker } from './components/teacher/AttendanceMarker';
 import { AssignmentManager } from './components/teacher/AssignmentManager';
 import { StudyMaterialUploader } from './components/teacher/StudyMaterialUploader';
 import { ResultPublisher } from './components/teacher/ResultPublisher';
-import { TeacherProfile } from './components/teacher/TeacherProfile';
 
 // Student Views
 import { StudentDashboard } from './components/student/StudentDashboard';
@@ -71,7 +70,7 @@ const MainLayout: React.FC = () => {
       // General Dashboard Fallback
       case 'dashboard':
         if (role === 'ADMIN') return <AdminDashboard />;
-        if (role === 'PRINCIPAL') return <PrincipalDashboard initialSubTab="overview" />;
+        if (role === 'PRINCIPAL') return <PrincipalDashboard />;
         if (role === 'HOD') return <DepartmentHeadDashboard initialSubTab="overview" />;
         if (role === 'TEACHER') return <TeacherDashboard />;
         return <StudentDashboard />;
@@ -79,15 +78,11 @@ const MainLayout: React.FC = () => {
       // Principal Executive Views
       case 'dashboard_principal':
       case 'principal_dashboard':
-        return <PrincipalDashboard initialSubTab="overview" />;
       case 'approvals_principal':
-        return <PrincipalDashboard initialSubTab="approvals" />;
       case 'circulars_principal':
-        return <PrincipalDashboard initialSubTab="circulars" />;
       case 'speech_principal':
-        return <PrincipalDashboard initialSubTab="speech" />;
       case 'profile_principal':
-        return <PrincipalDashboard initialSubTab="profile" />;
+        return <PrincipalDashboard />;
 
       // Department Head (HOD) Views
       case 'dashboard_hod':
@@ -110,7 +105,7 @@ const MainLayout: React.FC = () => {
         return <AdminDashboard />;
       case 'registered_users_db':
       case 'users_db':
-        if (role !== 'ADMIN') {
+        if (role !== 'ADMIN' && role !== 'PRINCIPAL') {
           return (
             <div className="mx-auto max-w-xl p-8 text-center space-y-4 rounded-3xl border border-rose-200 bg-rose-50/50 dark:border-rose-900/50 dark:bg-rose-950/20 my-12 shadow-xl">
               <Shield className="h-12 w-12 text-rose-500 mx-auto" />
@@ -200,7 +195,7 @@ const MainLayout: React.FC = () => {
 
       default:
         if (role === 'ADMIN') return <AdminDashboard />;
-        if (role === 'PRINCIPAL') return <PrincipalDashboard initialSubTab="overview" />;
+        if (role === 'PRINCIPAL') return <PrincipalDashboard />;
         if (role === 'HOD') return <DepartmentHeadDashboard initialSubTab="overview" />;
         if (role === 'TEACHER') return <TeacherDashboard />;
         return <StudentDashboard />;

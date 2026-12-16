@@ -42,6 +42,9 @@ import {
   Cell
 } from 'recharts';
 
+type NoticeCategory = 'Academic' | 'Emergency' | 'Exam' | 'General' | 'Event' | 'Holiday';
+type CircularFilterOption = 'Academic' | 'Exam' | 'Admin' | 'Urgent';
+
 export const PrincipalDashboard: React.FC = () => {
   const {
     students,
@@ -63,7 +66,7 @@ export const PrincipalDashboard: React.FC = () => {
 
   const isBN = language === 'BN';
   const [activeSubTab, setActiveSubTab] = useState<'overview' | 'approvals' | 'speech' | 'circulars' | 'profile'>('overview');
-  
+
   // Principal's speech / directive editing
   const [isEditingSpeech, setIsEditingSpeech] = useState(false);
   const [speechText, setSpeechText] = useState(
@@ -73,7 +76,7 @@ export const PrincipalDashboard: React.FC = () => {
 
   // New official circular / notice state
   const [newNoticeTitle, setNewNoticeTitle] = useState('');
-  const [newNoticeCategory, setNewNoticeCategory] = useState<'Academic' | 'Exam' | 'Admin' | 'Urgent'>('Admin');
+  const [newNoticeCategory, setNewNoticeCategory] = useState<CircularFilterOption>('Admin');
   const [newNoticeContent, setNewNoticeContent] = useState('');
   const [noticePublished, setNoticePublished] = useState(false);
 
@@ -112,18 +115,24 @@ export const PrincipalDashboard: React.FC = () => {
     setIsEditingSpeech(false);
   };
 
+  const mapCircularCategory = (cat: CircularFilterOption): NoticeCategory => {
+    if (cat === 'Urgent') return 'Emergency';
+    if (cat === 'Admin') return 'General';
+    return cat;
+  };
+
   const handlePublishCircular = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoticeTitle || !newNoticeContent) return;
 
     addNotice({
       title: `[অধ্যক্ষের পরিপত্র] ${newNoticeTitle}`,
-      category: newNoticeCategory,
+      category: mapCircularCategory(newNoticeCategory),
       content: newNoticeContent,
       author: `${principalUser.name} (অধ্যক্ষ)`,
       attachmentUrl: undefined,
       isPinned: true
-    });
+    } as any);
 
     setNewNoticeTitle('');
     setNewNoticeContent('');
@@ -132,7 +141,11 @@ export const PrincipalDashboard: React.FC = () => {
   };
 
   const handleLeaveAction = (id: string, status: 'APPROVED' | 'REJECTED') => {
-    updateLeaveStatus(id, status, approvalRemark || (status === 'APPROVED' ? 'অধ্যক্ষ কর্তৃক অনুমোদিত' : 'অধ্যক্ষ কর্তৃক বাতিল'));
+    updateLeaveStatus(
+      id,
+      status,
+      approvalRemark || (status === 'APPROVED' ? 'অধ্যক্ষ কর্তৃক অনুমোদিত' : 'অধ্যক্ষ কর্তৃক বাতিল')
+    );
     setSelectedLeaveId(null);
     setApprovalRemark('');
   };
@@ -204,21 +217,19 @@ export const PrincipalDashboard: React.FC = () => {
         <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-indigo-800/60 pt-4">
           <button
             onClick={() => setActiveSubTab('overview')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeSubTab === 'overview'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${activeSubTab === 'overview'
                 ? 'bg-white text-indigo-950 shadow-md'
                 : 'text-indigo-200 hover:bg-white/10'
-            }`}
+              }`}
           >
             {isBN ? 'প্রাতিষ্ঠানিক ওভারভিউ' : 'Institutional Overview'}
           </button>
           <button
             onClick={() => setActiveSubTab('approvals')}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeSubTab === 'approvals'
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${activeSubTab === 'approvals'
                 ? 'bg-white text-indigo-950 shadow-md'
                 : 'text-indigo-200 hover:bg-white/10'
-            }`}
+              }`}
           >
             <span>{isBN ? 'চূড়ান্ত অনুমোদন ও যাচাই' : 'Executive Approvals'}</span>
             {pendingLeaves.length > 0 && (
@@ -229,31 +240,28 @@ export const PrincipalDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveSubTab('speech')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeSubTab === 'speech'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${activeSubTab === 'speech'
                 ? 'bg-white text-indigo-950 shadow-md'
                 : 'text-indigo-200 hover:bg-white/10'
-            }`}
+              }`}
           >
             {isBN ? 'অধ্যক্ষের বাণী ও বার্তা' : 'Principal Speech & Vision'}
           </button>
           <button
             onClick={() => setActiveSubTab('circulars')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeSubTab === 'circulars'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${activeSubTab === 'circulars'
                 ? 'bg-white text-indigo-950 shadow-md'
                 : 'text-indigo-200 hover:bg-white/10'
-            }`}
+              }`}
           >
             {isBN ? 'অফিসিয়াল পরিপত্র' : 'Official Circulars'}
           </button>
           <button
             onClick={() => setActiveSubTab('profile')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeSubTab === 'profile'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${activeSubTab === 'profile'
                 ? 'bg-white text-indigo-950 shadow-md'
                 : 'text-indigo-200 hover:bg-white/10'
-            }`}
+              }`}
           >
             {isBN ? 'অধ্যক্ষ প্রোফাইল ও সিলমোহর' : 'Official Profile & Seal'}
           </button>
@@ -713,7 +721,7 @@ export const PrincipalDashboard: React.FC = () => {
                       {notice.content}
                     </p>
                     <div className="mt-2 text-[11px] text-slate-400">
-                      প্রকাশক: {notice.author} • তারিখ: {notice.publishDate}
+                      প্রকাশক: {(notice as any).author || 'অধ্যক্ষ'} • তারিখ: {notice.publishDate}
                     </div>
                   </div>
                 </div>

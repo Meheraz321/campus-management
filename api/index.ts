@@ -11,6 +11,7 @@ import {
     clearSessionCookie,
 } from './db/auth.js';
 // import { adminAuth } from './lib/firebase-admin.js';
+import { STATIC_FACULTY_MEMBERS, StaticFacultyEntry } from './staticFaculty.js';
 import {
     getAllUsers,
     getUserByUid,
@@ -67,6 +68,42 @@ import {
     upsertSystemSettings,
     resetAllDatabaseData,
 } from './db/queries.js';
+
+let hasSyncedStaticFaculty = false;
+
+export async function syncStaticFacultyToDatabase(force = false): Promise<number> {
+    if (hasSyncedStaticFaculty && !force) {
+        return 0;
+    }
+
+    let syncedCount = 0;
+
+    for (const member of STATIC_FACULTY_MEMBERS as StaticFacultyEntry[]) {
+        await upsertTeacher({
+            ...member,
+            id: member.id,
+            name: member.name,
+            email: member.email,
+            phone: member.phone,
+            department: member.department,
+            departmentCode: member.departmentCode,
+            designation: member.designation,
+            role: member.role,
+            category: member.category,
+            isDepartmentHead: member.isDepartmentHead,
+            qualification: member.qualification,
+            officeRoom: member.officeRoom,
+            officeHours: member.officeHours,
+            biography: member.biography,
+            avatar: member.avatar,
+        } as any);
+        syncedCount += 1;
+    }
+
+    hasSyncedStaticFaculty = true;
+    console.log(`[Faculty Sync] Upserted ${syncedCount} static faculty members.`);
+    return syncedCount;
+}
 
 async function getGoogleTokenVerifier() {
     const mod = await import('./lib/firebase-admin.js');
@@ -210,10 +247,10 @@ async function logAction(req: AuthenticatedRequest, action: string, details: str
 const app = express();
 app.set('trust proxy', 1);
 
-app.use(express.json({ limit: '50mb' }));
 app.use(async (_req, _res, next) => {
     try {
         await initMongoDb();
+        await syncStaticFacultyToDatabase();
         next();
     } catch (err) {
         next(err);
@@ -235,12 +272,19 @@ app.get('/api/health', (req, res) => {
 // Public Faculty Directory (Sanitized read-only preview for login page)
 app.get('/api/public/directory', async (req, res) => {
     try {
-        const [teachersList, usersList, settings] = await Promise.all([
+        let [teachersList, usersList, settings] = await Promise.all([
             getAllTeachers(),
             getAllUsers(false),
             getSystemSettingsRecord(),
         ]);
-        const publicFaculty = teachersList.map((t: any) => ({
+
+        // If teachers collection is empty, sync static faculty once and fetch again
+        if (!Array.isArray(teachersList) || teachersList.length === 0) {
+            await syncStaticFacultyToDatabase();
+            teachersList = await getAllTeachers();
+        }
+
+        const publicFaculty = (teachersList || []).map((t: any) => ({
             id: t.id,
             userId: t.userId,
             name: t.name,
@@ -265,7 +309,8 @@ app.get('/api/public/directory', async (req, res) => {
             isAdmin: t.isAdmin,
             speechText: t.speechText,
         }));
-        const publicStaffUsers = usersList
+
+        const publicStaffUsers = (usersList || [])
             .filter((u: any) => u.role === 'TEACHER' || u.role === 'HOD' || u.role === 'PRINCIPAL')
             .map((u: any) => ({
                 id: u.uid,
@@ -277,6 +322,7 @@ app.get('/api/public/directory', async (req, res) => {
                 phone: u.phone,
                 avatar: u.avatar,
             }));
+
         res.json({
             teachers: publicFaculty,
             staffUsers: publicStaffUsers,
