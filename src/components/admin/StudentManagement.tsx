@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StudentProfile } from '../../types';
 import { UserAvatar } from '../common/UserAvatar';
+import { matchesDepartment, sortDepartmentsWithFallback } from '../../utils/academicUtils';
 import {
   GraduationCap,
   Search,
@@ -17,8 +18,9 @@ import {
 } from 'lucide-react';
 
 export const StudentManagement: React.FC = () => {
-  const { students, addStudent, updateStudent, deleteStudent, setIsQRModalOpen, language } = useApp();
+  const { students, departments, addStudent, updateStudent, deleteStudent, setIsQRModalOpen, language } = useApp();
   const isBN = language === 'BN';
+  const deptOptions = useMemo(() => sortDepartmentsWithFallback(departments), [departments]);
 
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
@@ -33,10 +35,10 @@ export const StudentManagement: React.FC = () => {
     email: '',
     rollNumber: '',
     registrationNumber: '',
-    department: 'Computer Science & Engineering',
-    semester: 'Semester 1',
+    department: deptOptions[0]?.name || 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি',
+    semester: '1st Semester',
     section: 'A',
-    session: '2026 - 2030',
+    session: '2024-2025',
     cgpa: 3.5,
     phone: '',
     address: '',
@@ -51,7 +53,7 @@ export const StudentManagement: React.FC = () => {
       s.name.toLowerCase().includes(search.toLowerCase()) ||
       s.rollNumber.toLowerCase().includes(search.toLowerCase()) ||
       s.department.toLowerCase().includes(search.toLowerCase());
-    const matchesDept = deptFilter === 'ALL' || s.department === deptFilter;
+    const matchesDept = deptFilter === 'ALL' || matchesDepartment(s.department, deptFilter);
     return matchesSearch && matchesDept;
   });
 
@@ -62,10 +64,10 @@ export const StudentManagement: React.FC = () => {
       email: '',
       rollNumber: `CSE-2026-${Math.floor(100 + Math.random() * 900)}`,
       registrationNumber: `REG-${Math.floor(100000 + Math.random() * 900000)}`,
-      department: 'Computer Science & Engineering',
-      semester: 'Semester 1',
+      department: departments[0]?.name || 'Computer Science & Engineering',
+      semester: '1st Semester',
       section: 'A',
-      session: '2026 - 2030',
+      session: '2024-2025',
       cgpa: 3.8,
       phone: '+1 (555) 019-921',
       address: 'North Residence Hall',
@@ -161,9 +163,11 @@ export const StudentManagement: React.FC = () => {
             className="rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-xs font-medium text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="ALL">{isBN ? 'সকল ডিপার্টমেন্ট' : 'All Departments'}</option>
-            <option value="Computer Science & Engineering">{isBN ? 'কম্পিউটার সায়েন্স (CSE)' : 'Computer Science (CSE)'}</option>
-            <option value="Electrical & Electronic Engineering">{isBN ? 'ইলেকট্রিক্যাল ইঞ্জিনিয়ারিং (EEE)' : 'Electrical Eng. (EEE)'}</option>
-            <option value="Business Administration">{isBN ? 'বিজনেস অ্যাডমিনিস্ট্রেশন (BBA)' : 'Business (BBA)'}</option>
+            {deptOptions.map((d) => (
+              <option key={d.id} value={d.name}>
+                {d.code} — {d.name}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -397,7 +401,7 @@ export const StudentManagement: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700 dark:text-slate-300">Department</label>
                   <select
@@ -405,9 +409,9 @@ export const StudentManagement: React.FC = () => {
                     onChange={e => setFormData({ ...formData, department: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
-                    <option value="Computer Science & Engineering">Computer Science & Engineering</option>
-                    <option value="Electrical & Electronic Engineering">Electrical & Electronic Engineering</option>
-                    <option value="Business Administration">Business Administration</option>
+                    {deptOptions.map(d => (
+                      <option key={d.id} value={d.name}>{d.code} — {d.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -417,11 +421,28 @@ export const StudentManagement: React.FC = () => {
                     onChange={e => setFormData({ ...formData, semester: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
-                    <option value="Semester 1">Semester 1</option>
-                    <option value="Semester 3">Semester 3</option>
-                    <option value="Semester 5">Semester 5</option>
-                    <option value="Semester 7">Semester 7</option>
+                    <option value="1st Semester">1st Semester</option>
+                    <option value="2nd Semester">2nd Semester</option>
+                    <option value="3rd Semester">3rd Semester</option>
+                    <option value="4th Semester">4th Semester</option>
+                    <option value="5th Semester">5th Semester</option>
+                    <option value="6th Semester">6th Semester</option>
+                    <option value="7th Semester">7th Semester</option>
+                    <option value="8th Semester">8th Semester</option>
                   </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">
+                    {isBN ? 'সেশন (Session)' : 'Academic Session'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.session}
+                    onChange={e => setFormData({ ...formData, session: e.target.value })}
+                    placeholder="e.g. 2023-2024"
+                    className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
                 </div>
               </div>
 

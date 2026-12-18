@@ -8,7 +8,7 @@ import {
   Palette,
   Check,
   X,
-  Sparkles
+  Droplets
 } from 'lucide-react';
 import { ColorMode, AccentColor, Language } from '../../types';
 
@@ -56,14 +56,14 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
   const accents: { id: AccentColor; name: string; color: string; border: string }[] = [
     { id: 'indigo', name: isBN ? 'ইন্ডিগো (Indigo)' : 'Indigo Blue', color: 'bg-indigo-600', border: 'border-indigo-600' },
     { id: 'emerald', name: isBN ? 'পান্না সবুজ (Emerald)' : 'Emerald Green', color: 'bg-emerald-600', border: 'border-emerald-600' },
-    { id: 'blue', name: isBN ? 'সমুদ্র নীল (Ocean)' : 'Ocean Blue', color: 'bg-sky-600', border: 'border-sky-600' },
+    { id: 'blue', name: isBN ? 'সমুদ্র নীল (Ocean)' : 'Ocean Blue', color: 'bg-blue-600', border: 'border-blue-600' },
     { id: 'purple', name: isBN ? 'রয়্যাল পার্পল (Purple)' : 'Royal Purple', color: 'bg-purple-600', border: 'border-purple-600' },
     { id: 'amber', name: isBN ? 'অ্যাম্বার গোল্ড (Amber)' : 'Amber Gold', color: 'bg-amber-500', border: 'border-amber-500' }
   ];
 
-  const languages: { id: Language; name: string; nativeName: string; flag: string }[] = [
-    { id: 'BN', name: 'বাংলা', nativeName: 'Bangla (বাংলা)', flag: '🇧🇩' },
-    { id: 'EN', name: 'English', nativeName: 'English (US/UK)', flag: '🇬🇧' }
+  const languages: { id: Language; name: string; nativeName: string; badge: string }[] = [
+    { id: 'BN', name: 'বাংলা', nativeName: 'Bangla (বাংলা)', badge: 'BN' },
+    { id: 'EN', name: 'English', nativeName: 'English (Global)', badge: 'EN' }
   ];
 
   return (
@@ -116,7 +116,9 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="text-xl">{item.flag}</span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-200/70 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                      {item.badge}
+                    </span>
                     <div>
                       <div className={`text-xs font-bold ${active ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-800 dark:text-slate-200'}`}>
                         {item.name}
@@ -180,7 +182,7 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
         {/* Section 3: Color Accents */}
         <div className="mt-5">
           <label className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-violet-500" />
+            <Droplets className="h-3.5 w-3.5 text-sky-500" />
             <span>{isBN ? 'অ্যাকসেন্ট কালার (Theme Accent)' : 'Accent Color'}</span>
           </label>
 

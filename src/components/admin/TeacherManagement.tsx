@@ -41,6 +41,12 @@ const DEPARTMENTS_LIST = [
   'টেলিকমিউনিকেশন টেকনোলজি',
   'টেলিকমিউনিকেশন টেকনোলজি (১ম শিফট)',
   'টেলিকমিউনিকেশন টেকনোলজি (২য় শিফট)',
+  'সিভিল টেকনোলজি',
+  'সিভিল টেকনোলজি (১ম শিফট)',
+  'সিভিল টেকনোলজি (২য় শিফট)',
+  'মেকানিক্যাল টেকনোলজি',
+  'মেকানিক্যাল টেকনোলজি (১ম শিফট)',
+  'মেকানিক্যাল টেকনোলজি (২য় শিফট)',
   'নন-টেক',
   'নন-টেক (১ম শিফট)',
   'নন-টেক (২য় শিফট)'
@@ -52,6 +58,8 @@ const FACULTY_LIST = [
   'ইলেকট্রিক্যাল টেকনোলজি',
   'ইলেকট্রনিক্স টেকনোলজি',
   'টেলিকমিউনিকেশন টেকনোলজি',
+  'সিভিল টেকনোলজি',
+  'মেকানিক্যাল টেকনোলজি',
   'নন-টেক'
 ];
 
@@ -306,25 +314,25 @@ export const TeacherManagement: React.FC = () => {
   };
 
   // Filtered Faculty List
-  const filteredTeachers = teachers.filter(t => {
+  const filteredTeachers = (teachers || []).filter(t => {
     // Search query
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       !q ||
-      t.name.toLowerCase().includes(q) ||
-      t.email.toLowerCase().includes(q) ||
+      (t.name || '').toLowerCase().includes(q) ||
+      (t.email || '').toLowerCase().includes(q) ||
       (t.phone && t.phone.includes(q)) ||
       (t.mobilePhone && t.mobilePhone.includes(q)) ||
       (t.designation && t.designation.toLowerCase().includes(q)) ||
       (t.department && t.department.toLowerCase().includes(q)) ||
       (t.bcsBatch && t.bcsBatch.includes(q)) ||
-      (t.subjects && t.subjects.some(s => s.toLowerCase().includes(q)));
+      (t.subjects && t.subjects.some(s => String(s || '').toLowerCase().includes(q)));
 
     // Department Filter
     const matchesDept =
       filterDepartment === 'ALL' ||
       t.department === filterDepartment ||
-      t.department.includes(filterDepartment) ||
+      (t.department || '').includes(filterDepartment) ||
       (t.faculty && t.faculty.includes(filterDepartment));
 
     const isNonTechTeacher = (teacher: typeof t) => {
@@ -564,6 +572,8 @@ export const TeacherManagement: React.FC = () => {
             <option value="ইলেকট্রিক্যাল">ইলেকট্রিক্যাল</option>
             <option value="ইলেকট্রনিক্স">ইলেকট্রনিক্স</option>
             <option value="টেলিকমিউনিকেশন">টেলিকমিউনিকেশন</option>
+            <option value="সিভিল">সিভিল</option>
+            <option value="মেকানিক্যাল">মেকানিক্যাল</option>
             <option value="নন-টেক">নন-টেক</option>
           </select>
 
@@ -602,7 +612,11 @@ export const TeacherManagement: React.FC = () => {
           {filteredTeachers.map(t => {
             const isPrincipal = Boolean(t.isPrincipal);
             const isHOD = Boolean(t.isHOD && !isPrincipal);
-            const isNonTech = Boolean(t.department.includes('নন-টেক') || (t.faculty && t.faculty.includes('নন-টেক')) || t.designation.includes('নন-টেক'));
+            const isNonTech = Boolean(
+              (t.department || '').includes('নন-টেক') ||
+              (t.faculty && t.faculty.includes('নন-টেক')) ||
+              (t.designation || '').includes('নন-টেক')
+            );
 
             return (
               <div

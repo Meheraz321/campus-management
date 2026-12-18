@@ -25,13 +25,15 @@ import {
   Layers,
   Building,
   Hash,
-  Sparkles
+  RefreshCw
 } from 'lucide-react';
 
 export const RegisteredUsersView: React.FC = () => {
   const {
+    role,
     registeredUsers,
     deleteRegisteredUser,
+    refreshWorkspaceData,
     exportUsersExcel,
     exportUsersPDF,
     downloadSlipPDF
@@ -42,16 +44,28 @@ export const RegisteredUsersView: React.FC = () => {
   const [selectedUserForSlip, setSelectedUserForSlip] = useState<RegisteredUser | null>(null);
   const [userToDelete, setUserToDelete] = useState<RegisteredUser | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const filteredUsers = registeredUsers.filter(user => {
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshWorkspaceData();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const filteredUsers = (registeredUsers || []).filter(user => {
     const matchesRole = roleFilter === 'ALL' || user.role === roleFilter;
-    const q = searchQuery.toLowerCase();
+    const q = searchQuery.toLowerCase().trim();
     const matchesQuery =
-      user.name.toLowerCase().includes(q) ||
-      user.email.toLowerCase().includes(q) ||
-      user.identifier.toLowerCase().includes(q) ||
-      (user.department && user.department.toLowerCase().includes(q)) ||
-      (user.phone && user.phone.includes(q));
+      !q ||
+      (user.name || '').toLowerCase().includes(q) ||
+      (user.email || '').toLowerCase().includes(q) ||
+      (user.identifier || '').toLowerCase().includes(q) ||
+      (user.department || '').toLowerCase().includes(q) ||
+      (user.designation || '').toLowerCase().includes(q) ||
+      (user.phone || '').includes(q);
     return matchesRole && matchesQuery;
   });
 
@@ -59,6 +73,7 @@ export const RegisteredUsersView: React.FC = () => {
   const studentCount = registeredUsers.filter(u => u.role === 'STUDENT').length;
   const hodCount = registeredUsers.filter(u => u.role === 'HOD').length;
   const teacherCount = registeredUsers.filter(u => u.role === 'TEACHER').length;
+  const principalCount = registeredUsers.filter(u => u.role === 'PRINCIPAL').length;
   const adminCount = registeredUsers.filter(u => u.role === 'ADMIN').length;
 
   const handleCopyDetails = (user: RegisteredUser) => {
@@ -100,11 +115,18 @@ Registered: ${user.registeredAt}`;
             শিক্ষক অনুষদ (Teacher)
           </span>
         );
+      case 'PRINCIPAL':
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            <Shield className="h-3.5 w-3.5" />
+            অধ্যক্ষ (Principal)
+          </span>
+        );
       case 'ADMIN':
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
             <Shield className="h-3.5 w-3.5" />
-            অধ্যক্ষ / অ্যাডমিন
+            অ্যাডমিন (Admin)
           </span>
         );
       default:
@@ -119,8 +141,7 @@ Registered: ${user.registeredAt}`;
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-xl border border-slate-800">
-        <div className="absolute right-0 top-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div>
@@ -140,6 +161,16 @@ Registered: ${user.registeredAt}`;
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              className="flex items-center gap-2 rounded-2xl bg-white/10 border border-white/15 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
+              title="ডাটাবেজ থেকে সর্বশেষ রেকর্ড রিফ্রেশ করুন"
+            >
+              <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              {isRefreshing ? 'সিঙ্ক হচ্ছে...' : 'রিফ্রেশ DB'}
+            </button>
             <button
               type="button"
               onClick={exportUsersExcel}
@@ -205,7 +236,7 @@ Registered: ${user.registeredAt}`;
             <span>অধ্যক্ষ / অ্যাডমিন</span>
             <Shield className="h-4 w-4 text-amber-600" />
           </div>
-          <div className="mt-2 text-2xl font-black text-amber-900 dark:text-amber-200">{adminCount}</div>
+          <div className="mt-2 text-2xl font-black text-amber-900 dark:text-amber-200">{principalCount + adminCount}</div>
           <div className="mt-1 text-[11px] text-amber-600/80 dark:text-amber-400">প্রশাসন অ্যাকাউন্ট</div>
         </div>
       </div>
@@ -228,8 +259,9 @@ Registered: ${user.registeredAt}`;
           {[
             { id: 'ALL', label: `সকল (${totalCount})` },
             { id: 'STUDENT', label: `শিক্ষার্থী (${studentCount})` },
-            { id: 'HOD', label: `HOD (${hodCount})` },
             { id: 'TEACHER', label: `শিক্ষক (${teacherCount})` },
+            { id: 'HOD', label: `HOD (${hodCount})` },
+            { id: 'PRINCIPAL', label: `অধ্যক্ষ (${principalCount})` },
             { id: 'ADMIN', label: `অ্যাডমিন (${adminCount})` }
           ].map(tab => (
             <button
@@ -354,13 +386,15 @@ Registered: ${user.registeredAt}`;
                           <Copy className="h-4 w-4 text-slate-500" />
                         </button>
 
-                        <button
-                          onClick={() => setUserToDelete(user)}
-                          className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                          title="অ্যাকাউন্ট রেকর্ড মুছুন"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {role === 'ADMIN' && (
+                          <button
+                            onClick={() => setUserToDelete(user)}
+                            className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                            title="অ্যাকাউন্ট রেকর্ড মুছুন"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -15,6 +15,7 @@ import {
 } from './src/db/auth.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from './src/mockData.ts';
+import { getAllBtebSubjectsAsCampusSubjects } from './src/utils/btebCurriculum.ts';
 import {
   getAllUsers,
   getUserByUid,
@@ -30,14 +31,17 @@ import {
   deleteStudentRecord,
   getAllDepartments,
   upsertDepartment,
+  deleteDepartmentRecord,
   getAllSubjects,
   upsertSubject,
+  bulkUpsertSubjects,
   deleteSubjectRecord,
   getAllRoutines,
   upsertRoutine,
   deleteRoutineRecord,
   getAllExamSchedules,
   upsertExamSchedule,
+  deleteExamScheduleRecord,
   getAllNotices,
   upsertNotice,
   deleteNoticeRecord,
@@ -53,8 +57,10 @@ import {
   saveAttendanceRecords,
   getAllResults,
   upsertResult,
+  deleteResultRecord,
   getAllFees,
   upsertFee,
+  deleteFeeRecord,
   getAllLeaveRequests,
   upsertLeaveRequest,
   getAllEvents,
@@ -78,6 +84,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 const VALID_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'STUDENT']);
+const ALLOWED_GOOGLE_ROLES = new Set(['STUDENT', 'TEACHER', 'HOD', 'PRINCIPAL']);
 const STAFF_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER']);
 const LEADERSHIP_ROLES = new Set(['ADMIN', 'PRINCIPAL', 'HOD']);
 
@@ -95,13 +102,315 @@ const BN_TO_EN_DIGITS: Record<string, string> = {
 };
 
 function normalizeDigits(str: string): string {
-  return str.replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] || d);
+  return String(str || '').replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] || d);
+}
+
+const SEM_LABELS = [
+  '1st Semester',
+  '2nd Semester',
+  '3rd Semester',
+  '4th Semester',
+  '5th Semester',
+  '6th Semester',
+  '7th Semester',
+  '8th Semester',
+];
+
+function normalizeSemesterKey(sem?: string | null): string {
+  const clean = normalizeDigits(sem || '').trim().toLowerCase();
+  const match = clean.match(/(\d)/);
+  if (match) {
+    const idx = parseInt(match[1], 10);
+    if (idx >= 1 && idx <= 8) return SEM_LABELS[idx - 1];
+  }
+  return String(sem || '1st Semester').trim();
+}
+
+function calcGradeFromMarks(marks: number): { grade: string; gradePoint: number } {
+  const score = Math.max(0, Math.min(100, Number(marks) || 0));
+  if (score >= 80) return { grade: 'A+', gradePoint: 4.0 };
+  if (score >= 75) return { grade: 'A', gradePoint: 3.75 };
+  if (score >= 70) return { grade: 'A-', gradePoint: 3.5 };
+  if (score >= 65) return { grade: 'B+', gradePoint: 3.25 };
+  if (score >= 60) return { grade: 'B', gradePoint: 3.0 };
+  if (score >= 55) return { grade: 'B-', gradePoint: 2.75 };
+  if (score >= 50) return { grade: 'C+', gradePoint: 2.5 };
+  if (score >= 45) return { grade: 'C', gradePoint: 2.25 };
+  if (score >= 40) return { grade: 'D', gradePoint: 2.0 };
+  return { grade: 'F', gradePoint: 0.0 };
+}
+
+function computeGpaFromSubjects(subjectResults: any[]): number {
+  if (!Array.isArray(subjectResults) || subjectResults.length === 0) return 0;
+  let totalWeight = 0;
+  let totalCredits = 0;
+  for (const s of subjectResults) {
+    const credits = Number(s?.credits) > 0 ? Number(s.credits) : 3;
+    const gp =
+      typeof s?.gradePoint === 'number' && !Number.isNaN(s.gradePoint)
+        ? s.gradePoint
+        : calcGradeFromMarks(Number(s?.marksObtained) || 0).gradePoint;
+    totalWeight += credits * gp;
+    totalCredits += credits;
+  }
+  return totalCredits > 0 ? Number((totalWeight / totalCredits).toFixed(2)) : 0;
+}
+
+function parseGazetteTextServer(rawText: string) {
+  const normalized = normalizeDigits(rawText || '');
+  const map = new Map<string, { rollNumber: string; gpa: number; status: string; referredSubjects: string[]; rawText: string }>();
+
+  const blockRegex = /\b(\d{5,8})\s*(?:\(([^()]*)\)|\{([^{}]*)\})/g;
+  let match: RegExpExecArray | null;
+  while ((match = blockRegex.exec(normalized)) !== null) {
+    const rollNumber = match[1].trim();
+    const inner = (match[2] ?? match[3] ?? '').trim();
+    if (!inner) continue;
+    const gpaMatches = [...inner.matchAll(/(?:gpa\d*\s*:\s*)?([0-4]\.\d{1,2})\b/gi)];
+    const hasSubjectRef = /\d{4,6}\s*\([TP,\s]+\)/i.test(inner) || /ref/i.test(inner);
+    if (gpaMatches.length > 0 && !hasSubjectRef) {
+      const latestGpa = parseFloat(gpaMatches[gpaMatches.length - 1][1]);
+      map.set(rollNumber, {
+        rollNumber,
+        gpa: Number.isFinite(latestGpa) ? Number(latestGpa.toFixed(2)) : 0,
+        status: latestGpa > 0 ? 'PASSED' : 'REFERRED',
+        referredSubjects: [],
+        rawText: match[0],
+      });
+    } else if (/withheld|w\/h/i.test(inner)) {
+      map.set(rollNumber, {
+        rollNumber,
+        gpa: 0,
+        status: 'WITHHELD',
+        referredSubjects: [],
+        rawText: match[0],
+      });
+    } else {
+      const referredSubjects = inner.split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
+      map.set(rollNumber, {
+        rollNumber,
+        gpa: 0,
+        status: 'REFERRED',
+        referredSubjects,
+        rawText: match[0],
+      });
+    }
+  }
+
+  for (const line of normalized.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const csvMatch = trimmed.match(/^(\d{5,8})[\s,;|\t]+([0-4](?:\.\d{1,2})?)\b(.*)$/);
+    if (csvMatch && !map.has(csvMatch[1])) {
+      const rollNumber = csvMatch[1].trim();
+      const gpa = parseFloat(csvMatch[2]);
+      const rest = csvMatch[3]?.trim() || '';
+      map.set(rollNumber, {
+        rollNumber,
+        gpa: Number.isFinite(gpa) ? Number(gpa.toFixed(2)) : 0,
+        status: gpa > 0 ? 'PASSED' : 'REFERRED',
+        referredSubjects: rest && gpa === 0 ? rest.split(/[,;]+/).map((s) => s.trim()).filter(Boolean) : [],
+        rawText: trimmed,
+      });
+    }
+  }
+
+  return Array.from(map.values());
+}
+
+async function syncStudentMetricsInDb(targetRollsOrIds: Set<string>) {
+  if (targetRollsOrIds.size === 0) return;
+  const [studentsList, allResults, allAttendance] = await Promise.all([
+    getAllStudents(),
+    getAllResults(),
+    getAllAttendance(),
+  ]);
+
+  for (const st of studentsList || []) {
+    const cleanRoll = normalizeDigits(st.rollNumber || '').trim().toLowerCase();
+    const matchesTarget =
+      targetRollsOrIds.has(st.id) ||
+      (st.userId && targetRollsOrIds.has(st.userId)) ||
+      (cleanRoll && targetRollsOrIds.has(cleanRoll));
+    if (!matchesTarget) continue;
+
+    const myResults = (allResults || []).filter(
+      (r: any) =>
+        r.studentId === st.id ||
+        (cleanRoll && normalizeDigits(r.rollNumber || '').trim().toLowerCase() === cleanRoll)
+    );
+    const validGpas = myResults.filter((r: any) => Number(r.gpa) > 0);
+    const nextCgpa =
+      validGpas.length > 0
+        ? Number((validGpas.reduce((acc: number, r: any) => acc + Number(r.gpa), 0) / validGpas.length).toFixed(2))
+        : 0;
+
+    const myAtt = (allAttendance || []).filter(
+      (a: any) =>
+        a.studentId === st.id ||
+        (cleanRoll && normalizeDigits(a.rollNumber || '').trim().toLowerCase() === cleanRoll)
+    );
+    const nextAttPct =
+      myAtt.length > 0
+        ? Number(
+            ((myAtt.filter((a: any) => a.status === 'PRESENT' || a.status === 'LATE').length / myAtt.length) * 100).toFixed(1)
+          )
+        : 0;
+
+    if (nextCgpa !== Number(st.cgpa || 0) || nextAttPct !== Number(st.attendancePercentage || 0)) {
+      await upsertStudent({
+        ...st,
+        cgpa: nextCgpa,
+        attendancePercentage: nextAttPct,
+      });
+    }
+  }
 }
 
 function getClientIp(req: Request): string {
   const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.length > 0) return fwd.split(',')[0].trim();
   return req.ip || '127.0.0.1';
+}
+
+function safeFormatTimestamp(val?: any): string {
+  if (val) {
+    const parsed = new Date(val);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().replace('T', ' ').substring(0, 19);
+    }
+  }
+  return new Date().toISOString().replace('T', ' ').substring(0, 19);
+}
+
+function inferFacultyMetadata(dept?: string, desig?: string, userRole?: string) {
+  const d = String(dept || '').toLowerCase();
+  const ds = String(desig || '').toLowerCase();
+  const roleUpper = String(userRole || 'TEACHER').toUpperCase();
+
+  let departmentCode = 'CST';
+  let category = 'TECH';
+  let facultyLabel = dept || 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি';
+
+  if (roleUpper === 'PRINCIPAL' || roleUpper === 'ADMIN' || d.includes('administration') || d.includes('প্রশাসন')) {
+    departmentCode = 'ADMIN';
+    category = 'ADMIN';
+    facultyLabel = 'প্রশাসন';
+  } else if (
+    d.includes('নন-টেক') ||
+    d.includes('non-tech') ||
+    ds.includes('নন-টেক') ||
+    ds.includes('non-tech')
+  ) {
+    departmentCode = 'NON-TECH';
+    category = 'NON_TECH';
+    facultyLabel = 'নন-টেক';
+  } else if (d.includes('computer') || d.includes('কম্পিউটার') || d.includes('cst') || d.includes('cse')) {
+    departmentCode = 'CST';
+    facultyLabel = 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি';
+  } else if (d.includes('electrical') || d.includes('ইলেকট্রিক্যাল')) {
+    departmentCode = 'ET';
+    facultyLabel = 'ইলেকট্রিক্যাল টেকনোলজি';
+  } else if (d.includes('electronics') || d.includes('ইলেকট্রনিক্স') || d.includes('ent')) {
+    departmentCode = 'ENT';
+    facultyLabel = 'ইলেকট্রনিক্স টেকনোলজি';
+  } else if (d.includes('telecommunication') || d.includes('টেলিকমিউনিকেশন') || d.includes('tct')) {
+    departmentCode = 'TCT';
+    facultyLabel = 'টেলিকমিউনিকেশন টেকনোলজি';
+  } else if (d.includes('civil') || d.includes('সিভিল')) {
+    departmentCode = 'CIVIL';
+    facultyLabel = 'সিভিল টেকনোলজি';
+  } else if (d.includes('mechanical') || d.includes('মেকানিক্যাল')) {
+    departmentCode = 'MECH';
+    facultyLabel = 'মেকানিক্যাল টেকনোলজি';
+  }
+
+  return {
+    departmentCode,
+    category,
+    faculty: facultyLabel,
+    facultyRole: roleUpper === 'PRINCIPAL' ? 'PRINCIPAL' : roleUpper === 'HOD' ? 'HOD' : 'TEACHER',
+  };
+}
+
+async function ensureTeacherRecordForUser(
+  user: any,
+  opts?: {
+    existingTeachers?: any[];
+    matchedFaculty?: any;
+    officeRoom?: string;
+    qualification?: string;
+    officeHours?: string;
+    biography?: string;
+    subjects?: string[];
+    experienceYears?: number;
+  }
+) {
+  if (!user || (user.role !== 'TEACHER' && user.role !== 'HOD' && user.role !== 'PRINCIPAL')) {
+    return null;
+  }
+  const teachersList = opts?.existingTeachers || (await getAllTeachers());
+  const emailLower = String(user.email || '').trim().toLowerCase();
+  const matched =
+    opts?.matchedFaculty ||
+    teachersList.find(
+      (t: any) =>
+        (t.userId && t.userId === user.uid) ||
+        (emailLower && t.email && String(t.email).trim().toLowerCase() === emailLower)
+    );
+
+  const isPrincipal = user.role === 'PRINCIPAL' || Boolean(matched?.isPrincipal);
+  const isHOD = user.role === 'HOD' || Boolean(matched?.isHOD);
+  const resolvedDept =
+    user.department ||
+    matched?.department ||
+    (isPrincipal ? 'প্রশাসন (Administration)' : 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি');
+  const resolvedDesig =
+    user.designation ||
+    matched?.designation ||
+    (isPrincipal
+      ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
+      : isHOD
+      ? `বিভাগীয় প্রধান (${resolvedDept})`
+      : 'Lecturer / শিক্ষক');
+  const meta = inferFacultyMetadata(resolvedDept, resolvedDesig, user.role);
+  const rolePrefix = isPrincipal ? 'pri' : isHOD ? 'hod' : 'tch';
+
+  return await upsertTeacher({
+    ...(matched || {}),
+    id: matched?.id || `tch-${rolePrefix}-${Date.now()}`,
+    userId: user.uid,
+    name: user.name || matched?.name || 'Faculty Member',
+    email: user.email || matched?.email || '',
+    avatar: user.avatar || matched?.avatar || '',
+    designation: resolvedDesig,
+    department: resolvedDept,
+    departmentCode: matched?.departmentCode && matched.departmentCode !== 'EEE' ? matched.departmentCode : meta.departmentCode,
+    category: matched?.category || meta.category,
+    role: matched?.role || meta.facultyRole,
+    faculty: matched?.faculty || meta.faculty,
+    phone: user.phone || matched?.phone || '',
+    mobilePhone: user.phone || matched?.mobilePhone || matched?.phone || '',
+    officeRoom:
+      opts?.officeRoom ??
+      matched?.officeRoom ??
+      (isPrincipal ? 'অধ্যক্ষ কার্যালয় (কক্ষ ১০১)' : isHOD ? 'বিভাগীয় প্রধানের কক্ষ' : 'শিক্ষক মিলনায়তন'),
+    qualification: opts?.qualification ?? matched?.qualification ?? '',
+    experienceYears:
+      opts?.experienceYears ??
+      (Number(matched?.experienceYears) > 0 ? Number(matched.experienceYears) : isPrincipal ? 15 : isHOD ? 8 : 1),
+    biography: opts?.biography ?? matched?.biography ?? '',
+    officeHours: opts?.officeHours ?? matched?.officeHours ?? '09:00 AM - 04:00 PM',
+    subjects:
+      Array.isArray(opts?.subjects) && opts.subjects.length > 0
+        ? opts.subjects
+        : Array.isArray(matched?.subjects)
+        ? matched.subjects
+        : [],
+    isPrincipal,
+    isHOD,
+    isAdmin: Boolean(matched?.isAdmin),
+  });
 }
 
 function formatUserForFrontend(u: any, studentsList: any[], teachersList: any[]) {
@@ -130,11 +439,10 @@ function formatUserForFrontend(u: any, studentsList: any[], teachersList: any[])
     phone: clean.phone || '',
     avatar: clean.avatar || '',
     status: clean.status || 'ACTIVE',
-    registeredAt: clean.registeredAt
-      ? new Date(clean.registeredAt).toISOString().replace('T', ' ').substring(0, 19)
-      : new Date().toISOString().replace('T', ' ').substring(0, 19),
+    registeredAt: safeFormatTimestamp(clean.registeredAt),
     studentId: linkedStudent?.id,
     teacherId: linkedTeacher?.id,
+    session: linkedStudent?.session || '',
   };
 }
 
@@ -243,11 +551,12 @@ function normalizeTeacherWithStatic(t: any) {
     !t.department || t.department === 'Null'
       ? base.department
       : t.department;
+  const rawDeptCode = t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode;
   return {
     ...t,
     avatar: fixedAvatar,
     department: fixedDept,
-    departmentCode: t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode,
+    departmentCode: rawDeptCode === 'EEE' ? 'ET' : rawDeptCode,
     category: t.category || base.category,
     role: t.role || base.role,
     isDepartmentHead: t.isDepartmentHead ?? base.isDepartmentHead,
@@ -339,7 +648,17 @@ app.get('/api/auth/me', async (req: AuthenticatedRequest, res) => {
       clearSessionCookie(req, res);
       return res.json({ authenticated: false, user: null });
     }
-    const [studentsList, teachersList] = await Promise.all([getAllStudents(), getAllTeachers()]);
+    let [studentsList, teachersList] = await Promise.all([getAllStudents(), getAllTeachers()]);
+    if (dbUser.role === 'TEACHER' || dbUser.role === 'HOD' || dbUser.role === 'PRINCIPAL') {
+      const emailLower = String(dbUser.email || '').toLowerCase();
+      const hasLinked = teachersList.some(
+        (t: any) => t.userId === dbUser.uid || (emailLower && t.email && String(t.email).toLowerCase() === emailLower)
+      );
+      if (!hasLinked) {
+        await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList });
+        teachersList = await getAllTeachers();
+      }
+    }
     return res.json({
       authenticated: true,
       user: formatUserForFrontend(dbUser, studentsList, teachersList),
@@ -388,6 +707,10 @@ app.post('/api/auth/login', async (req: AuthenticatedRequest, res) => {
       await upsertUser({ uid: matchedUser.uid, password: rawPass });
     }
 
+    if (matchedUser.role === 'TEACHER' || matchedUser.role === 'HOD' || matchedUser.role === 'PRINCIPAL') {
+      await ensureTeacherRecordForUser(matchedUser);
+    }
+
     const token = signSessionToken(matchedUser.uid, matchedUser.role);
     setSessionCookie(req, res, token);
 
@@ -412,6 +735,7 @@ app.post('/api/auth/register', async (req: AuthenticatedRequest, res) => {
     const rollNumber = typeof req.body?.rollNumber === 'string' ? normalizeDigits(req.body.rollNumber.trim()) : '';
     const department = typeof req.body?.department === 'string' ? req.body.department.trim() : '';
     const semester = typeof req.body?.semester === 'string' ? req.body.semester.trim() : '';
+    const session = typeof req.body?.session === 'string' ? normalizeDigits(req.body.session.trim()) : '';
     const designation = typeof req.body?.designation === 'string' ? req.body.designation.trim() : '';
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
     const avatar = typeof req.body?.avatar === 'string' ? req.body.avatar : '';
@@ -476,7 +800,18 @@ app.post('/api/auth/register', async (req: AuthenticatedRequest, res) => {
     });
 
     if (role === 'STUDENT') {
-      await upsertStudent({
+      const existingResults = await getAllResults();
+      const normRoll = normalizeDigits(identifier).trim().toLowerCase();
+      const matchedResults = (existingResults || []).filter(
+        (r: any) => normalizeDigits(r.rollNumber || '').trim().toLowerCase() === normRoll
+      );
+      const validGpas = matchedResults.filter((r: any) => Number(r.gpa) > 0);
+      const initialCgpa =
+        validGpas.length > 0
+          ? Number((validGpas.reduce((s: number, r: any) => s + Number(r.gpa), 0) / validGpas.length).toFixed(2))
+          : 0;
+
+      const createdStudent = await upsertStudent({
         id: `std-${nowTs}`,
         userId: uid,
         name,
@@ -487,37 +822,30 @@ app.post('/api/auth/register', async (req: AuthenticatedRequest, res) => {
         department: resolvedDept,
         semester: semester || '1st Semester',
         section: 'A',
-        session: '2025-2026',
-        cgpa: 0,
+        session: session || '2025-2026',
+        cgpa: initialCgpa,
         phone,
         address: '',
         guardianName: '',
         guardianPhone: '',
         bloodGroup: '',
-        attendancePercentage: 100,
+        attendancePercentage: 0,
         pendingFees: 0,
       });
+
+      // Link pre-published roll-based / board results to this newly created student record
+      for (const resRec of matchedResults) {
+        if (!resRec.studentId || resRec.studentId.startsWith('roll-') || resRec.studentName === 'Board Candidate') {
+          await upsertResult({
+            ...resRec,
+            studentId: createdStudent.id,
+            studentName: name,
+            department: resRec.department || resolvedDept,
+          });
+        }
+      }
     } else if (role === 'TEACHER' || role === 'HOD' || role === 'PRINCIPAL') {
-      await upsertTeacher({
-        id: `tch-${rolePrefix}-${nowTs}`,
-        userId: uid,
-        name,
-        email,
-        avatar,
-        designation: resolvedDesig || 'Lecturer / শিক্ষক',
-        department: resolvedDept,
-        phone,
-        mobilePhone: phone,
-        officeRoom: role === 'PRINCIPAL' ? 'অধ্যক্ষ কার্যালয় (কক্ষ ১০১)' : role === 'HOD' ? 'বিভাগীয় প্রধানের কক্ষ' : 'শিক্ষক মিলনায়তন',
-        qualification: '',
-        experienceYears: role === 'PRINCIPAL' ? 15 : role === 'HOD' ? 8 : 1,
-        biography: '',
-        officeHours: '09:00 AM - 04:00 PM',
-        subjects: [],
-        isPrincipal: role === 'PRINCIPAL',
-        isHOD: role === 'HOD',
-        isAdmin: false,
-      });
+      await ensureTeacherRecordForUser(savedUser);
     }
 
     const token = signSessionToken(savedUser.uid, savedUser.role);
@@ -538,6 +866,9 @@ app.post('/api/auth/register', async (req: AuthenticatedRequest, res) => {
 app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
   try {
     const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    const requestedRoleRaw = typeof req.body?.role === 'string' ? req.body.role.trim().toUpperCase() : '';
+    const safeRequestedRole = ALLOWED_GOOGLE_ROLES.has(requestedRoleRaw) ? requestedRoleRaw : '';
+
     if (!idToken) {
       return res.status(400).json({ error: 'Firebase ID token is required for Google Sign-In' });
     }
@@ -554,54 +885,136 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
       return res.status(400).json({ error: 'Google account did not return an email address' });
     }
 
+    let teachersList = await getAllTeachers();
+    const matchedFaculty = teachersList.find(
+      (t: any) => t.email && String(t.email).trim().toLowerCase() === email
+    );
+
     let dbUser = await findUserByEmailOrIdentifier(email);
     if (!dbUser) {
-      const assignedRole = email.includes('admin') ? 'ADMIN' : email.includes('teacher') ? 'TEACHER' : 'STUDENT';
+      let assignedRole = 'STUDENT';
+      if (matchedFaculty) {
+        assignedRole =
+          matchedFaculty.isPrincipal || matchedFaculty.role === 'PRINCIPAL'
+            ? 'PRINCIPAL'
+            : matchedFaculty.isHOD || matchedFaculty.role === 'HOD'
+            ? 'HOD'
+            : 'TEACHER';
+      } else if (email.includes('admin')) {
+        assignedRole = 'ADMIN';
+      } else if (safeRequestedRole) {
+        assignedRole = safeRequestedRole;
+      } else if (email.includes('teacher')) {
+        assignedRole = 'TEACHER';
+      }
+
+      const resolvedDept =
+        matchedFaculty?.department ||
+        (assignedRole === 'PRINCIPAL'
+          ? 'প্রশাসন (Administration)'
+          : assignedRole === 'ADMIN'
+          ? 'সিস্টেম প্রশাসন (IT & Control)'
+          : 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি');
+      const resolvedDesig =
+        matchedFaculty?.designation ||
+        (assignedRole === 'PRINCIPAL'
+          ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
+          : assignedRole === 'HOD'
+          ? `বিভাগীয় প্রধান (${resolvedDept})`
+          : assignedRole === 'TEACHER'
+          ? 'Lecturer / শিক্ষক'
+          : undefined);
+
       dbUser = await upsertUser({
         uid: decoded.uid,
-        name: decoded.name || email.split('@')[0],
+        name: decoded.name || matchedFaculty?.name || email.split('@')[0],
         email,
         role: assignedRole,
         identifier: email,
-        department: 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি',
+        department: resolvedDept,
         semester: assignedRole === 'STUDENT' ? '1st Semester' : undefined,
-        avatar: decoded.picture || '',
+        designation: resolvedDesig,
+        phone: matchedFaculty?.phone || matchedFaculty?.mobilePhone || '',
+        avatar: decoded.picture || matchedFaculty?.avatar || '',
         status: 'ACTIVE',
       });
 
       if (assignedRole === 'STUDENT') {
         await upsertStudent({
           id: `std-${Date.now()}`,
-          userId: decoded.uid,
+          userId: dbUser.uid,
           name: dbUser.name,
           email,
           avatar: decoded.picture || '',
           rollNumber: email,
           registrationNumber: `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-          department: 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি',
+          department: resolvedDept,
           semester: '1st Semester',
           section: 'A',
           session: '2025-2026',
           cgpa: 0,
-          attendancePercentage: 100,
+          attendancePercentage: 0,
           pendingFees: 0,
         });
+      } else if (assignedRole === 'TEACHER' || assignedRole === 'HOD' || assignedRole === 'PRINCIPAL') {
+        await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList, matchedFaculty });
       }
       await logAction(req, 'GOOGLE_SIGNUP', `Google account registered: ${dbUser.name} (${email})`, `${dbUser.name} (${dbUser.role})`);
     } else {
       if (dbUser.status === 'SUSPENDED') {
         return res.status(403).json({ error: 'Account suspended' });
       }
+
+      // Recover accounts that previously signed in via Google before faculty role support
+      const isPlaceholderGoogleStudent =
+        dbUser.role === 'STUDENT' &&
+        (!dbUser.identifier || String(dbUser.identifier).toLowerCase() === email);
+      if (matchedFaculty && dbUser.role === 'STUDENT') {
+        const facultyRole =
+          matchedFaculty.isPrincipal || matchedFaculty.role === 'PRINCIPAL'
+            ? 'PRINCIPAL'
+            : matchedFaculty.isHOD || matchedFaculty.role === 'HOD'
+            ? 'HOD'
+            : 'TEACHER';
+        dbUser = await upsertUser({
+          uid: dbUser.uid,
+          role: facultyRole,
+          department: matchedFaculty.department || dbUser.department,
+          designation: matchedFaculty.designation || dbUser.designation,
+          semester: null,
+        });
+      } else if (
+        isPlaceholderGoogleStudent &&
+        (safeRequestedRole === 'TEACHER' || safeRequestedRole === 'HOD' || safeRequestedRole === 'PRINCIPAL')
+      ) {
+        dbUser = await upsertUser({
+          uid: dbUser.uid,
+          role: safeRequestedRole,
+          designation:
+            dbUser.designation ||
+            (safeRequestedRole === 'PRINCIPAL'
+              ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
+              : safeRequestedRole === 'HOD'
+              ? `বিভাগীয় প্রধান (${dbUser.department || 'Department'})`
+              : 'Lecturer / শিক্ষক'),
+          semester: null,
+        });
+      }
+
+      if (dbUser.role === 'TEACHER' || dbUser.role === 'HOD' || dbUser.role === 'PRINCIPAL') {
+        await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList, matchedFaculty });
+      }
+
       await logAction(req, 'GOOGLE_LOGIN', `Google login: ${dbUser.name} (${email})`, `${dbUser.name} (${dbUser.role})`);
     }
 
     const token = signSessionToken(dbUser.uid, dbUser.role);
     setSessionCookie(req, res, token);
 
-    const [studentsList, teachersList] = await Promise.all([getAllStudents(), getAllTeachers()]);
+    const [studentsList, refreshedTeachers] = await Promise.all([getAllStudents(), getAllTeachers()]);
     return res.json({
       authenticated: true,
-      user: formatUserForFrontend(dbUser, studentsList, teachersList),
+      user: formatUserForFrontend(dbUser, studentsList, refreshedTeachers),
     });
   } catch (error: any) {
     return res.status(500).json({ error: error.message || 'Google Sign-In failed' });
@@ -664,15 +1077,18 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
       getSystemSettingsRecord(),
     ]);
 
-    const formattedUsers = usersList.map((u: any) => formatUserForFrontend(u, studentsList, teachersList));
-    const currentUser = formatUserForFrontend(req.authUser, studentsList, teachersList);
-
     const resolvedTeachers =
       Array.isArray(teachersList) && teachersList.length > 0
         ? teachersList.map(normalizeTeacherWithStatic)
         : INITIAL_TEACHERS;
+    const formattedUsers = usersList.map((u: any) => formatUserForFrontend(u, studentsList, resolvedTeachers));
+    const currentUser = formatUserForFrontend(req.authUser, studentsList, resolvedTeachers);
     const resolvedDepartments =
       Array.isArray(departmentsList) && departmentsList.length > 0 ? departmentsList : INITIAL_DEPARTMENTS;
+    const resolvedSubjects =
+      Array.isArray(subjectsList) && subjectsList.length > 0
+        ? subjectsList
+        : getAllBtebSubjectsAsCampusSubjects(resolvedDepartments);
 
     res.json({
       database: getActiveDatabaseType(),
@@ -681,7 +1097,7 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
       teachers: resolvedTeachers,
       students: studentsList,
       departments: resolvedDepartments,
-      subjects: subjectsList,
+      subjects: resolvedSubjects,
       routines: routinesList,
       examSchedules: examSchedulesList,
       notices: noticesList,
@@ -724,41 +1140,87 @@ app.put('/api/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
 
     if (role === 'STUDENT') {
       const studentsList = await getAllStudents();
-      const existingStudent = studentsList.find((s: any) => s.userId === uid || s.id === body.id);
+      const emailLower = (updatedUser.email || req.authUser.email || '').toLowerCase();
+      const identLower = normalizeDigits(updatedUser.identifier || req.authUser.identifier || '').toLowerCase();
+      const bodyRollLower = typeof body.rollNumber === 'string' ? normalizeDigits(body.rollNumber).toLowerCase() : '';
+      const existingStudent = studentsList.find(
+        (s: any) =>
+          s.userId === uid ||
+          (body.id && s.id === body.id) ||
+          (emailLower && String(s.email || '').toLowerCase() === emailLower) ||
+          (identLower && normalizeDigits(s.rollNumber || '').toLowerCase() === identLower) ||
+          (bodyRollLower && normalizeDigits(s.rollNumber || '').toLowerCase() === bodyRollLower)
+      );
+      const nextSession =
+        typeof body.session === 'string' && body.session.trim()
+          ? normalizeDigits(body.session.trim())
+          : existingStudent?.session || '2025-2026';
+
       if (existingStudent) {
         await upsertStudent({
           ...existingStudent,
+          userId: existingStudent.userId || uid,
           name: updatedUser.name,
           email: updatedUser.email,
           phone: updatedUser.phone,
           address: typeof body.address === 'string' ? body.address : existingStudent.address,
           department: updatedUser.department || existingStudent.department,
           semester: updatedUser.semester || existingStudent.semester,
-          rollNumber: typeof body.rollNumber === 'string' ? body.rollNumber : existingStudent.rollNumber,
+          session: nextSession,
+          rollNumber: typeof body.rollNumber === 'string' ? normalizeDigits(body.rollNumber) : existingStudent.rollNumber,
+          registrationNumber:
+            typeof body.registrationNumber === 'string'
+              ? normalizeDigits(body.registrationNumber.trim())
+              : existingStudent.registrationNumber,
           avatar: updatedUser.avatar || existingStudent.avatar,
           guardianName: typeof body.guardianName === 'string' ? body.guardianName : existingStudent.guardianName,
           guardianPhone: typeof body.guardianPhone === 'string' ? body.guardianPhone : existingStudent.guardianPhone,
+          bloodGroup: typeof body.bloodGroup === 'string' ? body.bloodGroup : existingStudent.bloodGroup,
+        });
+      } else {
+        await upsertStudent({
+          id: `std-${uid}`,
+          userId: uid,
+          name: updatedUser.name,
+          email: updatedUser.email,
+          avatar: updatedUser.avatar || '',
+          rollNumber:
+            typeof body.rollNumber === 'string' && body.rollNumber.trim()
+              ? normalizeDigits(body.rollNumber.trim())
+              : updatedUser.identifier || updatedUser.email,
+          registrationNumber:
+            typeof body.registrationNumber === 'string' ? normalizeDigits(body.registrationNumber.trim()) : '',
+          department: updatedUser.department || 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি',
+          semester: updatedUser.semester || '1st Semester',
+          section: 'A',
+          session: nextSession,
+          cgpa: 0,
+          phone: updatedUser.phone || '',
+          address: typeof body.address === 'string' ? body.address : '',
+          guardianName: typeof body.guardianName === 'string' ? body.guardianName : '',
+          guardianPhone: typeof body.guardianPhone === 'string' ? body.guardianPhone : '',
+          bloodGroup: typeof body.bloodGroup === 'string' ? body.bloodGroup : '',
+          attendancePercentage: 0,
+          pendingFees: 0,
         });
       }
     } else if (role === 'TEACHER' || role === 'HOD' || role === 'PRINCIPAL') {
       const teachersList = await getAllTeachers();
-      const existingTeacher = teachersList.find((t: any) => t.userId === uid || t.id === body.id);
-      if (existingTeacher) {
-        await upsertTeacher({
-          ...existingTeacher,
-          name: updatedUser.name,
-          email: updatedUser.email,
-          phone: updatedUser.phone,
-          mobilePhone: updatedUser.phone,
-          department: updatedUser.department || existingTeacher.department,
-          designation: updatedUser.designation || existingTeacher.designation,
-          qualification: typeof body.qualification === 'string' ? body.qualification : existingTeacher.qualification,
-          officeRoom: typeof body.officeRoom === 'string' ? body.officeRoom : existingTeacher.officeRoom,
-          officeHours: typeof body.officeHours === 'string' ? body.officeHours : existingTeacher.officeHours,
-          biography: typeof body.biography === 'string' ? body.biography : existingTeacher.biography,
-          avatar: updatedUser.avatar || existingTeacher.avatar,
-        });
-      }
+      const emailLower = String(updatedUser.email || req.authUser.email || '').toLowerCase();
+      const existingTeacher = teachersList.find(
+        (t: any) =>
+          t.userId === uid ||
+          (body.id && t.id === body.id) ||
+          (emailLower && t.email && String(t.email).toLowerCase() === emailLower)
+      );
+      await ensureTeacherRecordForUser(updatedUser, {
+        existingTeachers: teachersList,
+        matchedFaculty: existingTeacher,
+        qualification: typeof body.qualification === 'string' ? body.qualification : existingTeacher?.qualification,
+        officeRoom: typeof body.officeRoom === 'string' ? body.officeRoom : existingTeacher?.officeRoom,
+        officeHours: typeof body.officeHours === 'string' ? body.officeHours : existingTeacher?.officeHours,
+        biography: typeof body.biography === 'string' ? body.biography : existingTeacher?.biography,
+      });
     }
 
     await logAction(req, 'UPDATE_PROFILE', `Updated profile for ${updatedUser.name}`);
@@ -852,20 +1314,33 @@ app.get('/api/teachers', requireAuth, async (req, res) => {
 app.post('/api/teachers', requireAuth, requireRole(LEADERSHIP_ROLES), async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body || {};
-    const saved = await upsertTeacher(body);
+    const assignedRole = body.isPrincipal ? 'PRINCIPAL' : body.isHOD ? 'HOD' : 'TEACHER';
+    const meta = inferFacultyMetadata(body.department, body.designation, assignedRole);
 
-    const assignedRole = saved.isPrincipal ? 'PRINCIPAL' : saved.isHOD ? 'HOD' : 'TEACHER';
-    const userUid = saved.userId || `u-tch-${Date.now()}`;
-    const existingUser = await getUserByUid(userUid, false);
+    const emailNormalized = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    let existingUser = body.userId ? await getUserByUid(body.userId, false) : null;
+    if (!existingUser && emailNormalized) {
+      existingUser = await findUserByEmailOrIdentifier(emailNormalized);
+    }
+
+    const userUid = existingUser?.uid || body.userId || `u-tch-${Date.now()}`;
+    const saved = await upsertTeacher({
+      ...body,
+      userId: userUid,
+      departmentCode: body.departmentCode && body.departmentCode !== 'EEE' ? body.departmentCode : meta.departmentCode,
+      category: body.category || meta.category,
+      role: body.role || meta.facultyRole,
+      faculty: body.faculty || meta.faculty,
+    });
 
     if (body.password || !existingUser) {
       await upsertUser({
         uid: userUid,
         name: saved.name,
-        email: saved.email,
+        email: saved.email || `${saved.id}@campus.edu`,
         password: typeof body.password === 'string' && body.password.trim() ? body.password.trim() : 'teacher123',
         role: assignedRole,
-        identifier: saved.email,
+        identifier: saved.email || saved.id,
         department: saved.department,
         designation: saved.designation,
         phone: saved.phone || saved.mobilePhone,
@@ -876,9 +1351,9 @@ app.post('/api/teachers', requireAuth, requireRole(LEADERSHIP_ROLES), async (req
       await upsertUser({
         uid: userUid,
         name: saved.name,
-        email: saved.email,
-        role: assignedRole,
-        identifier: saved.email,
+        email: saved.email || existingUser.email,
+        role: existingUser.role === 'ADMIN' ? 'ADMIN' : assignedRole,
+        identifier: saved.email || existingUser.identifier,
         department: saved.department,
         designation: saved.designation,
         phone: saved.phone || saved.mobilePhone,
@@ -1016,7 +1491,20 @@ app.get('/api/routines', requireAuth, async (req, res) => {
 
 app.post('/api/routines', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
   try {
-    const saved = await upsertRoutine(req.body);
+    const saved = await upsertRoutine({
+      ...req.body,
+      semester: req.body?.semester ? normalizeSemesterKey(req.body.semester) : '1st Semester',
+    });
+    await upsertNotification({
+      id: `notif-${Date.now()}`,
+      title: `ক্লাস রুটিন আপডেট: ${saved.subjectCode}`,
+      message: `${saved.semester} • ${saved.day} (${saved.timeSlot}) - ${saved.subjectName}`,
+      type: 'general',
+      timestamp: 'Just now',
+      read: false,
+      linkTab: 'routine_student',
+      targetRole: 'STUDENT',
+    });
     await logAction(req, 'ADD_ROUTINE', `Saved routine class: ${saved.subjectName}`);
     res.json(saved);
   } catch (error: any) {
@@ -1040,11 +1528,36 @@ app.get('/api/exam-schedules', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/exam-schedules', requireAuth, requireRole(STAFF_ROLES), async (req, res) => {
+app.post('/api/exam-schedules', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
   try {
-    res.json(await upsertExamSchedule(req.body));
+    const saved = await upsertExamSchedule({
+      ...req.body,
+      semester: req.body?.semester ? normalizeSemesterKey(req.body.semester) : '1st Semester',
+    });
+    await upsertNotification({
+      id: `notif-${Date.now()}`,
+      title: `পরীক্ষার সময়সূচী: ${saved.subjectCode}`,
+      message: `${saved.semester} • ${saved.examDate || saved.date} (${saved.timeSlot}) - ${saved.subjectName}`,
+      type: 'notice',
+      timestamp: 'Just now',
+      read: false,
+      linkTab: 'routine_student',
+      targetRole: 'STUDENT',
+    });
+    await logAction(req, 'ADD_EXAM_SCHEDULE', `Saved exam schedule: ${saved.subjectName}`);
+    res.json(saved);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to save exam schedule' });
+  }
+});
+
+app.delete('/api/exam-schedules/:id', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+  try {
+    const deleted = await deleteExamScheduleRecord(req.params.id);
+    await logAction(req, 'DELETE_EXAM_SCHEDULE', `Deleted exam schedule ${req.params.id}`);
+    res.json({ success: true, deleted });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to delete exam schedule' });
   }
 });
 
@@ -1236,8 +1749,44 @@ app.get('/api/attendance', requireAuth, async (req, res) => {
 
 app.post('/api/attendance', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
   try {
-    const records = Array.isArray(req.body) ? req.body : [req.body];
+    const rawRecords = Array.isArray(req.body) ? req.body : [req.body];
+    const records = rawRecords.map((r: any) => {
+      const cleanSub = String(r.subjectCode || 'GENERAL').trim().replace(/\s+/g, '-');
+      const cleanDate = String(r.date || new Date().toISOString().split('T')[0]).trim();
+      const deterministicId = r.id && String(r.id).startsWith('att_')
+        ? String(r.id)
+        : `att_${String(r.studentId)}_${cleanSub}_${cleanDate}`;
+      return {
+        ...r,
+        id: deterministicId,
+        subjectCode: cleanSub,
+        date: cleanDate,
+        rollNumber: normalizeDigits(r.rollNumber || ''),
+      };
+    });
+
     const saved = await saveAttendanceRecords(records);
+
+    const affected = new Set<string>();
+    for (const r of saved) {
+      if (r.studentId) affected.add(r.studentId);
+      if (r.rollNumber) affected.add(normalizeDigits(r.rollNumber).trim().toLowerCase());
+    }
+    await syncStudentMetricsInDb(affected);
+
+    if (saved.length > 0) {
+      await upsertNotification({
+        id: `notif-${Date.now()}`,
+        title: `হাজিরা আপডেট: ${saved[0].subjectCode}`,
+        message: `${saved[0].date} তারিখের ${saved[0].subjectCode} ক্লাসের উপস্থিতি (${saved.length} জন) সংরক্ষণ করা হয়েছে।`,
+        type: 'attendance',
+        timestamp: 'Just now',
+        read: false,
+        linkTab: 'attendance_student',
+        targetRole: 'STUDENT',
+      });
+    }
+
     await logAction(req, 'MARK_ATTENDANCE', `Marked attendance for ${saved.length} students`);
     res.json(saved);
   } catch (error: any) {
@@ -1245,7 +1794,7 @@ app.post('/api/attendance', requireAuth, requireRole(STAFF_ROLES), async (req: A
   }
 });
 
-// ==================== RESULTS & FEES API ====================
+// ==================== RESULTS & BOARD RESULTS API ====================
 app.get('/api/results', requireAuth, async (req, res) => {
   try {
     res.json(await getAllResults());
@@ -1254,13 +1803,550 @@ app.get('/api/results', requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/results/by-roll/:rollNumber', requireAuth, async (req, res) => {
+  try {
+    const normRoll = normalizeDigits(req.params.rollNumber || '').trim().toLowerCase();
+    const all = await getAllResults();
+    const matched = (all || []).filter(
+      (r: any) => normalizeDigits(r.rollNumber || '').trim().toLowerCase() === normRoll
+    );
+    res.json(matched);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to lookup results by roll number' });
+  }
+});
+
 app.post('/api/results', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
   try {
-    const saved = await upsertResult(req.body);
-    await logAction(req, 'PUBLISH_RESULT', `Published result for ${saved.studentName}`);
+    const body = req.body || {};
+    const normRoll = normalizeDigits(body.rollNumber || '').trim();
+    const normSemester = normalizeSemesterKey(body.semester);
+    const semDigits = (normSemester.match(/\d/) || ['1'])[0];
+    const studentKey = normRoll ? normRoll.toLowerCase() : String(body.studentId || Date.now());
+    const resultId = body.id || `res_${studentKey}_sem${semDigits}`;
+
+    const allExisting = await getAllResults();
+    const existing = allExisting.find(
+      (r: any) =>
+        r.id === resultId ||
+        (normRoll &&
+          normalizeDigits(r.rollNumber || '').trim().toLowerCase() === normRoll.toLowerCase() &&
+          normalizeSemesterKey(r.semester) === normSemester)
+    );
+
+    const incomingSubjects = Array.isArray(body.subjectResults) ? body.subjectResults : [];
+    const mergedMap = new Map<string, any>();
+    if (body.replaceSubjects !== true && existing && Array.isArray(existing.subjectResults)) {
+      for (const prevSub of existing.subjectResults) {
+        if (prevSub?.subjectCode) mergedMap.set(String(prevSub.subjectCode).trim().toUpperCase(), prevSub);
+      }
+    }
+    for (const nextSub of incomingSubjects) {
+      const code = String(nextSub?.subjectCode || '').trim().toUpperCase();
+      if (!code) continue;
+      const marks = Number(nextSub.marksObtained ?? 0);
+      const calc = calcGradeFromMarks(marks);
+      mergedMap.set(code, {
+        subjectCode: code,
+        subjectName: nextSub.subjectName || code,
+        credits: Number(nextSub.credits) || 3,
+        marksObtained: marks,
+        grade: nextSub.grade || calc.grade,
+        gradePoint:
+          typeof nextSub.gradePoint === 'number' && !Number.isNaN(nextSub.gradePoint)
+            ? Number(nextSub.gradePoint)
+            : calc.gradePoint,
+      });
+    }
+
+    const finalSubjectResults = Array.from(mergedMap.values());
+    const computedGpa =
+      typeof body.gpa === 'number' && body.gpa > 0 && finalSubjectResults.length === 0
+        ? Number(body.gpa.toFixed(2))
+        : finalSubjectResults.length > 0
+        ? computeGpaFromSubjects(finalSubjectResults)
+        : Number(body.gpa || existing?.gpa || 0);
+
+    const saved = await upsertResult({
+      id: existing?.id || resultId,
+      studentId: body.studentId || existing?.studentId || `roll-${normRoll || Date.now()}`,
+      studentName: body.studentName || existing?.studentName || 'Student',
+      rollNumber: normRoll || existing?.rollNumber || '',
+      department: body.department || existing?.department || '',
+      semester: normSemester,
+      subjectResults: finalSubjectResults,
+      gpa: computedGpa,
+      publishedDate: body.publishedDate || new Date().toISOString().split('T')[0],
+    });
+
+    const affected = new Set<string>();
+    if (saved.studentId) affected.add(saved.studentId);
+    if (saved.rollNumber) affected.add(normalizeDigits(saved.rollNumber).trim().toLowerCase());
+    await syncStudentMetricsInDb(affected);
+
+    await upsertNotification({
+      id: `notif-${Date.now()}`,
+      title: `ফলাফল প্রকাশিত: ${saved.semester}`,
+      message: `রোল ${saved.rollNumber} (${saved.studentName}) — জিপিএ: ${Number(saved.gpa || 0).toFixed(2)}`,
+      type: 'result',
+      timestamp: 'Just now',
+      read: false,
+      linkTab: 'results_student',
+      targetRole: 'STUDENT',
+    });
+
+    await logAction(req, 'PUBLISH_RESULT', `Published result for ${saved.studentName} (${saved.rollNumber}) - ${saved.semester}`);
     res.json(saved);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to save result' });
+  }
+});
+
+app.delete('/api/results/:id', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+  try {
+    const allResults = await getAllResults();
+    const target = allResults.find((r: any) => r.id === req.params.id);
+    const deleted = await deleteResultRecord(req.params.id);
+    if (target) {
+      const affected = new Set<string>();
+      if (target.studentId) affected.add(target.studentId);
+      if (target.rollNumber) affected.add(normalizeDigits(target.rollNumber).trim().toLowerCase());
+      await syncStudentMetricsInDb(affected);
+    }
+    await logAction(req, 'DELETE_RESULT', `Deleted result ${req.params.id}`);
+    res.json({ success: true, deleted });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to delete result' });
+  }
+});
+
+const BTEB_BASE_URL = 'https://result.bteb.gov.bd/api/public';
+const FALLBACK_CURRICULUMS = [
+  { curriculumCode: '15', curriculumName: 'Diploma-in-Engineering', totalSemesters: 8 },
+  { curriculumCode: '14', curriculumName: 'Diploma-in-Engineering (Naval)', totalSemesters: 8 },
+  { curriculumCode: '16', curriculumName: 'Diploma-in-Tourism And Hospitality', totalSemesters: 8 },
+  { curriculumCode: '17', curriculumName: 'Diploma-in-Engineering (Army)', totalSemesters: 8 },
+  { curriculumCode: '19', curriculumName: 'Diploma-in-Textile Engineering', totalSemesters: 8 },
+  { curriculumCode: '20', curriculumName: 'Diploma-in-Forestry', totalSemesters: 8 },
+  { curriculumCode: '23', curriculumName: 'Diploma-in-Agriculture', totalSemesters: 8 },
+  { curriculumCode: '72', curriculumName: 'Diploma-in-Livestock', totalSemesters: 8 },
+  { curriculumCode: '74', curriculumName: 'Diploma-in-Fisheries', totalSemesters: 8 },
+  { curriculumCode: '75', curriculumName: 'Diploma-in-Medical Technology', totalSemesters: 8 },
+  { curriculumCode: '76', curriculumName: 'Certificate in Trade Course', totalSemesters: 4 },
+  { curriculumCode: '24', curriculumName: 'HSC (Business Management)', totalSemesters: 4 },
+  { curriculumCode: '26', curriculumName: 'HSC (Vocational)', totalSemesters: 4 },
+  { curriculumCode: '27', curriculumName: 'SSC (Vocational)', totalSemesters: 4 },
+];
+let cachedCurriculums: { data: any[]; fetchedAt: number } | null = null;
+
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.get('/api/board-results/curriculums', async (_req, res) => {
+  try {
+    if (cachedCurriculums && Date.now() - cachedCurriculums.fetchedAt < 6 * 60 * 60 * 1000) {
+      return res.json(cachedCurriculums.data);
+    }
+    const resp = await fetchWithTimeout(`${BTEB_BASE_URL}/curriculums`, {
+      headers: { Accept: 'application/json' },
+    }, 6000).catch(() => null);
+    if (resp && resp.ok) {
+      const json: any = await resp.json();
+      if (Array.isArray(json) && json.length > 0) {
+        const cleaned = json
+          .filter((c: any) => c.isActive !== false && String(c.curriculumCode) !== '99')
+          .sort((a: any, b: any) => {
+            if (String(a.curriculumCode) === '15') return -1;
+            if (String(b.curriculumCode) === '15') return 1;
+            return Number(a.curriculumCode) - Number(b.curriculumCode);
+          });
+        cachedCurriculums = { data: cleaned, fetchedAt: Date.now() };
+        return res.json(cleaned);
+      }
+    }
+    return res.json(FALLBACK_CURRICULUMS);
+  } catch {
+    return res.json(FALLBACK_CURRICULUMS);
+  }
+});
+
+app.get('/api/board-results/captcha', async (_req, res) => {
+  try {
+    const resp = await fetchWithTimeout(`${BTEB_BASE_URL}/captcha`, {
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+    }, 8000);
+    if (!resp.ok) {
+      return res.status(502).json({ error: 'BTEB CAPTCHA server is temporarily unavailable' });
+    }
+    const data = await resp.json();
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(502).json({
+      error: error?.message || 'Could not reach official BTEB server (result.bteb.gov.bd)',
+    });
+  }
+});
+
+app.post('/api/board-results/fetch', async (req: AuthenticatedRequest, res) => {
+  try {
+    const rollNumber = normalizeDigits(req.body?.rollNumber || '').trim();
+    const semesterFilter = req.body?.semester ? normalizeSemesterKey(req.body.semester) : '';
+    const regulation = String(req.body?.regulation || '2022').trim();
+
+    if (!rollNumber) {
+      return res.status(400).json({ error: 'Roll number is required for board result lookup' });
+    }
+
+    const allResults = await getAllResults();
+    const matched = (allResults || []).filter((r: any) => {
+      const rRoll = normalizeDigits(r.rollNumber || '').trim().toLowerCase();
+      if (rRoll !== rollNumber.toLowerCase()) return false;
+      if (semesterFilter && normalizeSemesterKey(r.semester) !== semesterFilter) return false;
+      return true;
+    });
+
+    // Check official BTEB result portal reachability safely without faking data
+    let portalReachable = false;
+    try {
+      const ping = await fetchWithTimeout(`${BTEB_BASE_URL}/active-publications`, {
+        method: 'GET',
+      }, 3000).catch(() => null);
+      portalReachable = Boolean(ping && ping.ok);
+    } catch {
+      portalReachable = false;
+    }
+
+    res.json({
+      rollNumber,
+      regulation,
+      semester: semesterFilter || 'ALL',
+      found: matched.length > 0,
+      results: matched,
+      portalUrl: 'https://result.bteb.gov.bd',
+      portalReachable,
+      requiresCaptcha: true,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to check board results' });
+  }
+});
+
+app.post('/api/board-results/live-search', async (req: AuthenticatedRequest, res) => {
+  try {
+    const rollNo = normalizeDigits(req.body?.rollNo || req.body?.rollNumber || '').replace(/\D/g, '').trim();
+    const regNo = normalizeDigits(req.body?.regNo || '').replace(/\D/g, '').trim();
+    const semRaw = normalizeDigits(req.body?.semester || '1').trim();
+    const semMatch = semRaw.match(/(\d)/);
+    const semesterNum = semMatch ? semMatch[1] : '1';
+    const examYear = normalizeDigits(req.body?.examYear || '2025').replace(/\D/g, '').trim() || '2025';
+    const curriculumCode = String(req.body?.curriculumCode || '15').trim() || '15';
+    const captchaToken = String(req.body?.captchaToken || '').trim();
+    const captchaAnswer = normalizeDigits(req.body?.captchaAnswer || '').trim();
+
+    if (!rollNo || rollNo.length < 5) {
+      return res.status(400).json({ found: false, code: 'INVALID_ROLL', message: 'Valid 6-digit BTEB Roll Number is required.' });
+    }
+    if (!regNo || (regNo.length !== 6 && regNo.length !== 10)) {
+      return res.status(400).json({
+        found: false,
+        code: 'INVALID_REG',
+        message: 'BTEB official search requires a valid 6 or 10 digit Registration Number.',
+      });
+    }
+    if (!captchaToken || !captchaAnswer) {
+      return res.status(400).json({
+        found: false,
+        code: 'CAPTCHA_REQUIRED',
+        message: 'Please enter the security check answer from the BTEB CAPTCHA image.',
+      });
+    }
+
+    const btebResp = await fetchWithTimeout(
+      `${BTEB_BASE_URL}/result`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          curriculumCode,
+          rollNo,
+          regNo,
+          semester: semesterNum,
+          examYear,
+          captchaToken,
+          captchaAnswer,
+        }),
+      },
+      15000
+    );
+
+    const btebJson: any = await btebResp.json().catch(() => null);
+    if (!btebJson || btebJson.code === 'CAPTCHA_INVALID' || !btebJson.success || !btebJson.data?.semesters?.length) {
+      return res.json({
+        found: false,
+        code: btebJson?.code || 'NOT_FOUND',
+        message: btebJson?.message || 'No board result found for the selected Roll, Registration No, Semester & Year.',
+        rollNumber: rollNo,
+      });
+    }
+
+    // Persist official BTEB result into our campus database so it stays on profile & 1st-8th sem cards!
+    const officialStudent = btebJson.data.student || {};
+    const studentsList = await getAllStudents();
+    const existingResults = await getAllResults();
+    const rollKey = rollNo.toLowerCase();
+    const matchedStudent = (studentsList || []).find(
+      (s: any) => normalizeDigits(s.rollNumber || '').trim().toLowerCase() === rollKey
+    );
+
+    const techName =
+      officialStudent?.technology?.name ||
+      matchedStudent?.department ||
+      officialStudent?.curriculum?.name ||
+      'Diploma-in-Engineering';
+    const studentName =
+      matchedStudent?.name ||
+      officialStudent?.studentName ||
+      `Roll ${rollNo}`;
+    const publishDate = new Date().toISOString().split('T')[0];
+
+    const savedRecords: any[] = [];
+    const affected = new Set<string>([rollKey]);
+    if (matchedStudent?.id) affected.add(matchedStudent.id);
+
+    for (const semObj of btebJson.data.semesters) {
+      const sNum = Number(semObj?.semester || semesterNum) || 1;
+      const semLabel = SEM_LABELS[Math.max(0, Math.min(7, sNum - 1))] || `${sNum}th Semester`;
+      const gpaObj = semObj?.gpa || {};
+      const statusUpper = String(gpaObj.status || '').toUpperCase();
+      const rawGpa = Number(gpaObj.gpa ?? gpaObj.gpaWithOptional ?? 0);
+      const isPass = rawGpa > 0 && !statusUpper.includes('FAIL') && !statusUpper.includes('REF');
+      const finalGpa = isPass ? Number(rawGpa.toFixed(2)) : 0;
+
+      const rawSubs = [
+        ...(Array.isArray(semObj.subjects) ? semObj.subjects : []),
+        ...(Array.isArray(semObj.optionalSubjects) ? semObj.optionalSubjects : []),
+      ];
+
+      const subjectResults =
+        rawSubs.length > 0
+          ? rawSubs.map((sub: any) => ({
+              subjectCode: String(sub.subjectCode || 'SUB').trim(),
+              subjectName: String(sub.subjectName || sub.subjectCode || 'Subject').trim(),
+              credits: Number(sub.creditHour) > 0 ? Number(sub.creditHour) : 3,
+              marksObtained: Number(sub.totalMark) || 0,
+              grade: String(sub.gradeLetter || (Number(sub.gradePoint) > 0 ? 'P' : 'F')),
+              gradePoint: Number(sub.gradePoint) || 0,
+            }))
+          : [
+              {
+                subjectCode: `BTEB-${curriculumCode}-${semObj?.meta?.examYear || examYear}`,
+                subjectName: `${techName} (${semLabel} — ${gpaObj.status || (finalGpa > 0 ? 'PASSED' : 'REFERRED')})`,
+                credits: 4,
+                marksObtained: finalGpa > 0 ? Math.round(Math.min(100, Math.max(40, finalGpa * 20))) : 0,
+                grade: finalGpa > 0 ? 'PASS' : statusUpper || 'REF',
+                gradePoint: finalGpa,
+              },
+            ];
+
+      const savedMain = await upsertResult({
+        id: `res_${rollKey}_sem${sNum}`,
+        studentId: matchedStudent?.id || `roll-${rollNo}`,
+        studentName,
+        rollNumber: rollNo,
+        department: techName,
+        semester: semLabel,
+        subjectResults,
+        gpa: finalGpa,
+        publishedDate: publishDate,
+      });
+      savedRecords.push(savedMain);
+
+      // Populate earlier semester cards (gpa1..gpa7) if BTEB included them and not yet in DB
+      for (let i = 1; i <= 7; i++) {
+        const histGpa = Number(gpaObj[`gpa${i}`]);
+        if (!Number.isFinite(histGpa) || histGpa <= 0 || i === sNum) continue;
+        const histId = `res_${rollKey}_sem${i}`;
+        const alreadyHasDetailed = (existingResults || []).some(
+          (r: any) => r.id === histId && Array.isArray(r.subjectResults) && r.subjectResults.length > 1
+        );
+        if (!alreadyHasDetailed) {
+          const histLabel = SEM_LABELS[i - 1];
+          const savedHist = await upsertResult({
+            id: histId,
+            studentId: matchedStudent?.id || `roll-${rollNo}`,
+            studentName,
+            rollNumber: rollNo,
+            department: techName,
+            semester: histLabel,
+            subjectResults: [
+              {
+                subjectCode: `BTEB-${curriculumCode}`,
+                subjectName: `${techName} (${histLabel} Board GPA Summary)`,
+                credits: 4,
+                marksObtained: Math.round(Math.min(100, Math.max(40, histGpa * 20))),
+                grade: 'PASS',
+                gradePoint: Number(histGpa.toFixed(2)),
+              },
+            ],
+            gpa: Number(histGpa.toFixed(2)),
+            publishedDate: publishDate,
+          });
+          savedRecords.push(savedHist);
+        }
+      }
+    }
+
+    if (matchedStudent && (!matchedStudent.registrationNumber || String(matchedStudent.registrationNumber).startsWith('REG-'))) {
+      await upsertStudent({
+        ...matchedStudent,
+        registrationNumber: regNo,
+      });
+    }
+
+    await syncStudentMetricsInDb(affected);
+
+    const updatedAll = await getAllResults();
+    const allStudentResults = (updatedAll || []).filter(
+      (r: any) => normalizeDigits(r.rollNumber || '').trim().toLowerCase() === rollKey
+    );
+
+    return res.json({
+      found: true,
+      source: 'BTEB_LIVE',
+      rollNumber: rollNo,
+      regNo,
+      officialData: btebJson.data,
+      results: allStudentResults.length > 0 ? allStudentResults : savedRecords,
+    });
+  } catch (error: any) {
+    return res.status(502).json({
+      found: false,
+      code: 'UPSTREAM_ERROR',
+      message: error?.message || 'Failed to connect to BTEB live result server.',
+    });
+  }
+});
+
+app.post('/api/board-results/import-gazette', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+  try {
+    const gazetteText = typeof req.body?.gazetteText === 'string' ? req.body.gazetteText : '';
+    const semester = normalizeSemesterKey(req.body?.semester || '1st Semester');
+    const department = String(req.body?.department || 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি').trim();
+    const regulation = String(req.body?.regulation || '2022').trim();
+    const boardName = String(req.body?.boardName || 'Bangladesh Technical Education Board (BTEB)').trim();
+
+    const parsedEntries = Array.isArray(req.body?.entries) && req.body.entries.length > 0
+      ? req.body.entries
+      : parseGazetteTextServer(gazetteText);
+
+    if (!Array.isArray(parsedEntries) || parsedEntries.length === 0) {
+      return res.status(400).json({
+        error: 'No valid roll entries found. Expected format like "841985 (3.65)" or "841985, 3.65".',
+      });
+    }
+
+    const studentsList = await getAllStudents();
+    const studentByRoll = new Map<string, any>();
+    for (const st of studentsList || []) {
+      const rKey = normalizeDigits(st.rollNumber || '').trim().toLowerCase();
+      if (rKey) studentByRoll.set(rKey, st);
+    }
+
+    const semDigit = (semester.match(/\d/) || ['1'])[0];
+    const savedResults: any[] = [];
+    const affected = new Set<string>();
+    const publishDate = new Date().toISOString().split('T')[0];
+
+    for (const entry of parsedEntries) {
+      const roll = normalizeDigits(entry.rollNumber || '').trim();
+      if (!roll) continue;
+      const rollKey = roll.toLowerCase();
+      const matchedStudent = studentByRoll.get(rollKey);
+      const gpaVal = Number(entry.gpa) || 0;
+      const status = entry.status || (gpaVal > 0 ? 'PASSED' : 'REFERRED');
+      const refSubs: string[] = Array.isArray(entry.referredSubjects) ? entry.referredSubjects : [];
+
+      const subjectResults =
+        status === 'PASSED'
+          ? [
+              {
+                subjectCode: `BTEB-REG-${regulation}`,
+                subjectName: `${boardName} (${semester} Board Result — Passed)`,
+                credits: 4,
+                marksObtained: Math.round(Math.min(100, Math.max(40, gpaVal * 20))),
+                grade: gpaVal >= 4.0 ? 'A+' : gpaVal >= 3.75 ? 'A' : gpaVal >= 3.5 ? 'A-' : gpaVal >= 3.25 ? 'B+' : gpaVal >= 3.0 ? 'B' : gpaVal >= 2.5 ? 'C+' : 'D',
+                gradePoint: gpaVal,
+              },
+            ]
+          : refSubs.length > 0
+          ? refSubs.map((subText: string) => ({
+              subjectCode: subText.split('(')[0].trim() || 'REFERRED',
+              subjectName: `Board Referred / Incomplete (${subText})`,
+              credits: 3,
+              marksObtained: 0,
+              grade: status === 'WITHHELD' ? 'W/H' : 'F (Ref)',
+              gradePoint: 0,
+            }))
+          : [
+              {
+                subjectCode: `BTEB-REG-${regulation}`,
+                subjectName: `${boardName} (${semester} — ${status})`,
+                credits: 4,
+                marksObtained: 0,
+                grade: status === 'WITHHELD' ? 'W/H' : 'F',
+                gradePoint: 0,
+              },
+            ];
+
+      const saved = await upsertResult({
+        id: `res_${rollKey}_sem${semDigit}`,
+        studentId: matchedStudent?.id || `roll-${roll}`,
+        studentName: matchedStudent?.name || `Roll ${roll}`,
+        rollNumber: roll,
+        department: matchedStudent?.department || department,
+        semester,
+        subjectResults,
+        gpa: gpaVal,
+        publishedDate: publishDate,
+      });
+      savedResults.push(saved);
+      affected.add(rollKey);
+      if (matchedStudent?.id) affected.add(matchedStudent.id);
+    }
+
+    await syncStudentMetricsInDb(affected);
+
+    await upsertNotification({
+      id: `notif-${Date.now()}`,
+      title: `বোর্ড ফলাফল প্রকাশিত (${semester})`,
+      message: `${boardName} এর ${savedResults.length} জন শিক্ষার্থীর রোল ভিত্তিক ফলাফল সিঙ্ক করা হয়েছে।`,
+      type: 'result',
+      timestamp: 'Just now',
+      read: false,
+      linkTab: 'results_student',
+      targetRole: 'STUDENT',
+    });
+
+    await logAction(
+      req,
+      'IMPORT_BOARD_RESULTS',
+      `Imported ${savedResults.length} BTEB roll results for ${semester} (${department})`
+    );
+
+    res.json({
+      importedCount: savedResults.length,
+      semester,
+      results: savedResults,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to import board gazette results' });
   }
 });
 
@@ -1274,11 +2360,163 @@ app.get('/api/fees', requireAuth, async (req, res) => {
 
 app.post('/api/fees', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
   try {
-    const saved = await upsertFee(req.body);
-    await logAction(req, 'CREATE_FEE', `Created fee record for ${saved.studentName}`);
+    const body = req.body || {};
+    const studentsList = await getAllStudents();
+    const normRoll = normalizeDigits(body.rollNumber || '').trim();
+    const matchedStudent = (studentsList || []).find(
+      (s: any) =>
+        (body.studentId && s.id === body.studentId) ||
+        (normRoll && normalizeDigits(s.rollNumber || '').trim().toLowerCase() === normRoll.toLowerCase())
+    );
+    const normSem = normalizeSemesterKey(body.semester || matchedStudent?.semester || '1st Semester');
+    const feeType =
+      String(body.feeType || body.title || '').toUpperCase().includes('FORM') ||
+      String(body.title || '').includes('ফরম')
+        ? 'formfillup'
+        : 'semfee';
+    const rollKey = (normRoll || matchedStudent?.rollNumber || body.studentId || 'gen').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const semMatch = normSem.match(/(\d)/);
+    const semKey = semMatch ? `sem${semMatch[1]}` : 'sem1';
+    const recordId =
+      body.id ||
+      `fee_${rollKey}_${semKey}_${feeType}`;
+
+    const status = ['PAID', 'PENDING', 'OVERDUE'].includes(String(body.status || '').toUpperCase())
+      ? String(body.status).toUpperCase()
+      : 'PENDING';
+
+    const saved = await upsertFee({
+      id: recordId,
+      studentId: matchedStudent?.id || body.studentId || `roll-${normRoll || rollKey}`,
+      studentName: matchedStudent?.name || body.studentName || (normRoll ? `Roll ${normRoll}` : 'Student'),
+      rollNumber: matchedStudent?.rollNumber || normRoll || 'N/A',
+      department: matchedStudent?.department || body.department || 'General',
+      semester: normSem,
+      title: String(body.title || (feeType === 'formfillup' ? 'Form Fill-up' : 'Semester Fee')).trim(),
+      amount: Math.max(0, Number(body.amount) || 0),
+      dueDate: String(body.dueDate || new Date().toISOString().split('T')[0]),
+      status,
+      paidDate: status === 'PAID' ? (body.paidDate || new Date().toISOString().split('T')[0]) : (body.paidDate || null),
+      receiptNo:
+        body.receiptNo ||
+        (status === 'PAID' ? `VRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}` : null),
+    });
+    await logAction(req, 'CREATE_FEE', `Saved fee/form record (${saved.title}) for ${saved.studentName} (${saved.semester})`);
     res.json(saved);
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to save fee' });
+    res.status(500).json({ error: error.message || 'Failed to save fee record' });
+  }
+});
+
+app.post('/api/fees/bulk-assign', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body || {};
+    const semester = normalizeSemesterKey(body.semester || '1st Semester');
+    const deptFilter = String(body.department || 'ALL').trim();
+    const title = String(body.title || 'Semester Fee').trim();
+    const amount = Math.max(0, Number(body.amount) || 0);
+    const dueDate = String(body.dueDate || new Date().toISOString().split('T')[0]);
+    const status = ['PAID', 'PENDING', 'OVERDUE'].includes(String(body.status || '').toUpperCase())
+      ? String(body.status).toUpperCase()
+      : 'PENDING';
+    const feeType =
+      title.toUpperCase().includes('FORM') || title.includes('ফরম') ? 'formfillup' : 'semfee';
+    const semMatch = semester.match(/(\d)/);
+    const semKey = semMatch ? `sem${semMatch[1]}` : 'sem1';
+
+    const studentsList = await getAllStudents();
+    const targets = (studentsList || []).filter((s: any) => {
+      const sSem = normalizeSemesterKey(s.semester);
+      if (sSem !== semester) return false;
+      if (deptFilter && deptFilter !== 'ALL' && !deptFilter.includes('সকল')) {
+        return String(s.department || '').toLowerCase() === deptFilter.toLowerCase();
+      }
+      return true;
+    });
+
+    const savedList: any[] = [];
+    for (const st of targets) {
+      const rollKey = normalizeDigits(st.rollNumber || st.id).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const saved = await upsertFee({
+        id: `fee_${rollKey}_${semKey}_${feeType}`,
+        studentId: st.id,
+        studentName: st.name,
+        rollNumber: st.rollNumber || 'N/A',
+        department: st.department || 'General',
+        semester,
+        title,
+        amount,
+        dueDate,
+        status,
+        paidDate: status === 'PAID' ? new Date().toISOString().split('T')[0] : null,
+        receiptNo: status === 'PAID' ? `VRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}` : null,
+      });
+      savedList.push(saved);
+    }
+
+    await logAction(req, 'BULK_ASSIGN_FEES', `Assigned "${title}" (${semester}) to ${savedList.length} student(s)`);
+    res.json({ count: savedList.length, fees: savedList });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to bulk assign fee records' });
+  }
+});
+
+app.post('/api/fees/self-submit', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const authUser = req.authUser!;
+    const authUid = authUser.uid || authUser.id || '';
+    const studentsList = await getAllStudents();
+    const emailLower = (authUser.email || '').toLowerCase();
+    const identLower = normalizeDigits(authUser.identifier || '').toLowerCase();
+    const student = (studentsList || []).find(
+      (s: any) =>
+        (authUid && s.userId === authUid) ||
+        (emailLower && String(s.email || '').toLowerCase() === emailLower) ||
+        (identLower && normalizeDigits(s.rollNumber || '').toLowerCase() === identLower)
+    );
+
+    const studentId = student?.id || `std-${authUid}`;
+    const studentName = student?.name || authUser.name || 'Student';
+    const rollNumber = student?.rollNumber || authUser.identifier || 'N/A';
+    const department = student?.department || authUser.department || 'General';
+    const semester = normalizeSemesterKey(req.body?.semester || student?.semester || authUser.semester || '1st Semester');
+
+    const category = String(req.body?.category || '').toUpperCase() === 'FORM_FILLUP' ? 'FORM_FILLUP' : 'SEMESTER_FEE';
+    const title = category === 'FORM_FILLUP' ? 'Form Fill-up' : 'Semester Fee';
+    const feeKey = category === 'FORM_FILLUP' ? 'formfillup' : 'semfee';
+    const semMatch = semester.match(/(\d)/);
+    const semKey = semMatch ? `sem${semMatch[1]}` : 'sem1';
+    const rollKey = normalizeDigits(rollNumber || studentId).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const recordId = `fee_${rollKey}_${semKey}_${feeKey}`;
+
+    const amount = Math.max(0, Number(req.body?.amount) || 0);
+    const receiptRef = String(req.body?.receiptNo || req.body?.slipNo || '').trim();
+    const submitDate = String(req.body?.paidDate || new Date().toISOString().split('T')[0]);
+
+    const allFees = await getAllFees();
+    const existing = allFees.find((f: any) => f.id === recordId);
+
+    // Preserve PAID if already verified by staff
+    const nextStatus = existing?.status === 'PAID' ? 'PAID' : 'PENDING';
+    const saved = await upsertFee({
+      id: recordId,
+      studentId,
+      studentName,
+      rollNumber,
+      department,
+      semester,
+      title,
+      amount: amount > 0 ? amount : (existing?.amount || 0),
+      dueDate: existing?.dueDate || submitDate,
+      status: nextStatus,
+      paidDate: submitDate,
+      receiptNo: receiptRef ? `SUBMITTED:${receiptRef}` : existing?.receiptNo || `SUBMITTED:${submitDate}`,
+    });
+
+    await logAction(req, 'STUDENT_FEE_SUBMIT', `Student ${studentName} (${rollNumber}) submitted ${title} proof for ${semester}`);
+    res.json(saved);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to submit fee/form fill-up confirmation' });
   }
 });
 
@@ -1287,16 +2525,57 @@ app.patch('/api/fees/:id/pay', requireAuth, async (req: AuthenticatedRequest, re
     const allFees = await getAllFees();
     const target = allFees.find((f: any) => f.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'Fee record not found' });
+
+    const authUser = req.authUser!;
+    const authUid = authUser.uid || authUser.id || '';
+    const isStaff = STAFF_ROLES.has(authUser.role as any);
+    if (!isStaff) {
+      const studentsList = await getAllStudents();
+      const emailLower = (authUser.email || '').toLowerCase();
+      const identLower = normalizeDigits(authUser.identifier || '').toLowerCase();
+      const myStu = (studentsList || []).find(
+        (s: any) =>
+          (authUid && s.userId === authUid) ||
+          (emailLower && String(s.email || '').toLowerCase() === emailLower) ||
+          (identLower && normalizeDigits(s.rollNumber || '').toLowerCase() === identLower)
+      );
+      const userRoll = normalizeDigits(myStu?.rollNumber || authUser.identifier || '').toLowerCase();
+      const targetRoll = normalizeDigits(target.rollNumber || '').toLowerCase();
+      const owns =
+        (myStu?.id && target.studentId === myStu.id) ||
+        (authUid && target.studentId === authUid) ||
+        (authUid && target.studentId === `std-${authUid}`) ||
+        (userRoll && targetRoll && userRoll === targetRoll);
+      if (!owns) {
+        return res.status(403).json({ error: 'Forbidden: you can only update your own fee record' });
+      }
+    }
+
+    const customReceipt = typeof req.body?.receiptNo === 'string' ? req.body.receiptNo.trim() : '';
+    const cleanExistingReceipt = String(target.receiptNo || '').replace(/^SUBMITTED:/, '').trim();
     const updated = await upsertFee({
       ...target,
       status: 'PAID',
       paidDate: new Date().toISOString().split('T')[0],
-      receiptNo: `RCP-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      receiptNo:
+        customReceipt ||
+        cleanExistingReceipt ||
+        `VRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
     });
-    await logAction(req, 'FEE_PAYMENT', `Fee payment processed for receipt ID ${req.params.id}`);
+    await logAction(req, 'FEE_PAYMENT', `Verified & cleared "${target.title}" for ${target.studentName} (${target.semester})`);
     res.json(updated);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to process payment' });
+  }
+});
+
+app.delete('/api/fees/:id', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+  try {
+    await deleteFeeRecord(req.params.id);
+    await logAction(req, 'DELETE_FEE', `Deleted fee/form record ID ${req.params.id}`);
+    res.json({ deleted: true, id: req.params.id });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to delete fee record' });
   }
 });
 
@@ -1518,15 +2797,53 @@ app.post('/api/system/reset', requireAuth, requireRole(new Set(['ADMIN'])), asyn
 
 async function syncStaticDataOnBoot() {
   try {
-    const [existingTeachers, existingDepartments] = await Promise.all([
+    const [existingTeachers, existingDepartments, existingSubjects] = await Promise.all([
       getAllTeachers(),
       getAllDepartments(),
+      getAllSubjects(),
     ]);
 
-    if (!Array.isArray(existingDepartments) || existingDepartments.length === 0) {
-      for (const dept of INITIAL_DEPARTMENTS) {
-        await upsertDepartment(dept);
+    const existingDeptMap = new Map<string, any>();
+    for (const d of existingDepartments || []) {
+      if (d.id === 'dept-eee' || d.code === 'EEE') {
+        await deleteDepartmentRecord(d.id);
+      } else {
+        existingDeptMap.set(d.id, d);
       }
+    }
+
+    const syncedDepartments: any[] = [];
+    for (const dept of INITIAL_DEPARTMENTS) {
+      const existing = existingDeptMap.get(dept.id);
+      if (!existing) {
+        await upsertDepartment(dept);
+        syncedDepartments.push(dept);
+      } else if ((!existing.coursesCount || existing.coursesCount === 0) && dept.coursesCount > 0) {
+        const updated = { ...existing, coursesCount: dept.coursesCount };
+        await upsertDepartment(updated);
+        syncedDepartments.push(updated);
+      } else {
+        syncedDepartments.push(existing);
+      }
+    }
+
+    const legacyEeeSubjects = (existingSubjects || []).filter((s: any) =>
+      String(s.id || '').startsWith('bteb-2022-eee-')
+    );
+    for (const oldSub of legacyEeeSubjects) {
+      await deleteSubjectRecord(oldSub.id);
+    }
+
+    const existingSubjectIds = new Set(
+      (existingSubjects || [])
+        .filter((s: any) => !String(s.id || '').startsWith('bteb-2022-eee-'))
+        .map((s: any) => s.id)
+    );
+    const btebSubjects = getAllBtebSubjectsAsCampusSubjects(syncedDepartments);
+    const missingBtebSubjects = btebSubjects.filter((s) => !existingSubjectIds.has(s.id));
+    if (missingBtebSubjects.length > 0) {
+      const inserted = await bulkUpsertSubjects(missingBtebSubjects);
+      console.log(`[BTEB Curriculum Sync] Synced ${inserted} official Probidhan-2022 subjects.`);
     }
 
     const teacherById = new Map<string, any>();
@@ -1546,6 +2863,7 @@ async function syncStaticDataOnBoot() {
       const needsRepair =
         existing.department === 'Null' ||
         !existing.department ||
+        existing.departmentCode === 'EEE' ||
         existing.avatar === '/faculty/ci-2.jpg' ||
         !existing.avatar ||
         !existing.departmentCode ||
@@ -1565,6 +2883,38 @@ async function syncStaticDataOnBoot() {
     hasSyncedStaticData = true;
     if (syncedCount > 0) {
       console.log(`[Faculty Sync] Synced/repaired ${syncedCount} static faculty records.`);
+    }
+
+    // Ensure student roll 841985 academic session is updated from default 2025-2026 to 2023-2024
+    // and ensure every student's attendancePercentage matches actual teacher attendance records (0 if none)
+    const [allStudents, allAttendance] = await Promise.all([getAllStudents(), getAllAttendance()]);
+    for (const st of allStudents || []) {
+      const normRoll = normalizeDigits(String(st.rollNumber || '')).trim();
+      const cleanRollLower = normRoll.toLowerCase();
+      const myAtt = (allAttendance || []).filter(
+        (a: any) =>
+          a.studentId === st.id ||
+          (cleanRollLower && normalizeDigits(a.rollNumber || '').trim().toLowerCase() === cleanRollLower)
+      );
+      const expectedAttPct =
+        myAtt.length > 0
+          ? Number(
+              ((myAtt.filter((a: any) => a.status === 'PRESENT' || a.status === 'LATE').length / myAtt.length) * 100).toFixed(1)
+            )
+          : 0;
+      const needsSessionFix = normRoll === '841985' && (!st.session || st.session === '2025-2026');
+      const needsAttFix = Number(st.attendancePercentage ?? 0) !== expectedAttPct;
+
+      if (needsSessionFix || needsAttFix) {
+        await upsertStudent({
+          ...st,
+          ...(needsSessionFix ? { session: '2023-2024' } : {}),
+          attendancePercentage: expectedAttPct,
+        });
+        if (needsSessionFix) {
+          console.log(`[Student Sync] Updated session for roll 841985 (${st.name}) -> 2023-2024`);
+        }
+      }
     }
   } catch (err) {
     console.warn('[Faculty Sync] Boot sync warning:', err);

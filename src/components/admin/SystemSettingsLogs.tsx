@@ -1,14 +1,63 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { InstitutionType } from '../../types';
 import { apiFetch } from '../../lib/api';
-import { Database, Download, CheckCircle2 } from 'lucide-react';
+import { Database, Download, CheckCircle2, Building2, Save } from 'lucide-react';
 
 export const SystemSettingsLogs: React.FC = () => {
-  const { systemLogs, refreshWorkspaceData, language } = useApp();
+  const {
+    systemLogs,
+    refreshWorkspaceData,
+    language,
+    institutionType,
+    systemSettings,
+    applyInstitutionProfile,
+    resetInstitutionProfile
+  } = useApp();
   const isBN = language === 'BN';
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [backupSuccess, setBackupSuccess] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+
+  const [formType, setFormType] = useState<InstitutionType>(institutionType);
+  const [formName, setFormName] = useState(systemSettings.campusName || '');
+  const [formTagline, setFormTagline] = useState(systemSettings.campusTagline || '');
+  const [formCode, setFormCode] = useState(systemSettings.collegeCode || '');
+  const [formEiin, setFormEiin] = useState(systemSettings.eiinNumber || '');
+  const [formEmail, setFormEmail] = useState(systemSettings.officialEmail || '');
+  const [formPhone, setFormPhone] = useState(systemSettings.contactPhone || '');
+  const [formAddress, setFormAddress] = useState(systemSettings.campusAddress || '');
+  const [formYear, setFormYear] = useState(systemSettings.academicYear || '2026');
+
+  useEffect(() => {
+    setFormType(institutionType);
+    setFormName(systemSettings.campusName || '');
+    setFormTagline(systemSettings.campusTagline || '');
+    setFormCode(systemSettings.collegeCode || '');
+    setFormEiin(systemSettings.eiinNumber || '');
+    setFormEmail(systemSettings.officialEmail || '');
+    setFormPhone(systemSettings.contactPhone || '');
+    setFormAddress(systemSettings.campusAddress || '');
+    setFormYear(systemSettings.academicYear || '2026');
+  }, [institutionType, systemSettings]);
+
+  const handleSaveInstitution = (e: React.FormEvent) => {
+    e.preventDefault();
+    applyInstitutionProfile({
+      institutionType: formType,
+      campusName: formName.trim(),
+      campusTagline: formTagline.trim(),
+      collegeCode: formCode.trim(),
+      eiinNumber: formEiin.trim(),
+      officialEmail: formEmail.trim(),
+      contactPhone: formPhone.trim(),
+      campusAddress: formAddress.trim(),
+      academicYear: formYear.trim() || '2026'
+    });
+    setSettingsSaved(true);
+    setTimeout(() => setSettingsSaved(false), 4000);
+  };
 
   const handleBackup = async () => {
     setIsBackingUp(true);
@@ -20,7 +69,7 @@ export const SystemSettingsLogs: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `educampus-db-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `campus-db-backup-${new Date().toISOString().split('T')[0]}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -40,14 +89,167 @@ export const SystemSettingsLogs: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
-          {isBN ? 'সিস্টেম অডিট লগ ও ডাটাবেস ব্যবস্থাপনা' : 'System Audit Logs & Database Management'}
+          {isBN ? 'প্রতিষ্ঠান সেটিংস, অডিট লগ ও ডাটাবেস' : 'Institution Settings, Audit Logs & Database'}
         </h1>
         <p className="text-xs text-slate-500">
           {isBN
-            ? 'সেন্ট্রাল ডাটাবেজে সংরক্ষিত সকল ইভেন্ট অডিট লগ এবং সম্পূর্ণ ডাটাবেস ব্যাকআপ এক্সপোর্ট।'
-            : 'View live database audit logs and export a complete JSON snapshot backup of your campus records.'}
+            ? 'আপনার বিশ্ববিদ্যালয় বা পলিটেকনিক ইনস্টিটিউটের নাম, ধরন ও প্রাতিষ্ঠানিক তথ্য নির্ধারণ এবং ব্যাকআপ ব্যবস্থাপনা।'
+            : 'Configure your University or Polytechnic Institute branding, view audit logs, and export backups.'}
         </p>
       </div>
+
+      {/* Institution Configuration Card */}
+      <form
+        onSubmit={handleSaveInstitution}
+        className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              {isBN ? 'প্রতিষ্ঠানের ধরন ও তথ্য সেটআপ' : 'Institution Profile & Design Mode'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={resetInstitutionProfile}
+            className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline cursor-pointer"
+          >
+            {isBN ? 'ডিফল্ট রিসেট করুন' : 'Reset to Generic'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'প্রতিষ্ঠানের ধরন' : 'Institution Type'}
+            </label>
+            <select
+              value={formType}
+              onChange={e => setFormType(e.target.value as InstitutionType)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="UNIVERSITY">{isBN ? 'বিশ্ববিদ্যালয় (University)' : 'University'}</option>
+              <option value="POLYTECHNIC">{isBN ? 'পলিটেকনিক ইনস্টিটিউট (Polytechnic Institute)' : 'Polytechnic Institute'}</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'প্রতিষ্ঠানের নাম' : 'Institution Name'}
+            </label>
+            <input
+              type="text"
+              value={formName}
+              onChange={e => setFormName(e.target.value)}
+              placeholder={
+                formType === 'UNIVERSITY'
+                  ? (isBN ? 'যেমন: বাংলাদেশ বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়' : 'e.g. National University of Engineering')
+                  : (isBN ? 'যেমন: ঢাকা সরকারি পলিটেকনিক ইনস্টিটিউট' : 'e.g. National Polytechnic Institute')
+              }
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'প্রতিষ্ঠান কোড' : 'Institute / University Code'}
+            </label>
+            <input
+              type="text"
+              value={formCode}
+              onChange={e => setFormCode(e.target.value)}
+              placeholder="e.g. PI-50112"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'EIIN / অনুমোদন নম্বর' : 'EIIN / Accreditation ID'}
+            </label>
+            <input
+              type="text"
+              value={formEiin}
+              onChange={e => setFormEiin(e.target.value)}
+              placeholder="e.g. 133452"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'শিক্ষাবর্ষ / সেশন' : 'Academic Session'}
+            </label>
+            <input
+              type="text"
+              value={formYear}
+              onChange={e => setFormYear(e.target.value)}
+              placeholder="2026"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'অফিসিয়াল ইমেইল' : 'Official Email'}
+            </label>
+            <input
+              type="email"
+              value={formEmail}
+              onChange={e => setFormEmail(e.target.value)}
+              placeholder="info@institution.edu"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'যোগাযোগের ফোন নম্বর' : 'Contact Phone'}
+            </label>
+            <input
+              type="text"
+              value={formPhone}
+              onChange={e => setFormPhone(e.target.value)}
+              placeholder="+880 1700-000000"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {isBN ? 'ক্যাম্পাসের ঠিকানা' : 'Campus Address'}
+            </label>
+            <input
+              type="text"
+              value={formAddress}
+              onChange={e => setFormAddress(e.target.value)}
+              placeholder={isBN ? 'মূল একাডেমিক ক্যাম্পাস' : 'Main Academic Campus'}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          {settingsSaved ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-4 w-4" />
+              {isBN ? 'প্রতিষ্ঠানের তথ্য সংরক্ষিত হয়েছে।' : 'Institution configuration saved.'}
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-400">
+              {isBN ? 'সবাই নিজ নিজ বিশ্ববিদ্যালয় বা পলিটেকনিকের নামে পোর্টালটি কাস্টমাইজ করতে পারবেন।' : 'Customize the portal for any University or Polytechnic Institute.'}
+            </span>
+          )}
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+          >
+            <Save className="h-4 w-4" />
+            <span>{isBN ? 'তথ্য সংরক্ষণ করুন' : 'Save Institution Settings'}</span>
+          </button>
+        </div>
+      </form>
 
       {/* Database Backup Tool */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">

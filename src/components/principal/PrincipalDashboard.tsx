@@ -14,7 +14,6 @@ import {
   FileCheck2,
   TrendingUp,
   FileText,
-  Sparkles,
   Shield,
   Edit3,
   Send,
@@ -153,9 +152,7 @@ export const PrincipalDashboard: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Principal Official Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-950 via-indigo-900 to-slate-900 p-6 sm:p-8 text-white shadow-2xl border border-indigo-800/40">
-        <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-blue-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 h-48 w-48 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 sm:p-8 text-white shadow-xl border border-indigo-900/40">
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
@@ -165,8 +162,8 @@ export const PrincipalDashboard: React.FC = () => {
                 name={principalUser.name}
                 size="xl"
               />
-              <div className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-slate-950 font-black text-[11px] shadow">
-                🏅
+              <div className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-slate-950 font-black shadow-lg">
+                <Award className="h-4 w-4" />
               </div>
             </div>
 
@@ -258,7 +255,7 @@ export const PrincipalDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveSubTab('profile')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${activeSubTab === 'profile'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'profile'
                 ? 'bg-white text-indigo-950 shadow-md'
                 : 'text-indigo-200 hover:bg-white/10'
               }`}

@@ -9,11 +9,14 @@ import {
   FileText,
   Bell,
   Calendar,
-  ArrowRight
+  ArrowRight,
+  Award
 } from 'lucide-react';
+import { normalizeDigits } from '../../utils/academicUtils';
 
 export const GlobalSearchModal: React.FC = () => {
   const {
+    role,
     isSearchOpen,
     setIsSearchOpen,
     teachers,
@@ -21,6 +24,7 @@ export const GlobalSearchModal: React.FC = () => {
     notices,
     assignments,
     routines,
+    results,
     setActiveTab,
     language
   } = useApp();
@@ -54,11 +58,15 @@ export const GlobalSearchModal: React.FC = () => {
     : [];
 
   const filteredSubjects = query
-    ? (subjects || []).filter(
-        s =>
-          (s.name?.toLowerCase() || '').includes(query.toLowerCase()) ||
-          (s.code?.toLowerCase() || '').includes(query.toLowerCase())
-      )
+    ? (subjects || [])
+        .filter(
+          s =>
+            (s.name?.toLowerCase() || '').includes(query.toLowerCase()) ||
+            (s.code?.toLowerCase() || '').includes(query.toLowerCase()) ||
+            (s.department?.toLowerCase() || '').includes(query.toLowerCase()) ||
+            (s.semester?.toLowerCase() || '').includes(query.toLowerCase())
+        )
+        .slice(0, 12)
     : [];
 
   const filteredNotices = query
@@ -85,12 +93,35 @@ export const GlobalSearchModal: React.FC = () => {
       )
     : [];
 
+  const normalizedQueryDigits = normalizeDigits(query).replace(/\D/g, '');
+  const isRollOrResultQuery =
+    normalizedQueryDigits.length >= 4 ||
+    query.toLowerCase().includes('result') ||
+    query.includes('রেজাল্ট') ||
+    query.includes('রোল') ||
+    query.toLowerCase().includes('bteb') ||
+    query.toLowerCase().includes('cgpa') ||
+    query.toLowerCase().includes('gpa');
+
+  const filteredResults = query
+    ? (results || []).filter(
+        r =>
+          normalizeDigits(r.rollNumber || '').toLowerCase().includes(normalizeDigits(query).toLowerCase()) ||
+          (r.studentName?.toLowerCase() || '').includes(query.toLowerCase()) ||
+          (r.semester?.toLowerCase() || '').includes(query.toLowerCase())
+      )
+    : [];
+
+  const resultTargetTab = role === 'STUDENT' ? 'results_student' : 'results_teacher';
+
   const totalResults =
     filteredTeachers.length +
     filteredSubjects.length +
     filteredNotices.length +
     filteredAssignments.length +
-    filteredRoutines.length;
+    filteredRoutines.length +
+    filteredResults.length +
+    (isRollOrResultQuery ? 1 : 0);
 
   const navigateToTab = (tab: string) => {
     setActiveTab(tab);
@@ -145,6 +176,58 @@ export const GlobalSearchModal: React.FC = () => {
             </div>
           )}
 
+          {/* Board / Roll Result Shortcut & Matched Results */}
+          {(isRollOrResultQuery || filteredResults.length > 0) && (
+            <div>
+              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <Award className="h-3.5 w-3.5 text-emerald-500" />
+                <span>{isBN ? 'ফলাফল ও BTEB বোর্ড রেজাল্ট' : 'Results & BTEB Board Check'}</span>
+              </div>
+              <div className="space-y-1.5">
+                {filteredResults.slice(0, 5).map(r => (
+                  <div
+                    key={r.id}
+                    onClick={() => navigateToTab(resultTargetTab)}
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-2.5 transition-all hover:border-emerald-400 dark:border-emerald-900/50 dark:bg-emerald-950/30"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        {r.studentName} — Roll: {r.rollNumber} ({r.semester})
+                      </div>
+                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+                        {Number(r.gpa) > 0 ? `GPA: ${Number(r.gpa).toFixed(2)}` : 'Referred / W/H'} • {r.department}
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-emerald-500" />
+                  </div>
+                ))}
+
+                {isRollOrResultQuery && (
+                  <div
+                    onClick={() => navigateToTab(resultTargetTab)}
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-2.5 transition-all hover:border-indigo-400 dark:border-indigo-900/50 dark:bg-indigo-950/30"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+                        {normalizedQueryDigits.length >= 4
+                          ? isBN
+                            ? `রোল ${normalizedQueryDigits} এর BTEB বোর্ড রেজাল্ট চেক করুন`
+                            : `Check Live BTEB Board Result for Roll ${normalizedQueryDigits}`
+                          : isBN
+                          ? 'বোর্ড রেজাল্ট ও ট্রান্সক্রিপ্ট পেজ খুলুন'
+                          : 'Open Board Result & Transcript Checker'}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {isBN ? 'সরাসরি result.bteb.gov.bd থেকে রেজাল্ট দেখুন' : 'Search official BTEB results & sync transcript'}
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-indigo-500" />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Teachers */}
           {filteredTeachers.length > 0 && (
             <div>
@@ -184,20 +267,22 @@ export const GlobalSearchModal: React.FC = () => {
             <div>
               <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                 <BookOpen className="h-3.5 w-3.5 text-emerald-500" />
-                <span>{isBN ? `কোর্স ও বিষয়সমূহ (${filteredSubjects.length})` : `Courses & Subjects (${filteredSubjects.length})`}</span>
+                <span>{isBN ? `BTEB কোর্স ও বিষয়সমূহ (${filteredSubjects.length})` : `Courses & BTEB Subjects (${filteredSubjects.length})`}</span>
               </div>
               <div className="space-y-1.5">
                 {filteredSubjects.map(s => (
                   <div
                     key={s.id}
-                    onClick={() => navigateToTab('routine_student')}
+                    onClick={() => navigateToTab('syllabus_bteb')}
                     className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 p-2.5 transition-all hover:border-emerald-200 hover:bg-emerald-50/50 dark:border-slate-800 dark:bg-slate-800/40"
                   >
                     <div>
                       <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                        {s.code}: {s.name}
+                        <span className="font-mono text-emerald-600 dark:text-emerald-400">{s.code}</span>: {s.name}
                       </div>
-                      <div className="text-[10px] text-slate-500">{isBN ? 'শিক্ষক' : 'Instructor'}: {s.teacherName} • {s.credits} Credits</div>
+                      <div className="text-[10px] text-slate-500">
+                        {s.department} • {s.semester} • {s.credits} Credits
+                      </div>
                     </div>
                     <ArrowRight className="h-4 w-4 text-slate-400" />
                   </div>

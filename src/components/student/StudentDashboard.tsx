@@ -11,34 +11,82 @@ import {
   QrCode,
   Bell,
   ArrowRight,
-  Sparkles,
   BookOpen,
-  Camera
+  Camera,
+  Video
 } from 'lucide-react';
+import {
+  computeAttendancePercentage,
+  computeCumulativeCgpa,
+  getTodayWeekdayName,
+  matchesDepartment,
+  matchesSemester,
+  matchesStudent
+} from '../../utils/academicUtils';
+import { getBtebSubjectsFor } from '../../utils/btebCurriculum';
 
 export const StudentDashboard: React.FC = () => {
   const {
     currentStudent,
     routines,
     assignments,
+    submissions,
+    attendanceRecords,
+    results,
     notices,
     materials,
     setActiveTab,
     setIsQRModalOpen,
-    language
+    language,
+    institutionType,
+    systemSettings
   } = useApp();
 
   const isBN = language === 'BN';
-  const pendingAssignmentsCount = assignments.length;
-  const todaysClasses = routines.filter(r => r.day === 'Monday' || r.day === 'Wednesday');
-  const featuredMaterials = materials.slice(0, 3);
+  const todayName = getTodayWeekdayName();
+  const semesterSubjectCount = getBtebSubjectsFor(
+    currentStudent.department,
+    currentStudent.semester
+  ).length;
+
+  const semesterAssignments = (assignments || []).filter(
+    asg =>
+      matchesDepartment(asg.department, currentStudent.department) &&
+      matchesSemester(asg.semester, currentStudent.semester)
+  );
+  const pendingAssignmentsCount = semesterAssignments.filter(
+    asg => !(submissions || []).some(s => s.assignmentId === asg.id && matchesStudent(s, currentStudent))
+  ).length;
+
+  const myAttendanceLogs = (attendanceRecords || []).filter(rec => matchesStudent(rec, currentStudent));
+  const hasAttendanceMarked = myAttendanceLogs.length > 0;
+  const liveAttendancePct = hasAttendanceMarked
+    ? computeAttendancePercentage(myAttendanceLogs)
+    : null;
+
+  const myResults = (results || []).filter(r => matchesStudent(r, currentStudent));
+  const liveCgpa = computeCumulativeCgpa(myResults) || Number(currentStudent.cgpa || 0);
+
+  const semesterRoutines = (routines || []).filter(
+    r =>
+      matchesDepartment(r.department, currentStudent.department) &&
+      matchesSemester(r.semester, currentStudent.semester)
+  );
+  const todaysClasses = semesterRoutines.filter(r => r.day === todayName);
+  const displayClasses = todaysClasses.length > 0 ? todaysClasses : semesterRoutines.slice(0, 4);
+
+  const deptMaterials = (materials || []).filter(
+    m =>
+      matchesDepartment(m.department, currentStudent.department) &&
+      matchesSemester(m.semester, currentStudent.semester)
+  );
+  const featuredMaterials = (deptMaterials.length > 0 ? deptMaterials : materials || []).slice(0, 3);
 
   return (
     <div className="space-y-6">
       {/* Student Welcome Hero Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 p-6 text-white shadow-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-indigo-500/20 blur-3xl"></div>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
+        <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-center gap-4">
             <div className="relative">
               <UserAvatar
@@ -48,14 +96,14 @@ export const StudentDashboard: React.FC = () => {
               />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/30 px-3 py-0.5 text-[11px] font-semibold text-indigo-200 backdrop-blur-md">
-                <Sparkles className="h-3 w-3 text-amber-300" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-0.5 text-[11px] font-semibold text-indigo-300">
+                <GraduationCap className="h-3.5 w-3.5 text-indigo-400" />
                 {isBN ? 'শিক্ষার্থী স্টাডি পোর্টাল' : 'Student Portal'}
               </div>
               <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
                 {isBN ? `স্বাগতম, ${currentStudent.name}` : `Welcome, ${currentStudent.name}`}
               </h1>
-              <p className="text-xs text-indigo-200/90 font-mono">
+              <p className="text-xs text-slate-300/90 font-mono">
                 {currentStudent.rollNumber} • {currentStudent.department}
               </p>
               {!currentStudent.avatar && (
@@ -74,14 +122,14 @@ export const StudentDashboard: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setIsQRModalOpen(true)}
-              className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-lg hover:bg-slate-100 transition-colors"
+              className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <QrCode className="h-4 w-4 text-indigo-600" />
               {isBN ? 'ডিজিটাল আইডি কার্ড' : 'Digital Student ID'}
             </button>
             <button
               onClick={() => setActiveTab('assignments_student')}
-              className="flex items-center gap-2 rounded-xl bg-indigo-600/80 px-3.5 py-2 text-xs font-semibold text-white border border-indigo-400/40 hover:bg-indigo-600 transition-colors"
+              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors cursor-pointer"
             >
               <FileText className="h-4 w-4" />
               {isBN ? `বাকি অ্যাসাইনমেন্ট (${pendingAssignmentsCount})` : `Pending Tasks (${pendingAssignmentsCount})`}
@@ -92,18 +140,45 @@ export const StudentDashboard: React.FC = () => {
 
       {/* Quick KPI Stats */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div
+          onClick={() => setActiveTab('attendance_student')}
+          className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-colors hover:border-indigo-400/50 cursor-pointer dark:border-slate-800 dark:bg-slate-900"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
               {isBN ? 'ক্লাস উপস্থিতি' : 'Attendance'}
             </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            {hasAttendanceMarked ? (
+              <CheckCircle2
+                className={`h-4 w-4 ${
+                  (liveAttendancePct ?? 0) >= 80 ? 'text-emerald-500' : 'text-amber-500'
+                }`}
+              />
+            ) : (
+              <Clock className="h-4 w-4 text-slate-400" />
+            )}
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {currentStudent.attendancePercentage}%
+            {hasAttendanceMarked && liveAttendancePct !== null
+              ? `${liveAttendancePct.toFixed(1)}%`
+              : '—'}
           </div>
-          <div className="mt-1 text-[10px] font-semibold text-emerald-600">
-            {isBN ? '৮৫% আবশ্যকতার চেয়ে বেশি' : 'Above 85% requirement'}
+          <div
+            className={`mt-1 text-[10px] font-semibold ${
+              hasAttendanceMarked
+                ? (liveAttendancePct ?? 0) >= 80
+                  ? 'text-emerald-600'
+                  : 'text-amber-600'
+                : 'text-slate-400'
+            }`}
+          >
+            {hasAttendanceMarked
+              ? isBN
+                ? `${myAttendanceLogs.length} টি ক্লাস রেকর্ড`
+                : `${myAttendanceLogs.length} Classes Logged`
+              : isBN
+              ? 'শিক্ষক হাজিরা দিলে দেখাবে'
+              : 'Waiting for teacher attendance'}
           </div>
         </div>
 
@@ -115,14 +190,24 @@ export const StudentDashboard: React.FC = () => {
             <Award className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {currentStudent.cgpa.toFixed(2)}
+            {liveCgpa.toFixed(2)}
           </div>
           <div className="mt-1 text-[10px] font-semibold text-indigo-600">
-            {isBN ? 'ডিনস অনার রোল' : "Dean's Honor Roll"}
+            {myResults.length > 0
+              ? isBN
+                ? `${myResults.length} সেমিস্টার ফলাফল`
+                : `${myResults.length} Semesters Published`
+              : isBN
+              ? 'ট্রান্সক্রিপ্ট দেখুন'
+              : 'View Transcript'}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div
+          onClick={() => setActiveTab('syllabus_bteb')}
+          title={isBN ? 'আপনার সেমিস্টারের BTEB বিষয়সমূহ দেখুন' : 'View your semester BTEB subjects'}
+          className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-indigo-400/60 dark:border-slate-800 dark:bg-slate-900"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
               {isBN ? 'বর্তমান সেমিস্টার' : 'Current Semester'}
@@ -132,46 +217,62 @@ export const StudentDashboard: React.FC = () => {
           <div className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
             {currentStudent.semester}
           </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {isBN ? `সেকশন ${currentStudent.section}` : `Section ${currentStudent.section}`}
+          <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+            <span>{isBN ? `সেকশন ${currentStudent.section}` : `Section ${currentStudent.section}`}</span>
+            <span className="font-semibold text-indigo-500">
+              {isBN ? `${semesterSubjectCount} বিষয় • সিলেবাস` : `${semesterSubjectCount} Subjects`}
+            </span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div
+          onClick={() => setActiveTab('profile')}
+          title={isBN ? 'প্রোফাইল থেকে সেশন পরিবর্তন করুন' : 'Click to update your session in Profile'}
+          className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-violet-400/60 dark:border-slate-800 dark:bg-slate-900"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
-              {isBN ? 'শিক্ষাবর্ষ' : 'Academic Session'}
+              {isBN ? 'শিক্ষাবর্ষ / সেশন' : 'Academic Session'}
             </span>
             <Calendar className="h-4 w-4 text-violet-500" />
           </div>
           <div className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
-            {currentStudent.session}
+            {currentStudent.session || systemSettings.academicYear || (isBN ? 'নির্ধারিত নয়' : 'Not Set')}
           </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {isBN ? '৪-বছরের ডিগ্রি কোর্স' : '4-Year Degree'}
+          <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+            <span>
+              {institutionType === 'POLYTECHNIC'
+                ? isBN
+                  ? '৪-বছর মেয়াদী ডিপ্লোমা'
+                  : '4-Year Diploma'
+                : isBN
+                ? '৪-বছরের ডিগ্রি কোর্স'
+                : '4-Year Degree'}
+            </span>
+            <span className="font-semibold text-violet-500">{isBN ? 'পরিবর্তন' : 'Edit'}</span>
           </div>
         </div>
       </div>
 
       {/* Digital Study Portal Spotlight Banner */}
-      <div className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 p-6 text-white shadow-xl dark:border-indigo-950">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-800/60 pb-4">
+      <div className="rounded-3xl border border-indigo-900/40 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 border border-indigo-500/30">
+            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 border border-indigo-400/30">
               <GraduationCap className="h-3.5 w-3.5 text-indigo-400" />
               {isBN ? 'ডিজিটাল স্টাডি পোর্টাল ও রিসোর্স সেন্টার' : 'Digital Study Portal & Resource Center'}
             </div>
             <h2 className="mt-1 text-lg font-black text-white sm:text-xl">
               {isBN ? 'অনলাইন স্টাডি ম্যাটেরিয়ালস ও ক্লাস লেকচার' : 'Online Study Materials & Class Lectures'}
             </h2>
-            <p className="text-xs text-indigo-200/80">
+            <p className="text-xs text-slate-300/85">
               {isBN ? 'আপনার ডিপার্টমেন্টের লেটেস্ট লেকচার স্লাইড, ভিডিও ক্লাস এবং বিগত বছরের প্রশ্নসমূহ।' : 'Access subject lecture slides, recorded video sessions, and exam materials.'}
             </p>
           </div>
 
           <button
             onClick={() => setActiveTab('materials_student')}
-            className="flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg hover:bg-indigo-500 transition active:scale-95 border border-indigo-400/40 shrink-0"
+            className="flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg hover:bg-indigo-500 transition active:scale-95 shrink-0 cursor-pointer"
           >
             <span>{isBN ? 'সম্পূর্ণ স্টাডি পোর্টাল ওপেন করুন' : 'Open Study Portal'}</span>
             <ArrowRight className="h-4 w-4" />
@@ -184,14 +285,24 @@ export const StudentDashboard: React.FC = () => {
             <div
               key={mat.id}
               onClick={() => setActiveTab('materials_student')}
-              className="cursor-pointer group rounded-2xl bg-slate-800/80 p-4 border border-slate-700/80 hover:border-indigo-400/60 hover:bg-slate-800 transition-all shadow-sm"
+              className="cursor-pointer group rounded-2xl bg-slate-900/75 p-4 border border-white/10 hover:border-indigo-400/50 hover:bg-slate-800/90 transition-all shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] font-bold text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-800">
+                <span className="font-mono text-[10px] font-bold text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-700/60">
                   {mat.subjectCode}
                 </span>
-                <span className="text-[10px] font-bold text-slate-400">
-                  {mat.fileType === 'video' ? (isBN ? '🎥 ভিডিও লেকচার' : '🎥 Video Lecture') : (isBN ? '📄 PDF স্লাইড' : '📄 PDF Slides')}
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-300">
+                  {mat.fileType === 'video' ? (
+                    <>
+                      <Video className="h-3 w-3 text-emerald-400" />
+                      <span>{isBN ? 'ভিডিও লেকচার' : 'Video Lecture'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="h-3 w-3 text-indigo-400" />
+                      <span>{isBN ? 'PDF স্লাইড' : 'PDF Slides'}</span>
+                    </>
+                  )}
                 </span>
               </div>
               <h4 className="mt-2 text-xs font-bold text-white line-clamp-1 group-hover:text-indigo-300 transition">
@@ -233,29 +344,37 @@ export const StudentDashboard: React.FC = () => {
           </div>
 
           <div className="mt-4 space-y-3">
-            {todaysClasses.map(c => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
-              >
-                <div>
-                  <span className="rounded bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                    {c.subjectCode}
-                  </span>
-                  <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white">
-                    {c.subjectName}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {isBN ? `শিক্ষক: ${c.teacherName} • রুম: ${c.roomNumber}` : `Faculty: ${c.teacherName} • ${c.roomNumber}`}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                    <Clock className="h-3 w-3 text-indigo-500" /> {c.timeSlot}
-                  </span>
-                </div>
+            {displayClasses.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                {isBN
+                  ? `${currentStudent.semester} এর জন্য এখনো কোনো ক্লাস রুটিন যুক্ত হয়নি।`
+                  : `No class routines scheduled for ${currentStudent.semester} yet.`}
               </div>
-            ))}
+            ) : (
+              displayClasses.map(c => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
+                >
+                  <div>
+                    <span className="rounded bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                      {c.subjectCode} • {c.day}
+                    </span>
+                    <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white">
+                      {c.subjectName}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {isBN ? `শিক্ষক: ${c.teacherName} • রুম: ${c.roomNumber}` : `Faculty: ${c.teacherName} • ${c.roomNumber}`}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                      <Clock className="h-3 w-3 text-indigo-500" /> {c.timeSlot}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 

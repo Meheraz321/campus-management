@@ -26,6 +26,7 @@ interface ProfileFormState {
   address: string;
   department: string;
   semester: string;
+  session: string;
   designation: string;
   rollNumber: string;
   registrationNumber: string;
@@ -51,6 +52,7 @@ export const UserProfileView: React.FC = () => {
     updateUserProfile,
     downloadSlipPDF,
     departments,
+    setActiveTab,
     language
   } = useApp();
 
@@ -66,9 +68,13 @@ export const UserProfileView: React.FC = () => {
         address: currentStudent.address || '',
         department: currentStudent.department || '',
         semester: currentStudent.semester || '',
+        session: currentStudent.session || '',
         designation: 'Student',
         rollNumber: currentStudent.rollNumber || '',
-        registrationNumber: currentStudent.registrationNumber || '',
+        registrationNumber:
+          currentStudent.registrationNumber && !currentStudent.registrationNumber.startsWith('REG-')
+            ? currentStudent.registrationNumber
+            : '',
         guardianName: currentStudent.guardianName || '',
         guardianPhone: currentStudent.guardianPhone || '',
         bloodGroup: currentStudent.bloodGroup || 'O+',
@@ -88,6 +94,7 @@ export const UserProfileView: React.FC = () => {
         address: currentTeacher.officeRoom || '',
         department: currentTeacher.department || '',
         semester: '',
+        session: '',
         designation: currentTeacher.designation || 'Assistant Professor',
         rollNumber: '',
         registrationNumber: '',
@@ -108,6 +115,7 @@ export const UserProfileView: React.FC = () => {
         address: hodUser.officeRoom || '',
         department: hodUser.department || '',
         semester: '',
+        session: '',
         designation: hodUser.designation || 'Head of Department',
         rollNumber: '',
         registrationNumber: '',
@@ -129,6 +137,7 @@ export const UserProfileView: React.FC = () => {
         address: principalUser.officeRoom || '',
         department: principalUser.department || 'Administration',
         semester: '',
+        session: '',
         designation: principalUser.designation || 'Principal & Administrator',
         rollNumber: '',
         registrationNumber: '',
@@ -150,10 +159,12 @@ export const UserProfileView: React.FC = () => {
   const bannerFileInputRef = useRef<HTMLInputElement>(null);
   const formFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync form when user data changes
+  // Sync form when user data changes, but never overwrite active edits in progress
   useEffect(() => {
-    setForm(getUserData());
-  }, [role, currentStudent, currentTeacher, principalUser, hodUser]);
+    if (!isEditing) {
+      setForm(getUserData());
+    }
+  }, [role, currentStudent, currentTeacher, principalUser, hodUser, isEditing]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,24 +278,35 @@ export const UserProfileView: React.FC = () => {
 
           <div className="flex items-center gap-2">
             {role === 'STUDENT' && (
-              <button
-                type="button"
-                onClick={() =>
-                  downloadSlipPDF({
-                    name: form.name,
-                    email: form.email,
-                    role: 'STUDENT',
-                    identifier: form.rollNumber,
-                    department: form.department,
-                    semester: form.semester,
-                    registeredAt: 'Active'
-                  })
-                }
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition border border-white/20 shadow-md"
-              >
-                <Download className="h-4 w-4" />
-                <span>{isBN ? 'রেজিস্ট্রেশন স্লিপ ডাউনলোড' : 'Download Reg Slip'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('results_student')}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shadow-md cursor-pointer"
+                >
+                  <Award className="h-4 w-4" />
+                  <span>{isBN ? 'আমার বোর্ড ও সেমিস্টার রেজাল্ট' : 'My Results & Transcript'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadSlipPDF({
+                      name: form.name,
+                      email: form.email,
+                      role: 'STUDENT',
+                      identifier: form.rollNumber,
+                      department: form.department,
+                      semester: form.semester,
+                      session: form.session,
+                      registeredAt: 'Active'
+                    })
+                  }
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition border border-white/20 shadow-md cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{isBN ? 'রেজিস্ট্রেশন স্লিপ ডাউনলোড' : 'Download Reg Slip'}</span>
+                </button>
+              </>
             )}
 
             <button
@@ -365,10 +387,28 @@ export const UserProfileView: React.FC = () => {
 
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                     <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                      {isBN ? 'শিক্ষাবর্ষ / সেশন' : 'Academic Session'}
+                    </div>
+                    <div className="text-xs font-bold text-violet-600 dark:text-violet-400">
+                      {form.session || (isBN ? 'নির্ধারিত নয়' : 'Not Set')}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       {isBN ? 'রোল / আইডি নম্বর' : 'Roll / ID Number'}
                     </div>
                     <div className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
                       {form.rollNumber}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                      {isBN ? 'বোর্ড রেজিস্ট্রেশন নম্বর (BTEB)' : 'Board Registration No (BTEB)'}
+                    </div>
+                    <div className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {form.registrationNumber || (isBN ? 'সেট করা হয়নি (Edit করে দিন)' : 'Not set (Edit to add)')}
                     </div>
                   </div>
 
@@ -594,7 +634,20 @@ export const UserProfileView: React.FC = () => {
                       type="text"
                       value={form.rollNumber}
                       onChange={e => setForm(prev => ({ ...prev, rollNumber: e.target.value }))}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-mono text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'BTEB রেজিস্ট্রেশন নম্বর (৬/১০ ডিজিট)' : 'BTEB Registration Number (6/10 digits)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.registrationNumber}
+                      onChange={e => setForm(prev => ({ ...prev, registrationNumber: e.target.value }))}
+                      placeholder={isBN ? 'যেমন: 1502234567' : 'e.g. 1502234567'}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-mono text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
 
@@ -620,12 +673,37 @@ export const UserProfileView: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'শিক্ষাবর্ষ / সেশন (যেমন: 2023-2024)' : 'Academic Session (e.g. 2023-2024)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.session}
+                      onChange={e => setForm(prev => ({ ...prev, session: e.target.value }))}
+                      placeholder={isBN ? 'যেমন: 2023-2024' : 'e.g. 2023-2024'}
+                      list="profile-session-presets"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <datalist id="profile-session-presets">
+                      <option value="2026-2027" />
+                      <option value="2025-2026" />
+                      <option value="2024-2025" />
+                      <option value="2023-2024" />
+                      <option value="2022-2023" />
+                      <option value="2021-2022" />
+                      <option value="2020-2021" />
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
                       {isBN ? 'অভিভাবকের নাম' : 'Guardian Name'}
                     </label>
                     <input
                       type="text"
+                      autoComplete="off"
                       value={form.guardianName}
                       onChange={e => setForm(prev => ({ ...prev, guardianName: e.target.value }))}
+                      placeholder={isBN ? 'অভিভাবকের নাম লিখুন' : 'Enter guardian name'}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>
@@ -636,8 +714,10 @@ export const UserProfileView: React.FC = () => {
                     </label>
                     <input
                       type="text"
+                      autoComplete="off"
                       value={form.guardianPhone}
                       onChange={e => setForm(prev => ({ ...prev, guardianPhone: e.target.value }))}
+                      placeholder={isBN ? 'অভিভাবকের মোবাইল নম্বর' : 'Enter guardian phone'}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
                   </div>

@@ -70,7 +70,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/80 sm:px-6">
       {/* Search Trigger */}
       <div className="flex items-center gap-3">
         <button
@@ -87,8 +87,8 @@ export const Header: React.FC = () => {
           </kbd>
         </button>
 
-        {/* Authenticated Role Badge (Secure - No unauthorized role switching) */}
-        <div className="flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/60 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 shadow-xs">
+        {/* Authenticated Role Badge */}
+        <div className="flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 shadow-xs">
           {role === 'ADMIN' && <Shield className="h-3.5 w-3.5 text-rose-500" />}
           {role === 'PRINCIPAL' && <Award className="h-3.5 w-3.5 text-amber-500" />}
           {role === 'HOD' && <Award className="h-3.5 w-3.5 text-purple-500" />}
@@ -100,7 +100,7 @@ export const Header: React.FC = () => {
         {/* Study Portal Quick Link */}
         <button
           onClick={() => setActiveTab(role === 'STUDENT' ? 'materials_student' : 'materials_teacher')}
-          className="hidden md:flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 transition"
+          className="hidden md:flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 transition cursor-pointer"
           title={isBN ? 'স্টাডি পোর্টাল ও ই-রিসোর্স হাব ওপেন করুন' : 'Open Digital Study Portal'}
         >
           <BookOpen className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -114,7 +114,7 @@ export const Header: React.FC = () => {
         {role === 'STUDENT' && (
           <button
             onClick={() => setIsQRModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
             title={isBN ? 'ডিজিটাল আইডি কার্ড দেখুন' : 'View Digital Student ID Card'}
           >
             <QrCode className="h-4 w-4 text-indigo-500" />
@@ -122,40 +122,38 @@ export const Header: React.FC = () => {
           </button>
         )}
 
-        {/* Language Switcher (Prominent Dual Segment Toggle) */}
-        <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-slate-800 dark:bg-slate-900 shadow-xs">
+        {/* Language Switcher */}
+        <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 dark:border-slate-800 dark:bg-slate-900">
           <button
             type="button"
             onClick={() => setLanguage('BN')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               language === 'BN'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
-            title="বাংলা ভাষায় রূপান্তর করুন (Switch to Bangla)"
+            title="বাংলা ভাষায় রূপান্তর করুন"
           >
-            <span>🇧🇩</span>
-            <span>বাংলা</span>
+            বাংলা
           </button>
           <button
             type="button"
             onClick={() => setLanguage('EN')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               language === 'EN'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
-            title="Switch to English (ইংরেজি ভাষায় রূপান্তর করুন)"
+            title="Switch to English"
           >
-            <span>🇬🇧</span>
-            <span>English</span>
+            English
           </button>
         </div>
 
         {/* Color Mode Quick Toggle (Light / Dark) */}
         <button
           onClick={toggleTheme}
-          className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-all shadow-xs"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-all shadow-xs cursor-pointer"
           title={isBN ? `কালার মোড: বর্তমানে ${theme === 'light' ? 'লাইট' : 'ডার্ক'} মোডে আছে (ক্লিক করে পরিবর্তন করুন)` : `Color mode: currently ${theme}. Click to toggle.`}
         >
           {theme === 'light' ? (
@@ -171,7 +169,7 @@ export const Header: React.FC = () => {
           className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-all shadow-xs"
           title={isBN ? 'কালার মোড ও ভাষা কাস্টমাইজ করুন' : 'Customize Color Mode, Accents & Language'}
         >
-          <Palette className="h-4 w-4 text-violet-500" />
+          <Palette className="h-4 w-4 text-purple-500" />
         </button>
 
         {/* Notifications Bell */}

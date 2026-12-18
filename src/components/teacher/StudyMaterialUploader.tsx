@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StudyMaterial } from '../../types';
 import {
@@ -11,7 +11,6 @@ import {
   X,
   Search,
   Filter,
-  Sparkles,
   Clock,
   Bookmark,
   BookmarkCheck,
@@ -33,11 +32,20 @@ import {
   Tag,
   Maximize2
 } from 'lucide-react';
+import {
+  SEMESTER_OPTIONS,
+  matchesDepartment,
+  matchesSemester,
+  sortDepartmentsWithFallback,
+} from '../../utils/academicUtils';
+import { getBtebSubjectsFor } from '../../utils/btebCurriculum';
 
 export const StudyMaterialUploader: React.FC = () => {
   const {
     role,
     materials,
+    departments,
+    subjects,
     addMaterial,
     deleteMaterial,
     currentStudent,
@@ -48,6 +56,7 @@ export const StudyMaterialUploader: React.FC = () => {
   } = useApp();
 
   const isBN = language === 'BN';
+  const deptOptions = useMemo(() => sortDepartmentsWithFallback(departments), [departments]);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -71,21 +80,56 @@ export const StudyMaterialUploader: React.FC = () => {
   const [readerZoom, setReaderZoom] = useState<number>(100);
   const [readerTheme, setReaderTheme] = useState<'light' | 'sepia' | 'dark'>('light');
 
+  const defaultMatDept =
+    (role === 'TEACHER' ? currentTeacher.department : role === 'HOD' ? hodUser.department : '') ||
+    deptOptions[0]?.name ||
+    'কম্পিউটার সাইন্স এণ্ড টেকনোলজি';
+  const initialMatSub = useMemo(
+    () => getBtebSubjectsFor(defaultMatDept, '1st Semester')[0],
+    [defaultMatDept]
+  );
+
   // Teacher/Admin Upload Modal
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newSubjectCode, setNewSubjectCode] = useState('CST-401');
-  const [newSubjectName, setNewSubjectName] = useState('Advanced Programming with Python');
-  const [newDepartment, setNewDepartment] = useState('কম্পিউটার সায়েন্স অ্যান্ড ইঞ্জিনিয়ারিং (CST)');
-  const [newSemester, setNewSemester] = useState('৪র্থ সেমিস্টার');
+  const [newSubjectCode, setNewSubjectCode] = useState(initialMatSub?.code || '28511');
+  const [newSubjectName, setNewSubjectName] = useState(initialMatSub?.name || 'Computer Office Application');
+  const [newDepartment, setNewDepartment] = useState(defaultMatDept);
+  const [newSemester, setNewSemester] = useState('1st Semester');
   const [newFileType, setNewFileType] = useState<'pdf' | 'video' | 'docx'>('pdf');
   const [newCategory, setNewCategory] = useState<'Lecture Notes' | 'Video Class' | 'Lab Manual' | 'Question Bank' | 'Hand Notes' | 'Cheat Sheet'>('Lecture Notes');
   const [newFileUrl, setNewFileUrl] = useState('');
   const [newFileSize, setNewFileSize] = useState('4.2 MB');
   const [newDuration, setNewDuration] = useState('35:00 min');
   const [newPages, setNewPages] = useState<number>(32);
-  const [newTags, setNewTags] = useState('Python, Exam Prep');
+  const [newTags, setNewTags] = useState('BTEB-2022, Exam Prep');
+
+  const uploadSubjectOptions = useMemo(() => {
+    const map = new Map<string, { code: string; name: string; label: string }>();
+    getBtebSubjectsFor(newDepartment, newSemester).forEach((s) => {
+      map.set(s.code, {
+        code: s.code,
+        name: s.name,
+        label: `${s.code} — ${isBN ? s.nameBn : s.name} (${s.credits} Cr)`,
+      });
+    });
+    (subjects || []).forEach((s) => {
+      if (
+        s.code &&
+        matchesDepartment(s.department, newDepartment) &&
+        matchesSemester(s.semester, newSemester) &&
+        !map.has(s.code)
+      ) {
+        map.set(s.code, {
+          code: s.code,
+          name: s.name,
+          label: `${s.code} — ${s.name}`,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [newDepartment, newSemester, subjects, isBN]);
 
   // Delete Confirmation
   const [materialToDelete, setMaterialToDelete] = useState<StudyMaterial | null>(null);
@@ -144,11 +188,11 @@ export const StudyMaterialUploader: React.FC = () => {
       (categoryFilter === 'PDF' && mat.fileType === 'pdf') ||
       mat.category === categoryFilter;
 
-    const matchesDept = deptFilter === 'ALL' || mat.department === deptFilter;
-    const matchesSemester = semesterFilter === 'ALL' || mat.semester === semesterFilter;
+    const matchesDept = deptFilter === 'ALL' || matchesDepartment(mat.department, deptFilter);
+    const matchesSemesterVal = semesterFilter === 'ALL' || matchesSemester(mat.semester, semesterFilter);
     const matchesBookmark = !showBookmarksOnly || bookmarkedIds.includes(mat.id);
 
-    return matchesSearch && matchesCategory && matchesDept && matchesSemester && matchesBookmark;
+    return matchesSearch && matchesCategory && matchesDept && matchesSemesterVal && matchesBookmark;
   });
 
   // Calculate stats
@@ -236,15 +280,12 @@ export const StudyMaterialUploader: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Academic Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-2xl border border-slate-800">
-        <div className="absolute right-0 top-0 -mt-12 -mr-12 h-80 w-80 rounded-full bg-indigo-600/15 blur-3xl pointer-events-none" />
-        <div className="absolute left-1/3 bottom-0 -mb-10 h-40 w-40 rounded-full bg-violet-500/10 blur-2xl pointer-events-none" />
-
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3.5 py-1 text-xs font-bold text-indigo-300 border border-indigo-500/30">
+            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3.5 py-1 text-xs font-bold text-indigo-300 border border-indigo-400/30">
               <GraduationCap className="h-3.5 w-3.5 text-indigo-400" />
-              {isBN ? 'Academia OS • ডিজিটাল স্টাডি পোর্টাল ও ই-লার্নিং হাব' : 'Academia OS • Digital Study Portal & E-Learning Hub'}
+              {isBN ? 'ডিজিটাল স্টাডি পোর্টাল ও ই-লার্নিং হাব' : 'Digital Study Portal & E-Learning Hub'}
             </div>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-white">
               {isBN ? 'ডিজিটাল স্টাডি পোর্টাল ও রিসোর্স সেন্টার' : 'Digital Study Portal & Academic Library'}
@@ -254,8 +295,8 @@ export const StudyMaterialUploader: React.FC = () => {
                 ? 'ক্লাসের লেকচার স্লাইড, হ্যান্ড নোটস, ল্যাব প্র্যাকটিক্যাল শিট, ভিডিও লেকচার এবং বোর্ড ফাইনাল পরীক্ষার প্রশ্নব্যাংক এক ঠিকানায়। যেকোনো সময় অনলাইনে পড়ুন বা অফলাইন স্টাডির জন্য ডাউনলোড করুন।'
                 : 'Subject lecture slides, instructor hand notes, lab practical sheets, video recordings, and board final examination archives in one unified portal.'}
             </p>
-            <div className="flex items-center gap-2 pt-1 text-[11px] text-indigo-200/80 font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <div className="flex items-center gap-2 pt-1 text-[11px] text-indigo-200/85 font-medium">
+              <BookOpen className="h-3.5 w-3.5 text-amber-300" />
               <span>{isBN ? '"ধারাবাহিক অনুশীলন ও সঠিক অধ্যয়নই সাফল্যের চাবিকাঠি।" — ডেইলি স্টাডি টিপ' : '"Consistent practice and structured study lead to academic excellence." — Daily Tip'}</span>
             </div>
           </div>
@@ -480,10 +521,11 @@ export const StudyMaterialUploader: React.FC = () => {
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
             >
               <option value="ALL">{isBN ? 'সকল ডিপার্টমেন্ট (All Depts)' : 'All Departments'}</option>
-              <option value="কম্পিউটার সায়েন্স অ্যান্ড ইঞ্জিনিয়ারিং (CST)">Computer (CST)</option>
-              <option value="ইলেকট্রিক্যাল টেকনোলজি (EEE)">Electrical (EEE)</option>
-              <option value="ইলেকট্রনিক্স টেকনোলজি (ENT)">Electronics (ENT)</option>
-              <option value="নন-টেক ডিপার্টমেন্ট">Non-Tech</option>
+              {deptOptions.map((d) => (
+                <option key={d.id} value={d.name}>
+                  {d.code} — {d.name}
+                </option>
+              ))}
             </select>
 
             {/* Semester Filter */}
@@ -493,14 +535,11 @@ export const StudyMaterialUploader: React.FC = () => {
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
             >
               <option value="ALL">{isBN ? 'সকল সেমিস্টার (All Semesters)' : 'All Semesters'}</option>
-              <option value="১ম সেমিস্টার">{isBN ? '১ম সেমিস্টার' : '1st Semester'}</option>
-              <option value="২য় সেমিস্টার">{isBN ? '২য় সেমিস্টার' : '2nd Semester'}</option>
-              <option value="৩য় সেমিস্টার">{isBN ? '৩য় সেমিস্টার' : '3rd Semester'}</option>
-              <option value="৪র্থ সেমিস্টার">{isBN ? '৪র্থ সেমিস্টার' : '4th Semester'}</option>
-              <option value="৫ম সেমিস্টার">{isBN ? '৫ম সেমিস্টার' : '5th Semester'}</option>
-              <option value="৬ষ্ঠ সেমিস্টার">{isBN ? '৬ষ্ঠ সেমিস্টার' : '6th Semester'}</option>
-              <option value="৭ম সেমিস্টার">{isBN ? '৭ম সেমিস্টার' : '7th Semester'}</option>
-              <option value="৮ম সেমিস্টার">{isBN ? '৮ম সেমিস্টার' : '8th Semester'}</option>
+              {SEMESTER_OPTIONS.map((sem) => (
+                <option key={sem} value={sem}>
+                  {sem}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -969,12 +1008,92 @@ export const StudyMaterialUploader: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">ডিপার্টমেন্ট (Department)</label>
+                  <select
+                    value={newDepartment}
+                    onChange={e => {
+                      const nextDept = e.target.value;
+                      setNewDepartment(nextDept);
+                      const firstSub = getBtebSubjectsFor(nextDept, newSemester)[0];
+                      if (firstSub) {
+                        setNewSubjectCode(firstSub.code);
+                        setNewSubjectName(firstSub.name);
+                      }
+                    }}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  >
+                    {deptOptions.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.code} — {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">সেমিস্টার (Semester)</label>
+                  <select
+                    value={newSemester}
+                    onChange={e => {
+                      const nextSem = e.target.value;
+                      setNewSemester(nextSem);
+                      const firstSub = getBtebSubjectsFor(newDepartment, nextSem)[0];
+                      if (firstSub) {
+                        setNewSubjectCode(firstSub.code);
+                        setNewSubjectName(firstSub.name);
+                      }
+                    }}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  >
+                    {SEMESTER_OPTIONS.map((sem) => (
+                      <option key={sem} value={sem}>
+                        {sem}
+                      </option>
+                    ))}
+                    <option value="সকল সেমিস্টার">{isBN ? 'সকল সেমিস্টার' : 'All Semesters'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300">
+                  {isBN ? 'BTEB ২০২২ নির্ধারিত বিষয় বাছুন' : 'Select BTEB Subject (Probidhan-2022)'}
+                </label>
+                <select
+                  value={uploadSubjectOptions.some((s) => s.code === newSubjectCode) ? newSubjectCode : ''}
+                  onChange={e => {
+                    const picked = uploadSubjectOptions.find((s) => s.code === e.target.value);
+                    if (picked) {
+                      setNewSubjectCode(picked.code);
+                      setNewSubjectName(picked.name);
+                    }
+                  }}
+                  className="mt-1 w-full rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                >
+                  <option value="">
+                    {isBN ? '-- তালিকা থেকে বিষয় বাছুন --' : '-- Choose Subject --'}
+                  </option>
+                  {uploadSubjectOptions.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300">বিষয় কোড (Subject Code)</label>
                   <input
                     type="text"
                     value={newSubjectCode}
-                    onChange={e => setNewSubjectCode(e.target.value)}
-                    placeholder="যেমন: CST-401"
+                    onChange={e => {
+                      const code = e.target.value;
+                      setNewSubjectCode(code);
+                      const found = uploadSubjectOptions.find((s) => s.code === code);
+                      if (found) setNewSubjectName(found.name);
+                    }}
+                    placeholder="যেমন: 28511"
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-mono font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
@@ -985,44 +1104,9 @@ export const StudyMaterialUploader: React.FC = () => {
                     type="text"
                     value={newSubjectName}
                     onChange={e => setNewSubjectName(e.target.value)}
-                    placeholder="যেমন: Python Programming"
+                    placeholder="যেমন: Computer Office Application"
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">ডিপার্টমেন্ট (Department)</label>
-                  <select
-                    value={newDepartment}
-                    onChange={e => setNewDepartment(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
-                  >
-                    <option value="কম্পিউটার সায়েন্স অ্যান্ড ইঞ্জিনিয়ারিং (CST)">Computer (CST)</option>
-                    <option value="ইলেকট্রিক্যাল টেকনোলজি (EEE)">Electrical (EEE)</option>
-                    <option value="ইলেকট্রনিক্স টেকনোলজি (ENT)">Electronics (ENT)</option>
-                    <option value="নন-টেক ডিপার্টমেন্ট">Non-Tech</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">সেমিস্টার (Semester)</label>
-                  <select
-                    value={newSemester}
-                    onChange={e => setNewSemester(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
-                  >
-                    <option value="১ম সেমিস্টার">১ম সেমিস্টার</option>
-                    <option value="২য় সেমিস্টার">২য় সেমিস্টার</option>
-                    <option value="৩য় সেমিস্টার">৩য় সেমিস্টার</option>
-                    <option value="৪র্থ সেমিস্টার">৪র্থ সেমিস্টার</option>
-                    <option value="৫ম সেমিস্টার">৫ম সেমিস্টার</option>
-                    <option value="৬ষ্ঠ সেমিস্টার">৬ষ্ঠ সেমিস্টার</option>
-                    <option value="৭ম সেমিস্টার">৭ম সেমিস্টার</option>
-                    <option value="৮ম সেমিস্টার">৮ম সেমিস্টার</option>
-                    <option value="সকল সেমিস্টার">সকল সেমিস্টার</option>
-                  </select>
                 </div>
               </div>
 

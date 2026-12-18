@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserAvatar } from '../common/UserAvatar';
 import {
@@ -22,10 +22,18 @@ import {
   Check,
   X,
   MessageSquare,
-  Sparkles,
   ChevronRight,
-  ShieldAlert
+  ShieldAlert,
+  Trash2
 } from 'lucide-react';
+import { RoutineItem } from '../../types';
+import {
+  DAYS_OF_WEEK,
+  SEMESTER_OPTIONS,
+  matchesDepartment,
+  matchesSemester
+} from '../../utils/academicUtils';
+import { getBtebSubjectsFor } from '../../utils/btebCurriculum';
 
 interface DepartmentHeadDashboardProps {
   initialSubTab?: string;
@@ -40,10 +48,14 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
     leaveRequests,
     notices,
     results,
+    subjects,
     updateLeaveStatus,
     addNotice,
     addRoutineItem,
+    deleteRoutineItem,
+    addSubject,
     sendPushNotification,
+    setActiveTab,
     language
   } = useApp();
 
@@ -55,6 +67,7 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
   const [semesterFilter, setSemesterFilter] = useState<string>('ALL');
   const [studentSearch, setStudentSearch] = useState<string>('');
   const [teacherSearch, setTeacherSearch] = useState<string>('');
+  const [hodActionMessage, setHodActionMessage] = useState<string>('');
   
   // Modals state
   const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
@@ -66,54 +79,92 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
   const [newCourseName, setNewCourseName] = useState('');
 
+  const hodDept = hodUser?.department || 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি';
+  const initialHodSub = useMemo(
+    () => getBtebSubjectsFor(hodDept, '1st Semester')[0],
+    [hodDept]
+  );
+
   const [isRoutineModalOpen, setIsRoutineModalOpen] = useState(false);
-  const [routineDay, setRoutineDay] = useState<'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday'>('Monday');
+  const [routineDay, setRoutineDay] = useState<RoutineItem['day']>('Sunday');
   const [routineTime, setRoutineTime] = useState('09:00 AM - 10:30 AM');
-  const [routineSubject, setRoutineSubject] = useState('');
+  const [routineSubjectCode, setRoutineSubjectCode] = useState(initialHodSub?.code || '28511');
+  const [routineSubject, setRoutineSubject] = useState(initialHodSub?.name || 'Computer Office Application');
   const [routineRoom, setRoutineRoom] = useState('Lab 301');
-  const [routineSemester, setRoutineSemester] = useState('3rd Semester');
-  const [routineTeacher, setRoutineTeacher] = useState('Prof. Sarah Jenkins');
+  const [routineSemester, setRoutineSemester] = useState('1st Semester');
+  const [routineTeacher, setRoutineTeacher] = useState('');
 
-  // Filter CSE teachers
+  // Filter department teachers, students, leaves, and routines using alias-aware matcher
   const cseTeachers = (teachers || []).filter(
-    t => t && t.department && (t.department.toLowerCase().includes('computer') || t.department.toLowerCase().includes('cse'))
+    t => t && matchesDepartment(t.department, hodDept)
   );
 
-  // Filter CSE students
   const cseStudents = (students || []).filter(
-    s => s && s.department && (s.department.toLowerCase().includes('computer') || s.department.toLowerCase().includes('cse'))
+    s => s && matchesDepartment(s.department, hodDept)
   );
 
-  // Filter CSE leave requests
   const cseLeaves = (leaveRequests || []).filter(
-    l => l && l.department && (l.department.toLowerCase().includes('computer') || l.department.toLowerCase().includes('cse'))
+    l => l && matchesDepartment(l.department, hodDept)
   );
 
-  // Filter CSE routines
   const cseRoutines = (routines || []).filter(
-    r => r && r.department && (r.department.toLowerCase().includes('computer') || r.department.toLowerCase().includes('cse') || r.department === 'CSE')
+    r => r && matchesDepartment(r.department, hodDept)
   );
 
   const pendingLeavesCount = cseLeaves.filter(l => l.status === 'PENDING').length;
   const lowAttendanceStudents = cseStudents.filter(s => s.attendancePercentage < 75);
 
-  // Syllabus completion data mock
-  const syllabusProgress = [
-    { semester: '1st Semester', subject: 'Structured Programming', progress: 88, teacher: 'Prof. Sarah Jenkins' },
-    { semester: '3rd Semester', subject: 'Data Structures & Algorithms', progress: 75, teacher: 'Dr. Alan Turing' },
-    { semester: '5th Semester', subject: 'Database Management Systems', progress: 82, teacher: 'Dr. Marcus Sterling' },
-    { semester: '7th Semester', subject: 'Artificial Intelligence & ML', progress: 65, teacher: 'Prof. Sarah Jenkins' }
-  ];
+  const routineModalSubjectOptions = useMemo(() => {
+    const map = new Map<string, { code: string; name: string; label: string }>();
+    getBtebSubjectsFor(hodDept, routineSemester).forEach((s) => {
+      map.set(s.code, {
+        code: s.code,
+        name: s.name,
+        label: `${s.code} — ${isBN ? s.nameBn : s.name} (${s.credits} Cr)`,
+      });
+    });
+    (subjects || []).forEach((s) => {
+      if (
+        s.code &&
+        matchesDepartment(s.department, hodDept) &&
+        matchesSemester(s.semester, routineSemester) &&
+        !map.has(s.code)
+      ) {
+        map.set(s.code, {
+          code: s.code,
+          name: s.name,
+          label: `${s.code} — ${s.name}`,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [hodDept, routineSemester, subjects, isBN]);
+
+  // Real BTEB Probidhan-2022 curriculum overview for this department
+  const btebSemesterSummary = useMemo(() => {
+    return SEMESTER_OPTIONS.map((sem) => {
+      const list = getBtebSubjectsFor(hodDept, sem);
+      const totalCredits = list.reduce((acc, s) => acc + s.credits, 0);
+      const scheduledCount = cseRoutines.filter((r) => matchesSemester(r.semester, sem)).length;
+      return {
+        semester: sem,
+        subjectCount: list.length,
+        totalCredits,
+        scheduledCount,
+        highlightSubject: list.find((s) => s.category === 'CORE') || list[0],
+      };
+    });
+  }, [hodDept, cseRoutines]);
 
   const handleCreateNotice = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoticeTitle || !newNoticeContent) return;
 
     addNotice({
-      title: `[CSE Dept] ${newNoticeTitle}`,
+      title: `[${hodDept}] ${newNoticeTitle}`,
       content: newNoticeContent,
       category: newNoticeCategory,
-      publishedBy: `${hodUser.name} (HOD CSE)`,
+      publishedBy: `${hodUser.name} (HOD)`,
       targetRole: 'ALL',
       isImportant: true
     });
@@ -121,46 +172,47 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
     setIsNoticeModalOpen(false);
     setNewNoticeTitle('');
     setNewNoticeContent('');
-    alert('Departmental Announcement published successfully!');
+    setHodActionMessage(isBN ? 'বিভাগীয় নোটিশ প্রকাশিত হয়েছে।' : 'Departmental announcement published!');
+    setTimeout(() => setHodActionMessage(''), 3500);
   };
 
-  const handleAddRoutine = (e: React.FormEvent) => {
+  const handleAddRoutine = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!routineSubject || !routineTeacher) return;
+    const resolvedTeacher = routineTeacher || cseTeachers[0]?.name || hodUser.name;
+    if (!routineSubject || !resolvedTeacher) return;
 
-    addRoutineItem({
+    await addRoutineItem({
       day: routineDay,
       timeSlot: routineTime,
-      subjectCode: 'CSE-' + Math.floor(100 + Math.random() * 900),
+      subjectCode: routineSubjectCode.trim() || routineModalSubjectOptions[0]?.code || '28511',
       subjectName: routineSubject,
-      teacherName: routineTeacher,
+      teacherName: resolvedTeacher,
       roomNumber: routineRoom,
-      department: 'Computer Science & Engineering',
+      department: hodDept,
       semester: routineSemester,
       section: 'A'
     });
 
     setIsRoutineModalOpen(false);
-    setRoutineSubject('');
-    alert('Class routine slot added successfully!');
+    setHodActionMessage(isBN ? `${routineSemester} এর ক্লাস রুটিন যুক্ত হয়েছে।` : `Class routine added for ${routineSemester}!`);
+    setTimeout(() => setHodActionMessage(''), 3500);
   };
 
   const handleSendAttendanceWarning = (studentName: string) => {
     sendPushNotification(
       'Attendance Warning Alert',
-      `Dear ${studentName}, your current attendance in CSE department is below 75%. Please report to the HOD office.`,
+      `Dear ${studentName}, your current attendance in ${hodDept} is below 75%. Please report to the HOD office.`,
       'STUDENT'
     );
-    alert(`Attendance warning notification sent to ${studentName}`);
+    setHodActionMessage(`Attendance warning notification sent to ${studentName}`);
+    setTimeout(() => setHodActionMessage(''), 3500);
   };
 
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner / HOD Identity Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-purple-950 to-indigo-950 p-6 text-white shadow-xl sm:p-8">
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none"></div>
-        
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-purple-900/40 sm:p-8">
+        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
             <UserAvatar
               src={hodUser.avatar}
@@ -189,19 +241,23 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
           {/* Quick Stats Grid */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center backdrop-blur-sm">
-              <div className="text-xl font-extrabold text-purple-300">{cseTeachers.length}</div>
+              <div className="text-xl font-extrabold text-violet-300">{cseTeachers.length}</div>
               <div className="text-[10px] text-slate-300 font-medium mt-0.5">
                 {isBN ? 'বিভাগের শিক্ষক' : 'Dept Faculty'}
               </div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center backdrop-blur-sm">
-              <div className="text-xl font-extrabold text-indigo-300">{cseStudents.length || 480}</div>
+              <div className="text-xl font-extrabold text-sky-300">{cseStudents.length}</div>
               <div className="text-[10px] text-slate-300 font-medium mt-0.5">
                 {isBN ? 'শিক্ষার্থীবৃন্দ' : 'Students'}
               </div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center backdrop-blur-sm">
-              <div className="text-xl font-extrabold text-emerald-300">94.2%</div>
+              <div className="text-xl font-extrabold text-emerald-300">
+                {cseStudents.length > 0
+                  ? `${(cseStudents.reduce((sum, s) => sum + Number(s.attendancePercentage || 0), 0) / cseStudents.length).toFixed(1)}%`
+                  : '—'}
+              </div>
               <div className="text-[10px] text-slate-300 font-medium mt-0.5">
                 {isBN ? 'গড় উপস্থিতি' : 'Avg Attendance'}
               </div>
@@ -341,42 +397,61 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Left 2 Columns: Syllabus Progress & Low Attendance Alerts */}
             <div className="space-y-6 lg:col-span-2">
-              {/* Syllabus Completion Card */}
+              {/* BTEB Probidhan-2022 Curriculum Snapshot Card */}
               <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Departmental Syllabus Completion Progress
+                      {isBN
+                        ? `BTEB প্রবিধান-২০২২ সিলেবাস সারসংক্ষেপ (${hodDept})`
+                        : `BTEB Probidhan-2022 Curriculum Overview`}
                     </h3>
-                    <p className="text-xs text-slate-500">Current mid-semester course coverage tracking</p>
+                    <p className="text-xs text-slate-500">
+                      {isBN
+                        ? '১ম–৮ম সেমিস্টারের নির্ধারিত বিষয়, ক্রেডিট এবং সাপ্তাহিক রুটিন অবস্থা'
+                        : 'Prescribed BTEB subjects, credits & routine coverage across 1st–8th semesters'}
+                    </p>
                   </div>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                    On Schedule (78% Avg)
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('syllabus_bteb')}
+                    className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+                  >
+                    {isBN ? 'পূর্ণ সিলেবাস দেখুন →' : 'Full Syllabus →'}
+                  </button>
                 </div>
 
-                <div className="space-y-4">
-                  {syllabusProgress.map((item, idx) => (
-                    <div key={idx} className="space-y-1.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {btebSemesterSummary.map((item) => (
+                    <div
+                      key={item.semester}
+                      className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+                    >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          {item.subject} <span className="text-slate-400 font-normal">({item.semester})</span>
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {item.semester}
                         </span>
-                        <span className="font-bold text-purple-600 dark:text-purple-400">{item.progress}%</span>
+                        <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                          {item.subjectCount} {isBN ? 'বিষয়' : 'Subjects'} • {item.totalCredits} Cr
+                        </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            item.progress >= 80
-                              ? 'bg-emerald-500'
-                              : item.progress >= 70
-                              ? 'bg-indigo-500'
-                              : 'bg-amber-500'
-                          }`}
-                          style={{ width: `${item.progress}%` }}
-                        ></div>
+                      {item.highlightSubject && (
+                        <div className="mt-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                            {item.highlightSubject.code}
+                          </span>{' '}
+                          • {isBN ? item.highlightSubject.nameBn : item.highlightSubject.name}
+                        </div>
+                      )}
+                      <div className="mt-1 text-[10px] text-slate-400">
+                        {item.scheduledCount > 0
+                          ? isBN
+                            ? `${item.scheduledCount} টি ক্লাস রুটিন যুক্ত আছে`
+                            : `${item.scheduledCount} Routine Slots Scheduled`
+                          : isBN
+                          ? 'এখনো রুটিন যুক্ত হয়নি'
+                          : 'No routine slots scheduled yet'}
                       </div>
-                      <div className="text-[10px] text-slate-400">Assigned Faculty: {item.teacher}</div>
                     </div>
                   ))}
                 </div>
@@ -606,8 +681,12 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
                       Assign Course
                     </button>
                     <button
-                      onClick={() => alert(`Contacting ${t.name}: ${t.phone || t.email}`)}
-                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300"
+                      type="button"
+                      onClick={() => {
+                        setHodActionMessage(`${t.name}: ${t.phone || t.email}`);
+                        setTimeout(() => setHodActionMessage(''), 4000);
+                      }}
+                      className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 cursor-pointer"
                       title="Contact Teacher"
                     >
                       <MessageSquare className="h-4 w-4" />
@@ -639,10 +718,9 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
               >
                 <option value="ALL">All Semesters</option>
-                <option value="1st Semester">1st Semester</option>
-                <option value="3rd Semester">3rd Semester</option>
-                <option value="5th Semester">5th Semester</option>
-                <option value="7th Semester">7th Semester</option>
+                {SEMESTER_OPTIONS.map(sem => (
+                  <option key={sem} value={sem}>{sem}</option>
+                ))}
               </select>
 
               <div className="relative">
@@ -675,7 +753,7 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
                   {cseStudents
                     .filter(
                       st =>
-                        (semesterFilter === 'ALL' || st.semester === semesterFilter) &&
+                        (semesterFilter === 'ALL' || matchesSemester(st.semester, semesterFilter)) &&
                         (st.name.toLowerCase().includes(studentSearch.toLowerCase()) ||
                           st.rollNumber.toLowerCase().includes(studentSearch.toLowerCase()))
                     )
@@ -701,7 +779,7 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
                           {st.semester}
                         </td>
                         <td className="px-6 py-4 font-bold text-purple-600 dark:text-purple-400">
-                          {st.cgpa || 3.82}
+                          {Number(st.cgpa || 0).toFixed(2)}
                         </td>
                         <td className="px-6 py-4">
                           <span
@@ -756,7 +834,7 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map(dayName => {
+            {DAYS_OF_WEEK.slice(0, 5).map(dayName => {
               const dayItems = cseRoutines.filter(r => r.day === dayName);
               return (
                 <div
@@ -780,13 +858,22 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
                           className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800/80 dark:bg-slate-800/40"
                         >
                           <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-100">
-                            <span>{item.subjectName}</span>
-                            <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-300">
-                              {item.timeSlot}
-                            </span>
+                            <span>{item.subjectCode}: {item.subjectName}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-300">
+                                {item.timeSlot}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => deleteRoutineItem(item.id)}
+                                className="rounded p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
                           <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-                            <span>Instructor: {item.teacherName}</span>
+                            <span>{item.semester} • {item.teacherName}</span>
                             <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-300">
                               {item.roomNumber}
                             </span>
@@ -1013,19 +1100,38 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
             </div>
 
             <form onSubmit={handleAddRoutine} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Day</label>
                   <select
                     value={routineDay}
-                    onChange={e => setRoutineDay(e.target.value as any)}
+                    onChange={e => setRoutineDay(e.target.value as RoutineItem['day'])}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
                   >
-                    <option value="Monday">Monday</option>
-                    <option value="Tuesday">Tuesday</option>
-                    <option value="Wednesday">Wednesday</option>
-                    <option value="Thursday">Thursday</option>
-                    <option value="Friday">Friday</option>
+                    {DAYS_OF_WEEK.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Semester</label>
+                  <select
+                    value={routineSemester}
+                    onChange={e => {
+                      const nextSem = e.target.value;
+                      setRoutineSemester(nextSem);
+                      const firstSub = getBtebSubjectsFor(hodDept, nextSem)[0];
+                      if (firstSub) {
+                        setRoutineSubjectCode(firstSub.code);
+                        setRoutineSubject(firstSub.name);
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                  >
+                    {SEMESTER_OPTIONS.map(sem => (
+                      <option key={sem} value={sem}>{sem}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -1041,28 +1147,76 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Subject Name</label>
-                <input
-                  type="text"
-                  required
-                  value={routineSubject}
-                  onChange={e => setRoutineSubject(e.target.value)}
-                  placeholder="e.g. Artificial Intelligence & Neural Networks"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
-                />
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {isBN ? 'BTEB ২০২২ নির্ধারিত বিষয় বাছুন' : 'Select BTEB Subject (Probidhan-2022)'}
+                </label>
+                <select
+                  value={
+                    routineModalSubjectOptions.some((s) => s.code === routineSubjectCode)
+                      ? routineSubjectCode
+                      : ''
+                  }
+                  onChange={e => {
+                    const picked = routineModalSubjectOptions.find((s) => s.code === e.target.value);
+                    if (picked) {
+                      setRoutineSubjectCode(picked.code);
+                      setRoutineSubject(picked.name);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-purple-200 bg-purple-50/50 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value="">{isBN ? '-- তালিকা থেকে বিষয় বাছুন --' : '-- Choose Subject --'}</option>
+                  {routineModalSubjectOptions.map(s => (
+                    <option key={s.code} value={s.code}>{s.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Subject Code</label>
+                  <input
+                    type="text"
+                    required
+                    value={routineSubjectCode}
+                    onChange={e => {
+                      const code = e.target.value;
+                      setRoutineSubjectCode(code);
+                      const found = routineModalSubjectOptions.find((s) => s.code === code);
+                      if (found) setRoutineSubject(found.name);
+                    }}
+                    placeholder="28511"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Subject Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={routineSubject}
+                    onChange={e => setRoutineSubject(e.target.value)}
+                    placeholder="e.g. Computer Office Application"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Instructor</label>
                   <select
-                    value={routineTeacher}
+                    value={routineTeacher || cseTeachers[0]?.name || hodUser.name}
                     onChange={e => setRoutineTeacher(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-purple-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-white"
                   >
-                    {cseTeachers.map(t => (
-                      <option key={t.id} value={t.name}>{t.name}</option>
-                    ))}
+                    {cseTeachers.length > 0 ? (
+                      cseTeachers.map(t => (
+                        <option key={t.id} value={t.name}>{t.name}</option>
+                      ))
+                    ) : (
+                      <option value={hodUser.name}>{hodUser.name}</option>
+                    )}
                   </select>
                 </div>
 
@@ -1126,14 +1280,29 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (newCourseName) {
-                      alert(`Assigned course "${newCourseName}" successfully!`);
+                  onClick={async () => {
+                    if (newCourseName.trim()) {
+                      const assignedTeacher = cseTeachers.find((t) => t.id === selectedTeacherId);
+                      await addSubject({
+                        code: `SUB-${Math.floor(10000 + Math.random() * 89999)}`,
+                        name: newCourseName.trim(),
+                        department: hodDept,
+                        semester: routineSemester,
+                        credits: 3,
+                        teacherName: assignedTeacher?.name || hodUser.name,
+                        teacherId: assignedTeacher?.id || hodUser.id,
+                      });
+                      setHodActionMessage(
+                        isBN
+                          ? `"${newCourseName.trim()}" বিষয়টি সফলভাবে বরাদ্দ করা হয়েছে।`
+                          : `Assigned course "${newCourseName.trim()}" successfully!`
+                      );
+                      setTimeout(() => setHodActionMessage(''), 3500);
                       setIsAssignCourseOpen(false);
                       setNewCourseName('');
                     }
                   }}
-                  className="rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700"
+                  className="rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700 cursor-pointer"
                 >
                   Confirm Assignment
                 </button>

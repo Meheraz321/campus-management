@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   UserRole,
+  InstitutionType,
   Language,
   ColorMode,
   AccentColor,
@@ -26,6 +27,7 @@ import {
 } from '../types';
 import { getTranslation } from '../utils/translations';
 import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from '../mockData';
+import { getAllBtebSubjectsAsCampusSubjects } from '../utils/btebCurriculum';
 import { apiFetch } from '../lib/api';
 import {
   exportRegisteredUsersExcel,
@@ -128,14 +130,15 @@ const DEFAULT_EMPTY_HOD: TeacherProfile = {
 };
 
 const DEFAULT_SYSTEM_SETTINGS = {
-  campusName: 'সরকারি পলিটেকনিক ইনস্টিটিউট ও টেকনিক্যাল কলেজ',
-  campusTagline: 'আধুনিক প্রযুক্তি ও উদ্ভাবনী শিক্ষার ডিজিটাল ক্যাম্পাস',
-  collegeCode: 'GPI-54012',
-  eiinNumber: '133452',
-  officialEmail: 'info@campus.edu.bd',
-  contactPhone: '+880 1712-345678',
-  campusAddress: 'কলেজ রোড, প্রধান প্রশাসনিক ভবন, ঢাকা',
-  academicYear: '2025-2026',
+  institutionType: 'POLYTECHNIC' as InstitutionType,
+  campusName: '',
+  campusTagline: 'Higher Education & Technical Campus Management Portal',
+  collegeCode: '',
+  eiinNumber: '',
+  officialEmail: 'info@institution.edu',
+  contactPhone: '+880 1700-000000',
+  campusAddress: '',
+  academicYear: '2026',
   allowOnlineAdmission: true,
   allowStudentChat: true,
   allowOnlineFeePayment: true,
@@ -143,6 +146,28 @@ const DEFAULT_SYSTEM_SETTINGS = {
   allowLeaveApplications: true,
   maintenanceMode: false
 };
+
+const INSTITUTION_TYPE_STORAGE_KEY = 'portal_institution_type';
+const CUSTOM_INSTITUTION_STORAGE_KEY = 'portal_custom_institution';
+
+function loadLocalInstitutionType(): InstitutionType {
+  try {
+    const saved = localStorage.getItem(INSTITUTION_TYPE_STORAGE_KEY);
+    if (saved === 'UNIVERSITY' || saved === 'POLYTECHNIC') return saved;
+  } catch {}
+  return 'POLYTECHNIC';
+}
+
+function loadLocalCustomInstitution(): Partial<typeof DEFAULT_SYSTEM_SETTINGS> {
+  try {
+    const raw = localStorage.getItem(CUSTOM_INSTITUTION_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 const STALE_LOCAL_STORAGE_KEYS = [
   'academia_auth_session',
@@ -209,11 +234,12 @@ function mergeTeachersWithStaticDefaults(incoming: TeacherProfile[]): TeacherPro
       !t.department || t.department === 'Null'
         ? base.department
         : t.department;
+    const rawDeptCode = t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode;
     return {
       ...t,
       avatar: fixedAvatar,
       department: fixedDept,
-      departmentCode: t.departmentCode && t.departmentCode !== 'Null' ? t.departmentCode : base.departmentCode,
+      departmentCode: rawDeptCode === 'EEE' ? 'ET' : rawDeptCode,
       category: t.category || base.category,
       role: t.role || base.role,
       isDepartmentHead: t.isDepartmentHead ?? base.isDepartmentHead,
@@ -250,8 +276,8 @@ interface AppContextType {
 
   // Auth actions
   login: (selectedRole: UserRole, identifier: string, pass: string) => Promise<{ success: boolean; message: string }>;
-  loginWithGoogle: (googleUser: { idToken: string; uid: string; email: string | null; displayName: string | null; photoURL: string | null }) => Promise<void>;
-  registerStudent: (data: { name: string; rollNumber: string; email: string; department: string; semester: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
+  loginWithGoogle: (googleUser: { idToken: string; uid: string; email: string | null; displayName: string | null; photoURL: string | null; role?: UserRole }) => Promise<void>;
+  registerStudent: (data: { name: string; rollNumber: string; email: string; department: string; semester: string; session?: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
   registerTeacher: (data: { name: string; email: string; designation: string; department: string; phone: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
   registerAdmin: (data: { name: string; email: string; adminKey: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
   registerPrincipal: (data: { name: string; email: string; phone: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
@@ -266,7 +292,11 @@ interface AppContextType {
   logout: () => Promise<void>;
   refreshWorkspaceData: () => Promise<void>;
 
-  // System Master Settings & Toggles
+  // Institution Mode & Master Settings
+  institutionType: InstitutionType;
+  setInstitutionType: (type: InstitutionType) => void;
+  applyInstitutionProfile: (profile: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => void;
+  resetInstitutionProfile: () => void;
   systemSettings: typeof DEFAULT_SYSTEM_SETTINGS;
   updateSystemSettings: (newSettings: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => void;
   toggleFeature: (featureKey: keyof typeof DEFAULT_SYSTEM_SETTINGS) => void;
@@ -311,14 +341,15 @@ interface AppContextType {
   addNotice: (notice: Omit<Notice, 'id' | 'publishDate'>) => void;
   deleteNotice: (id: string) => void;
 
-  addAssignment: (assignment: Omit<Assignment, 'id' | 'createdAt'>) => void;
-  submitAssignment: (assignmentId: string, fileName: string) => void;
-  gradeSubmission: (submissionId: string, marks: number, feedback: string) => void;
+  addAssignment: (assignment: Omit<Assignment, 'id' | 'createdAt'>) => Promise<void>;
+  deleteAssignment: (id: string) => Promise<void>;
+  submitAssignment: (assignmentId: string, fileName: string, fileSize?: string, fileUrl?: string) => Promise<void>;
+  gradeSubmission: (submissionId: string, marks: number, feedback: string) => Promise<void>;
 
   addMaterial: (material: Omit<StudyMaterial, 'id' | 'uploadedAt'>) => void;
   deleteMaterial: (id: string) => void;
 
-  addAttendance: (records: Omit<AttendanceRecord, 'id'>[]) => void;
+  addAttendance: (records: Omit<AttendanceRecord, 'id'>[]) => Promise<void>;
   addLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'status' | 'appliedDate'>) => void;
   updateLeaveStatus: (id: string, status: 'APPROVED' | 'REJECTED', remark?: string) => void;
 
@@ -327,8 +358,96 @@ interface AppContextType {
   clearAllNotifications: () => void;
   sendPushNotification: (title: string, message: string, targetRole: 'ALL' | 'STUDENT' | 'TEACHER') => void;
 
-  payFee: (feeId: string) => void;
-  addRoutineItem: (item: Omit<RoutineItem, 'id'>) => void;
+  payFee: (feeId: string, receiptNo?: string) => Promise<void>;
+  upsertFeeRecord: (payload: {
+    id?: string;
+    studentId?: string;
+    studentName?: string;
+    rollNumber?: string;
+    department?: string;
+    semester: string;
+    title: string;
+    feeType?: 'SEMESTER_FEE' | 'FORM_FILLUP';
+    amount: number;
+    dueDate: string;
+    status: 'PAID' | 'PENDING' | 'OVERDUE';
+    paidDate?: string;
+    receiptNo?: string;
+  }) => Promise<FeeRecord>;
+  bulkAssignFeeRecords: (payload: {
+    semester: string;
+    department: string;
+    title: string;
+    amount: number;
+    dueDate: string;
+    status: 'PAID' | 'PENDING' | 'OVERDUE';
+  }) => Promise<{ count: number }>;
+  submitOwnFeeProof: (payload: {
+    category: 'SEMESTER_FEE' | 'FORM_FILLUP';
+    semester: string;
+    amount: number;
+    receiptNo: string;
+    paidDate?: string;
+  }) => Promise<FeeRecord>;
+  deleteFeeRecordItem: (id: string) => Promise<void>;
+  addRoutineItem: (item: Omit<RoutineItem, 'id'>) => Promise<void>;
+  deleteRoutineItem: (id: string) => Promise<void>;
+  addSubject: (item: Omit<Subject, 'id'>) => Promise<Subject>;
+  deleteSubject: (id: string) => Promise<void>;
+  addExamScheduleItem: (item: Omit<ExamScheduleItem, 'id'>) => Promise<void>;
+  deleteExamScheduleItem: (id: string) => Promise<void>;
+  publishResult: (payload: {
+    studentId?: string;
+    studentName: string;
+    rollNumber: string;
+    department: string;
+    semester: string;
+    subjectResults?: ResultRecord['subjectResults'];
+    gpa?: number;
+    replaceSubjects?: boolean;
+  }) => Promise<ResultRecord>;
+  deleteResult: (id: string) => Promise<void>;
+  lookupBoardResultByRoll: (
+    rollNumber: string,
+    semester?: string,
+    regulation?: string
+  ) => Promise<{
+    rollNumber: string;
+    regulation: string;
+    semester: string;
+    found: boolean;
+    results: ResultRecord[];
+    portalUrl: string;
+    portalReachable: boolean;
+    requiresCaptcha: boolean;
+  }>;
+  fetchBtebCurriculums: () => Promise<Array<{ curriculumCode: string; curriculumName: string; totalSemesters: number }>>;
+  fetchBtebCaptcha: () => Promise<{ image: string; question?: string | null; token: string; expiresIn?: number }>;
+  searchLiveBtebResult: (payload: {
+    rollNo: string;
+    regNo: string;
+    semester: string;
+    examYear: string;
+    curriculumCode: string;
+    captchaToken: string;
+    captchaAnswer: string;
+  }) => Promise<{
+    found: boolean;
+    code?: string;
+    message?: string;
+    source?: string;
+    rollNumber?: string;
+    regNo?: string;
+    officialData?: any;
+    results?: ResultRecord[];
+  }>;
+  importBoardGazetteResults: (payload: {
+    gazetteText: string;
+    semester: string;
+    department: string;
+    regulation?: string;
+    boardName?: string;
+  }) => Promise<{ importedCount: number; semester: string; results: ResultRecord[] }>;
   updateUserProfile: (data: {
     name?: string;
     email?: string;
@@ -336,6 +455,7 @@ interface AppContextType {
     address?: string;
     department?: string;
     semester?: string;
+    session?: string;
     designation?: string;
     qualification?: string;
     officeRoom?: string;
@@ -344,7 +464,9 @@ interface AppContextType {
     avatar?: string;
     guardianName?: string;
     guardianPhone?: string;
+    bloodGroup?: string;
     rollNumber?: string;
+    registrationNumber?: string;
   }) => void;
 
   // UI Controls
@@ -419,7 +541,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [departments, setDepartments] = useState<Department[]>(INITIAL_DEPARTMENTS);
   const [teachers, setTeachers] = useState<TeacherProfile[]>(INITIAL_TEACHERS);
   const [students, setStudents] = useState<StudentProfile[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>(() =>
+    getAllBtebSubjectsAsCampusSubjects(INITIAL_DEPARTMENTS)
+  );
   const [routines, setRoutines] = useState<RoutineItem[]>([]);
   const [examSchedules, setExamSchedules] = useState<ExamScheduleItem[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -440,7 +564,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [principalUser, setPrincipalUser] = useState<TeacherProfile>(DEFAULT_EMPTY_PRINCIPAL);
   const [adminUser, setAdminUser] = useState<TeacherProfile>(DEFAULT_EMPTY_ADMIN);
   const [hodUser, setHodUser] = useState<TeacherProfile>(DEFAULT_EMPTY_HOD);
-  const [systemSettings, setSystemSettings] = useState(DEFAULT_SYSTEM_SETTINGS);
+  const [institutionType, setInstitutionTypeState] = useState<InstitutionType>(() => loadLocalInstitutionType());
+  const [systemSettings, setSystemSettings] = useState(() => ({
+    ...DEFAULT_SYSTEM_SETTINGS,
+    institutionType: loadLocalInstitutionType(),
+    ...loadLocalCustomInstitution()
+  }));
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isQRModalOpen, setIsQRModalOpen] = useState(false);
@@ -528,6 +657,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             rollNumber: user.identifier || '',
             department: user.department || DEFAULT_EMPTY_STUDENT.department,
             semester: user.semester || '1st Semester',
+            session: user.session || DEFAULT_EMPTY_STUDENT.session,
             phone: user.phone || '',
             avatar: user.avatar || '',
           });
@@ -618,7 +748,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(data.teachers) && data.teachers.length > 0) setTeachers(mergedTeachers);
       if (Array.isArray(data.students)) setStudents(data.students);
       if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments);
-      if (Array.isArray(data.subjects)) setSubjects(data.subjects);
+      if (Array.isArray(data.subjects) && data.subjects.length > 0) {
+        setSubjects(data.subjects);
+      } else {
+        setSubjects(getAllBtebSubjectsAsCampusSubjects(data.departments || INITIAL_DEPARTMENTS));
+      }
       if (Array.isArray(data.routines)) setRoutines(data.routines);
       if (Array.isArray(data.examSchedules)) setExamSchedules(data.examSchedules);
       if (Array.isArray(data.notices)) setNotices(data.notices);
@@ -634,7 +768,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(data.notifications)) setNotifications(data.notifications);
       if (Array.isArray(data.systemLogs)) setSystemLogs(data.systemLogs);
       if (data.systemSettings && Object.keys(data.systemSettings).length > 0) {
-        setSystemSettings(prev => ({ ...prev, ...data.systemSettings }));
+        const localOverrides = loadLocalCustomInstitution();
+        setSystemSettings(prev => ({ ...prev, ...data.systemSettings, ...localOverrides }));
       }
       if (data.currentUser) {
         currentUserUidRef.current = data.currentUser.id;
@@ -668,7 +803,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setTeachers(mergeTeachersWithStaticDefaults(dirRes.value.teachers));
           }
           if (dirRes.value.systemSettings) {
-            setSystemSettings(prev => ({ ...prev, ...dirRes.value.systemSettings }));
+            const localOverrides = loadLocalCustomInstitution();
+            setSystemSettings(prev => ({ ...prev, ...dirRes.value.systemSettings, ...localOverrides }));
           }
         }
 
@@ -755,6 +891,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUserUidRef.current = res.user.id;
         setRole(res.user.role);
         setActiveTab(getDefaultTabForRole(res.user.role));
+        syncActiveProfilesFromUser(res.user, students, teachers);
         setIsAuthenticated(true);
         await refreshWorkspaceData();
         return {
@@ -804,6 +941,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     email: string | null;
     displayName: string | null;
     photoURL: string | null;
+    role?: UserRole;
   }) => {
     const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/google', {
       method: 'POST',
@@ -812,7 +950,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         uid: googleUser.uid,
         email: googleUser.email,
         displayName: googleUser.displayName,
-        photoURL: googleUser.photoURL
+        photoURL: googleUser.photoURL,
+        role: googleUser.role
       })
     });
 
@@ -820,6 +959,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentUserUidRef.current = res.user.id;
       setRole(res.user.role);
       setActiveTab(getDefaultTabForRole(res.user.role));
+      syncActiveProfilesFromUser(res.user, students, teachers);
       setIsAuthenticated(true);
       await refreshWorkspaceData();
     }
@@ -839,6 +979,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUserUidRef.current = res.user.id;
         setRole(res.user.role);
         setActiveTab(getDefaultTabForRole(res.user.role));
+        syncActiveProfilesFromUser(res.user, students, teachers);
         setIsAuthenticated(true);
         await refreshWorkspaceData();
         return { success: true, message: successMessageBn };
@@ -864,6 +1005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     email: string;
     department: string;
     semester: string;
+    session?: string;
     password: string;
     avatar?: string;
   }) => {
@@ -878,6 +1020,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         email: data.email,
         department: data.department,
         semester: data.semester,
+        session: data.session,
         password: data.password,
         avatar: data.avatar
       },
@@ -995,14 +1138,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ==================== SYSTEM SETTINGS & USER MANAGEMENT ====================
+  const setInstitutionType = (type: InstitutionType) => {
+    setInstitutionTypeState(type);
+    setSystemSettings(prev => ({ ...prev, institutionType: type }));
+    try {
+      localStorage.setItem(INSTITUTION_TYPE_STORAGE_KEY, type);
+    } catch {}
+  };
+
   const updateSystemSettings = (newSettings: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => {
     setSystemSettings(prev => ({ ...prev, ...newSettings }));
-    apiFetch('/api/settings', {
-      method: 'POST',
-      body: JSON.stringify(newSettings)
-    })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB settings sync error:', e));
+    const { institutionType: nextType, ...dbSafeSettings } = newSettings;
+    if (nextType) {
+      setInstitutionType(nextType);
+    }
+    if (Object.keys(dbSafeSettings).length > 0) {
+      apiFetch('/api/settings', {
+        method: 'POST',
+        body: JSON.stringify(dbSafeSettings)
+      })
+        .then(() => refreshWorkspaceData())
+        .catch(e => console.warn('DB settings sync error:', e));
+    }
+  };
+
+  const applyInstitutionProfile = (profile: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => {
+    const nextType = profile.institutionType || institutionType;
+    if (profile.institutionType) {
+      setInstitutionType(profile.institutionType);
+    }
+    const cleanProfile: Partial<typeof DEFAULT_SYSTEM_SETTINGS> = {
+      ...profile,
+      institutionType: nextType
+    };
+    try {
+      const existing = loadLocalCustomInstitution();
+      localStorage.setItem(
+        CUSTOM_INSTITUTION_STORAGE_KEY,
+        JSON.stringify({ ...existing, ...cleanProfile })
+      );
+    } catch {}
+    setSystemSettings(prev => ({ ...prev, ...cleanProfile }));
+    if (isAuthenticated && role === 'ADMIN') {
+      const { institutionType: _ignored, ...dbFields } = cleanProfile;
+      if (Object.keys(dbFields).length > 0) {
+        apiFetch('/api/settings', {
+          method: 'POST',
+          body: JSON.stringify(dbFields)
+        }).catch(e => console.warn('DB settings sync error:', e));
+      }
+    }
+  };
+
+  const resetInstitutionProfile = () => {
+    try {
+      localStorage.removeItem(CUSTOM_INSTITUTION_STORAGE_KEY);
+    } catch {}
+    setSystemSettings({ ...DEFAULT_SYSTEM_SETTINGS, institutionType });
   };
 
   const toggleFeature = (featureKey: keyof typeof DEFAULT_SYSTEM_SETTINGS) => {
@@ -1215,22 +1407,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ==================== ASSIGNMENTS & SUBMISSIONS ====================
-  const addAssignment = (asg: Omit<Assignment, 'id' | 'createdAt'>) => {
+  const addAssignment = async (asg: Omit<Assignment, 'id' | 'createdAt'>) => {
     const newAsg: Assignment = {
       ...asg,
       id: `asg-${Date.now()}`,
       createdAt: new Date().toISOString().split('T')[0]
     };
     setAssignments(prev => [newAsg, ...prev]);
-    apiFetch('/api/assignments', {
-      method: 'POST',
-      body: JSON.stringify(newAsg)
-    })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB assignment save error:', e));
+    try {
+      await apiFetch('/api/assignments', {
+        method: 'POST',
+        body: JSON.stringify(newAsg)
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB assignment save error:', e);
+      throw e;
+    }
   };
 
-  const submitAssignment = (assignmentId: string, fileName: string) => {
+  const deleteAssignment = async (id: string) => {
+    setAssignments(prev => prev.filter(a => a.id !== id));
+    setSubmissions(prev => prev.filter(s => s.assignmentId !== id));
+    try {
+      await apiFetch(`/api/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB assignment delete error:', e);
+      throw e;
+    }
+  };
+
+  const submitAssignment = async (
+    assignmentId: string,
+    fileName: string,
+    fileSize?: string,
+    fileUrl?: string
+  ) => {
     const newSubmission: AssignmentSubmission = {
       id: `subm-${Date.now()}`,
       assignmentId,
@@ -1239,20 +1452,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rollNumber: currentStudent.rollNumber,
       submittedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
       fileName,
-      fileSize: '1.5 MB',
-      fileUrl: '#',
+      fileSize: fileSize || 'Attached File',
+      fileUrl: fileUrl || '#',
       status: 'SUBMITTED'
     };
     setSubmissions(prev => [newSubmission, ...prev]);
-    apiFetch('/api/submissions', {
-      method: 'POST',
-      body: JSON.stringify(newSubmission)
-    })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB submission save error:', e));
+    try {
+      await apiFetch('/api/submissions', {
+        method: 'POST',
+        body: JSON.stringify(newSubmission)
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB submission save error:', e);
+      throw e;
+    }
   };
 
-  const gradeSubmission = (submissionId: string, marks: number, feedback: string) => {
+  const gradeSubmission = async (submissionId: string, marks: number, feedback: string) => {
     setSubmissions(prev =>
       prev.map(sub =>
         sub.id === submissionId
@@ -1260,12 +1477,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : sub
       )
     );
-    apiFetch(`/api/submissions/${encodeURIComponent(submissionId)}/grade`, {
-      method: 'PATCH',
-      body: JSON.stringify({ marksObtained: marks, teacherFeedback: feedback })
-    })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB grade submission error:', e));
+    try {
+      await apiFetch(`/api/submissions/${encodeURIComponent(submissionId)}/grade`, {
+        method: 'PATCH',
+        body: JSON.stringify({ marksObtained: marks, teacherFeedback: feedback })
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB grade submission error:', e);
+      throw e;
+    }
   };
 
   // ==================== STUDY MATERIALS ====================
@@ -1290,19 +1511,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ==================== ATTENDANCE ====================
-  const addAttendance = (records: Omit<AttendanceRecord, 'id'>[]) => {
-    const now = Date.now();
-    const newRecords: AttendanceRecord[] = records.map((r, idx) => ({
-      ...r,
-      id: `att-${now}-${idx}`
-    }));
-    setAttendanceRecords(prev => [...newRecords, ...prev]);
-    apiFetch('/api/attendance', {
-      method: 'POST',
-      body: JSON.stringify(newRecords)
-    })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB attendance save error:', e));
+  const addAttendance = async (records: Omit<AttendanceRecord, 'id'>[]) => {
+    const newRecords: AttendanceRecord[] = records.map((r) => {
+      const cleanSub = String(r.subjectCode || 'GENERAL').trim().replace(/\s+/g, '-');
+      const cleanDate = String(r.date || new Date().toISOString().split('T')[0]).trim();
+      return {
+        ...r,
+        subjectCode: cleanSub,
+        date: cleanDate,
+        id: `att_${String(r.studentId)}_${cleanSub}_${cleanDate}`
+      };
+    });
+    const newIds = new Set(newRecords.map(r => r.id));
+    setAttendanceRecords(prev => [...newRecords, ...prev.filter(item => !newIds.has(item.id))]);
+    try {
+      await apiFetch('/api/attendance', {
+        method: 'POST',
+        body: JSON.stringify(newRecords)
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB attendance save error:', e);
+      throw e;
+    }
   };
 
   // ==================== LEAVE REQUESTS ====================
@@ -1394,7 +1625,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ==================== FEES, ROUTINES & SELF PROFILE ====================
-  const payFee = (feeId: string) => {
+  const payFee = async (feeId: string, receiptNo?: string) => {
     setFees(prev =>
       prev.map(f =>
         f.id === feeId
@@ -1402,28 +1633,266 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ...f,
               status: 'PAID',
               paidDate: new Date().toISOString().split('T')[0],
-              receiptNo: `RCP-2026-${Math.floor(1000 + Math.random() * 9000)}`
+              receiptNo: receiptNo || f.receiptNo || `VRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
             }
           : f
       )
     );
-    apiFetch(`/api/fees/${encodeURIComponent(feeId)}/pay`, { method: 'PATCH' })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB fee payment error:', e));
+    await apiFetch(`/api/fees/${encodeURIComponent(feeId)}/pay`, {
+      method: 'PATCH',
+      body: JSON.stringify(receiptNo ? { receiptNo } : {})
+    });
+    await refreshWorkspaceData();
   };
 
-  const addRoutineItem = (item: Omit<RoutineItem, 'id'>) => {
+  const upsertFeeRecord = async (payload: {
+    id?: string;
+    studentId?: string;
+    studentName?: string;
+    rollNumber?: string;
+    department?: string;
+    semester: string;
+    title: string;
+    feeType?: 'SEMESTER_FEE' | 'FORM_FILLUP';
+    amount: number;
+    dueDate: string;
+    status: 'PAID' | 'PENDING' | 'OVERDUE';
+    paidDate?: string;
+    receiptNo?: string;
+  }) => {
+    const saved = await apiFetch<FeeRecord>('/api/fees', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    await refreshWorkspaceData();
+    return saved;
+  };
+
+  const bulkAssignFeeRecords = async (payload: {
+    semester: string;
+    department: string;
+    title: string;
+    amount: number;
+    dueDate: string;
+    status: 'PAID' | 'PENDING' | 'OVERDUE';
+  }) => {
+    const res = await apiFetch<{ count: number; fees: FeeRecord[] }>('/api/fees/bulk-assign', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    await refreshWorkspaceData();
+    return { count: res.count };
+  };
+
+  const submitOwnFeeProof = async (payload: {
+    category: 'SEMESTER_FEE' | 'FORM_FILLUP';
+    semester: string;
+    amount: number;
+    receiptNo: string;
+    paidDate?: string;
+  }) => {
+    const saved = await apiFetch<FeeRecord>('/api/fees/self-submit', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    await refreshWorkspaceData();
+    return saved;
+  };
+
+  const deleteFeeRecordItem = async (id: string) => {
+    setFees(prev => prev.filter(f => f.id !== id));
+    await apiFetch(`/api/fees/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await refreshWorkspaceData();
+  };
+
+  const addRoutineItem = async (item: Omit<RoutineItem, 'id'>) => {
     const newItem: RoutineItem = {
       ...item,
       id: `rt-${Date.now()}`
     };
     setRoutines(prev => [...prev, newItem]);
-    apiFetch('/api/routines', {
+    try {
+      await apiFetch('/api/routines', {
+        method: 'POST',
+        body: JSON.stringify(newItem)
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB routine save error:', e);
+      throw e;
+    }
+  };
+
+  const deleteRoutineItem = async (id: string) => {
+    setRoutines(prev => prev.filter(r => r.id !== id));
+    try {
+      await apiFetch(`/api/routines/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB routine delete error:', e);
+      throw e;
+    }
+  };
+
+  const addSubject = async (item: Omit<Subject, 'id'>): Promise<Subject> => {
+    const newItem: Subject = {
+      ...item,
+      id: `sub-${Date.now()}`
+    };
+    setSubjects(prev => [...prev, newItem]);
+    const saved = await apiFetch<Subject>('/api/subjects', {
       method: 'POST',
       body: JSON.stringify(newItem)
-    })
-      .then(() => refreshWorkspaceData())
-      .catch(e => console.warn('DB routine save error:', e));
+    });
+    await refreshWorkspaceData();
+    return saved;
+  };
+
+  const deleteSubject = async (id: string) => {
+    setSubjects(prev => prev.filter(s => s.id !== id));
+    await apiFetch(`/api/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await refreshWorkspaceData();
+  };
+
+  const addExamScheduleItem = async (item: Omit<ExamScheduleItem, 'id'>) => {
+    const newExam: ExamScheduleItem = {
+      ...item,
+      id: `exm-${Date.now()}`
+    };
+    setExamSchedules(prev => [newExam, ...prev]);
+    try {
+      await apiFetch('/api/exam-schedules', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...newExam,
+          examDate: newExam.date
+        })
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB exam schedule save error:', e);
+      throw e;
+    }
+  };
+
+  const deleteExamScheduleItem = async (id: string) => {
+    setExamSchedules(prev => prev.filter(ex => ex.id !== id));
+    try {
+      await apiFetch(`/api/exam-schedules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB exam schedule delete error:', e);
+      throw e;
+    }
+  };
+
+  const publishResult = async (payload: {
+    studentId?: string;
+    studentName: string;
+    rollNumber: string;
+    department: string;
+    semester: string;
+    subjectResults?: ResultRecord['subjectResults'];
+    gpa?: number;
+    replaceSubjects?: boolean;
+  }): Promise<ResultRecord> => {
+    const saved = await apiFetch<ResultRecord>('/api/results', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    await refreshWorkspaceData();
+    return saved;
+  };
+
+  const deleteResult = async (id: string) => {
+    setResults(prev => prev.filter(r => r.id !== id));
+    try {
+      await apiFetch(`/api/results/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await refreshWorkspaceData();
+    } catch (e) {
+      console.warn('DB result delete error:', e);
+      throw e;
+    }
+  };
+
+  const lookupBoardResultByRoll = useCallback(
+    async (rollNumber: string, semester?: string, regulation?: string) => {
+      return apiFetch<{
+        rollNumber: string;
+        regulation: string;
+        semester: string;
+        found: boolean;
+        results: ResultRecord[];
+        portalUrl: string;
+        portalReachable: boolean;
+        requiresCaptcha: boolean;
+      }>('/api/board-results/fetch', {
+        method: 'POST',
+        body: JSON.stringify({ rollNumber, semester, regulation })
+      });
+    },
+    []
+  );
+
+  const fetchBtebCurriculums = useCallback(async () => {
+    return apiFetch<Array<{ curriculumCode: string; curriculumName: string; totalSemesters: number }>>(
+      '/api/board-results/curriculums'
+    );
+  }, []);
+
+  const fetchBtebCaptcha = useCallback(async () => {
+    return apiFetch<{ image: string; question?: string | null; token: string; expiresIn?: number }>(
+      '/api/board-results/captcha'
+    );
+  }, []);
+
+  const searchLiveBtebResult = useCallback(
+    async (payload: {
+      rollNo: string;
+      regNo: string;
+      semester: string;
+      examYear: string;
+      curriculumCode: string;
+      captchaToken: string;
+      captchaAnswer: string;
+    }) => {
+      const res = await apiFetch<{
+        found: boolean;
+        code?: string;
+        message?: string;
+        source?: string;
+        rollNumber?: string;
+        regNo?: string;
+        officialData?: any;
+        results?: ResultRecord[];
+      }>('/api/board-results/live-search', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      if (res.found && isAuthenticated) {
+        await refreshWorkspaceData();
+      }
+      return res;
+    },
+    [isAuthenticated, refreshWorkspaceData]
+  );
+
+  const importBoardGazetteResults = async (payload: {
+    gazetteText: string;
+    semester: string;
+    department: string;
+    regulation?: string;
+    boardName?: string;
+  }) => {
+    const res = await apiFetch<{ importedCount: number; semester: string; results: ResultRecord[] }>(
+      '/api/board-results/import-gazette',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }
+    );
+    await refreshWorkspaceData();
+    return res;
   };
 
   const updateUserProfile = (data: {
@@ -1433,6 +1902,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     address?: string;
     department?: string;
     semester?: string;
+    session?: string;
     designation?: string;
     qualification?: string;
     officeRoom?: string;
@@ -1441,7 +1911,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar?: string;
     guardianName?: string;
     guardianPhone?: string;
+    bloodGroup?: string;
     rollNumber?: string;
+    registrationNumber?: string;
   }) => {
     if (role === 'STUDENT') {
       const updatedStudent: StudentProfile = { ...currentStudent, ...data };
@@ -1497,6 +1969,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         downloadSlipPDF,
         logout,
         refreshWorkspaceData,
+        institutionType,
+        setInstitutionType,
+        applyInstitutionProfile,
+        resetInstitutionProfile,
         systemSettings,
         updateSystemSettings,
         toggleFeature,
@@ -1533,6 +2009,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addNotice,
         deleteNotice,
         addAssignment,
+        deleteAssignment,
         submitAssignment,
         gradeSubmission,
         addMaterial,
@@ -1545,7 +2022,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         clearAllNotifications,
         sendPushNotification,
         payFee,
+        upsertFeeRecord,
+        bulkAssignFeeRecords,
+        submitOwnFeeProof,
+        deleteFeeRecordItem,
         addRoutineItem,
+        deleteRoutineItem,
+        addSubject,
+        deleteSubject,
+        addExamScheduleItem,
+        deleteExamScheduleItem,
+        publishResult,
+        deleteResult,
+        lookupBoardResultByRoll,
+        fetchBtebCurriculums,
+        fetchBtebCaptcha,
+        searchLiveBtebResult,
+        importBoardGazetteResults,
         updateUserProfile,
         isSearchOpen,
         setIsSearchOpen,

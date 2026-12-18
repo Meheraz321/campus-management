@@ -11,7 +11,7 @@ export interface StaticFacultyEntry {
   category: FacultyTrackType; // 'TECH' | 'NON_TECH' | 'ADMIN'
   designation: string;        // যেমন: Principal, Chief Instructor (CI), Head of Department, Instructor
   department: string;         // কোন ডিপার্টমেন্টের
-  departmentCode: string;     // যেমন: 'ADMIN', 'CST', 'EEE', 'ENT', 'TCT', 'NON-TECH'
+  departmentCode: string;     // যেমন: 'ADMIN', 'CST', 'ET', 'ENT', 'TCT', 'NON-TECH'
   isDepartmentHead: boolean;
   headOfDepartment?: string;  // কোন ডিপার্টমেন্টের হেড
   subjectSpecialty?: string;  // কী বিষয় পড়ান বা দায়িত্ব
@@ -76,7 +76,7 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
     category: 'NON_TECH',
     designation: 'Chief Instructor',
     department: 'Electrical Technology',
-    departmentCode: 'EEE',
+    departmentCode: 'ET',
     isDepartmentHead: false,
     subjectSpecialty: 'Examinations, Workshops, and Industrial Attachments',
     phone: '+88 01721003813',

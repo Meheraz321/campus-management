@@ -45,6 +45,7 @@ import { StudentLeaveApp } from './components/student/StudentLeaveApp';
 import { ChatModule } from './components/common/ChatModule';
 import { CampusInfoModule } from './components/common/CampusInfoModule';
 import { PublicFacultyDirectory } from './components/common/PublicFacultyDirectory';
+import { BtebSyllabusView } from './components/common/BtebSyllabusView';
 
 // Department Head (HOD) Views
 import { DepartmentHeadDashboard } from './components/hod/DepartmentHeadDashboard';
@@ -105,13 +106,13 @@ const MainLayout: React.FC = () => {
         return <AdminDashboard />;
       case 'registered_users_db':
       case 'users_db':
-        if (role !== 'ADMIN' && role !== 'PRINCIPAL') {
+        if (role !== 'ADMIN' && role !== 'PRINCIPAL' && role !== 'HOD') {
           return (
             <div className="mx-auto max-w-xl p-8 text-center space-y-4 rounded-3xl border border-rose-200 bg-rose-50/50 dark:border-rose-900/50 dark:bg-rose-950/20 my-12 shadow-xl">
               <Shield className="h-12 w-12 text-rose-500 mx-auto" />
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">Admin Access Only</h2>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                The Registered Users Database & Excel/PDF Export tools are restricted strictly to the Principal / Admin role.
+                The Registered Users Database & Excel/PDF Export tools are restricted to Admin, Principal, and HOD roles.
               </p>
               <button
                 onClick={() => setActiveTab('dashboard')}
@@ -185,6 +186,9 @@ const MainLayout: React.FC = () => {
         return <StudentLeaveApp />;
 
       // Shared Views
+      case 'syllabus_bteb':
+      case 'syllabus_student':
+        return <BtebSyllabusView />;
       case 'chat':
         return <ChatModule />;
       case 'directory':

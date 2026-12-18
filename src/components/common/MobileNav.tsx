@@ -70,8 +70,9 @@ export const MobileNav: React.FC = () => {
     { id: 'directory', label: isBN ? 'ক্যাম্পাস ডিরেক্টরি' : 'Campus Directory' },
     { id: 'chat', label: isBN ? 'চ্যাট ও বার্তা' : 'Chat & Messages' },
     { id: 'campus_info', label: isBN ? 'ক্যাম্পাস ম্যাপ ও সুবিধা' : 'Campus Map & Facilities' },
+    { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়সমূহ' : 'BTEB Syllabus & Subjects' },
     { id: 'results_student', label: isBN ? 'ফলাফল ও গ্রেডশিট' : 'Results & CGPA' },
-    { id: 'fees_student', label: isBN ? 'টিউশন ফি ও পেমেন্ট' : 'Tuition & Payments' },
+    { id: 'fees_student', label: isBN ? 'সেমিস্টার ফি ও ফরম ফিলাপ' : 'Semester Fee & Form Fill-up' },
     { id: 'leaves_student', label: isBN ? 'ছুটির আবেদন' : 'Leave Applications' }
   ];
 

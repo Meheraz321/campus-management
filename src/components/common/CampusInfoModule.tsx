@@ -1,9 +1,9 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { MapPin, Phone, Mail, Globe, BookOpen, Building2, Shield, Users } from 'lucide-react';
+import { Phone, BookOpen, Shield } from 'lucide-react';
 
 export const CampusInfoModule: React.FC = () => {
-  const { language } = useApp();
+  const { language, systemSettings } = useApp();
   const isBN = language === 'BN';
 
   return (
@@ -11,79 +11,74 @@ export const CampusInfoModule: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
-          {isBN ? 'ক্যাম্পাস তথ্য ও নির্দেশিকা' : 'Campus Information & Directory'}
+          {isBN ? 'প্রতিষ্ঠান ও ক্যাম্পাস তথ্য' : 'Institution & Campus Information'}
         </h1>
         <p className="text-xs text-slate-500">
-          {isBN 
-            ? 'ভার্চুয়াল ক্যাম্পাস নির্দেশিকা, জরুরি হেল্পলাইন নম্বর এবং সেন্ট্রাল লাইব্রেরি আর্কাইভ।'
-            : 'Virtual campus guide, faculty directory, emergency helpline numbers, and library archives.'}
+          {isBN
+            ? 'ক্যাম্পাসের সাধারণ নির্দেশিকা, জরুরি যোগাযোগ নম্বর এবং কেন্দ্রীয় গ্রন্থাগার তথ্য।'
+            : 'Campus guide, official helplines, central library hours, and institutional details.'}
         </p>
       </div>
 
-      {/* Campus Hero Image */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white shadow-xl h-48 sm:h-64">
-        <img
-          src="https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80"
-          alt="Campus Grounds"
-          className="h-full w-full object-cover opacity-60"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent p-6 flex flex-col justify-end">
-          <span className="rounded-full bg-indigo-600/80 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md w-fit">
-            {isBN ? 'মূল ক্যাম্পাস' : 'Main Campus'}
-          </span>
-          <h2 className="mt-2 text-xl font-extrabold sm:text-2xl">
-            Academia Institute of Science & Technology
-          </h2>
-          <p className="text-xs text-slate-300">
-            {isBN ? '১০০ ইউনিভার্সিটি বুলেভার্ড, টেক ডিস্ট্রিক্ট, ঢাকা' : '100 University Boulevard, Tech District, City Center'}
-          </p>
-        </div>
+      {/* Campus Hero Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 border border-indigo-900/40 text-white p-6 sm:p-8 shadow-xl">
+        <p className="text-xs font-semibold text-indigo-400">
+          {isBN ? 'প্রাতিষ্ঠানিক ক্যাম্পাস' : 'Institutional Campus'}
+        </p>
+        <h2 className="mt-1.5 text-xl font-bold sm:text-2xl tracking-tight">
+          {systemSettings.campusName || (isBN ? 'ক্যাম্পাস ম্যানেজমেন্ট পোর্টাল' : 'EduCampus Portal')}
+        </h2>
+        <p className="mt-1 text-xs text-slate-300">
+          {systemSettings.campusAddress || (isBN ? 'মূল একাডেমিক ভবন ও ক্যাম্পাস প্রাঙ্গণ' : 'Main Academic Building & Campus Grounds')}
+        </p>
       </div>
 
       {/* Grid Features */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {/* Contact Info */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2 mb-3">
             <Phone className="h-5 w-5 text-indigo-600" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {isBN ? 'জরুরি হেল্পলাইন নম্বর' : 'Emergency Helplines'}
+              {isBN ? 'অফিসিয়াল ও জরুরি যোগাযোগ' : 'Official Contacts'}
             </h3>
           </div>
           <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
-            <div>{isBN ? '📞 ক্যাম্পাস নিরাপত্তা: +৮৮০ ২-৯৯৬৬৫৫' : '📞 Campus Security: +1 (800) 555-CAMPUS'}</div>
-            <div>{isBN ? '🏥 মেডিকেল সেন্টার: +৮৮০ ২-৯৯৬৬৫৬' : '🏥 Health Center: +1 (800) 555-CLINIC'}</div>
-            <div>{isBN ? '📧 হেল্পডেস্ক: support@campus.edu' : '📧 Helpdesk: support@campus.edu'}</div>
+            <div>{isBN ? `দাপ্তরিক ফোন: ${systemSettings.contactPhone || '+880 1700-000000'}` : `Office Phone: ${systemSettings.contactPhone || '+880 1700-000000'}`}</div>
+            <div>{isBN ? `ইমেইল: ${systemSettings.officialEmail || 'info@campus.edu'}` : `Email: ${systemSettings.officialEmail || 'info@campus.edu'}`}</div>
+            {systemSettings.collegeCode && (
+              <div>{isBN ? `প্রতিষ্ঠান কোড: ${systemSettings.collegeCode}` : `Institute Code: ${systemSettings.collegeCode}`}</div>
+            )}
           </div>
         </div>
 
         {/* Library Info */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2 mb-3">
             <BookOpen className="h-5 w-5 text-emerald-600" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               {isBN ? 'সেন্ট্রাল লাইব্রেরি' : 'Central Library'}
             </h3>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
-            {isBN 
-              ? 'শনিবার - বৃহস্পতিবার: সকাল ০৮:০০ - রাত ১০:০০। ৫০,০০০+ ডিজিটাল জার্নাল ও গবেষণা ডাটাবেস।'
-              : 'Open Monday - Saturday: 08:00 AM - 10:00 PM. Access 50,000+ digital journals and research databases.'}
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {isBN
+              ? 'রবিবার - বৃহস্পতিবার: সকাল ০৮:৩০ - বিকাল ০৫:০০। একাডেমিক রেফারেন্স বই, জার্নাল এবং ই-রিসোর্স সুবিধা।'
+              : 'Open Sunday - Thursday: 08:30 AM - 05:00 PM. Access course reference textbooks, journals, and study archives.'}
           </p>
         </div>
 
         {/* Accreditation */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2 mb-3">
             <Shield className="h-5 w-5 text-amber-500" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {isBN ? 'অনুমোদন ও স্বীকৃতি' : 'Accreditation'}
+              {isBN ? 'একাডেমিক মানদণ্ড ও বোর্ড' : 'Academic Standards'}
             </h3>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
-            {isBN 
-              ? 'ইউজিসি ও জাতীয় বিশ্ববিদ্যালয় কর্তৃক ‘A++’ গ্রেড প্রাপ্ত এবং আন্তর্জাতিক মানের কারিকুলাম স্বীকৃত।'
-              : "Grade 'A++' National Academic Accreditation Council (NAAC) & ABET Accredited Engineering Programs."}
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {isBN
+              ? 'জাতীয় ও আন্তর্জাতিক একাডেমিক মানদণ্ড অনুযায়ী পরিচালিত সেমিস্টার ও ক্রেডিট ভিত্তিক শিক্ষা কার্যক্রম।'
+              : 'Structured academic curricula, attendance tracking, and transparent semester assessment system.'}
           </p>
         </div>
       </div>

@@ -10,8 +10,9 @@ import {
   Users,
   Bell,
   ArrowRight,
-  Sparkles
+  BookOpen
 } from 'lucide-react';
+import { getTodayWeekdayName } from '../../utils/academicUtils';
 
 export const TeacherDashboard: React.FC = () => {
   const {
@@ -24,18 +25,19 @@ export const TeacherDashboard: React.FC = () => {
   } = useApp();
 
   const isBN = language === 'BN';
+  const todayName = getTodayWeekdayName();
   const pendingSubmissions = submissions.filter(s => s.status === 'SUBMITTED').length;
-  const todaysClasses = routines.filter(r => r.day === 'Monday' || r.day === 'Wednesday');
+  const todaysClasses = (routines || []).filter(r => r.day === todayName);
+  const displayClasses = todaysClasses.length > 0 ? todaysClasses : (routines || []).slice(0, 4);
 
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-900 via-teal-800 to-slate-900 p-6 text-white shadow-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-emerald-500/20 blur-3xl"></div>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-emerald-900/40">
+        <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/30 px-3 py-1 text-xs font-semibold text-emerald-200 backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-md">
+              <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
               {isBN ? 'শিক্ষক ও ফ্যাকাল্টি মেম্বার পোর্টাল' : 'Faculty Member Portal'}
             </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
@@ -56,7 +58,7 @@ export const TeacherDashboard: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveTab('assignments_teacher')}
-              className="flex items-center gap-2 rounded-xl bg-emerald-600/80 px-3.5 py-2 text-xs font-semibold text-white border border-emerald-400/40 hover:bg-emerald-600 transition-colors cursor-pointer"
+              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer"
             >
               <FileText className="h-4 w-4" />
               {isBN ? `অ্যাসাইনমেন্ট মূল্যায়ন (${pendingSubmissions})` : `Review Assignments (${pendingSubmissions})`}
@@ -133,35 +135,41 @@ export const TeacherDashboard: React.FC = () => {
           </div>
 
           <div className="mt-4 space-y-3">
-            {todaysClasses.map(c => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
-              >
-                <div>
-                  <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    {c.day}
-                  </span>
-                  <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white">
-                    {c.subjectCode}: {c.subjectName}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {c.semester} ({c.section}) • {c.roomNumber}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
-                    {c.timeSlot}
-                  </span>
-                  <button
-                    onClick={() => setActiveTab('attendance_teacher')}
-                    className="mt-2 block rounded-xl bg-emerald-600 px-3 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
-                  >
-                    {isBN ? 'হাজিরা নিন' : 'Mark Roll'}
-                  </button>
-                </div>
+            {displayClasses.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                {isBN ? 'কোনো ক্লাস রুটিন এখনো যুক্ত করা হয়নি।' : 'No class routines scheduled yet.'}
               </div>
-            ))}
+            ) : (
+              displayClasses.map(c => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
+                >
+                  <div>
+                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      {c.day}
+                    </span>
+                    <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white">
+                      {c.subjectCode}: {c.subjectName}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {c.semester} ({c.section}) • {c.roomNumber}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                      {c.timeSlot}
+                    </span>
+                    <button
+                      onClick={() => setActiveTab('attendance_teacher')}
+                      className="mt-2 block rounded-xl bg-emerald-600 px-3 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                    >
+                      {isBN ? 'হাজিরা নিন' : 'Mark Roll'}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 

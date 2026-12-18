@@ -2,6 +2,8 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserAvatar } from './UserAvatar';
 import { X, QrCode, Download, ShieldCheck, Sparkles, GraduationCap } from 'lucide-react';
+import { printDocumentWindow } from '../../utils/exportUtils';
+import { escapeHtml } from '../../utils/reportPrintUtils';
 
 export const QRCodeModal: React.FC = () => {
   const { isQRModalOpen, setIsQRModalOpen, currentStudent, language } = useApp();
@@ -10,7 +12,34 @@ export const QRCodeModal: React.FC = () => {
   if (!isQRModalOpen) return null;
 
   const handlePrint = () => {
-    window.print();
+    const html = `
+      <div class="header-bar">
+        <div class="header-left">
+          <h1>Digital Campus Student ID</h1>
+          <p>Official Identity Credentials • EduCampus Portal</p>
+        </div>
+        <div class="header-badge">VERIFIED ID</div>
+      </div>
+      <div class="card-section">
+        <div class="card-header">
+          <span>Student Identity Details</span>
+          <span>${escapeHtml(currentStudent.session || 'Academic Session')}</span>
+        </div>
+        <table class="details-table">
+          <tr><td class="label-col">Student Name</td><td class="value-col">${escapeHtml(currentStudent.name)}</td></tr>
+          <tr><td class="label-col">Roll Number</td><td class="value-col">${escapeHtml(currentStudent.rollNumber)}</td></tr>
+          <tr><td class="label-col">Board Reg No</td><td class="value-col">${escapeHtml(currentStudent.registrationNumber || '—')}</td></tr>
+          <tr><td class="label-col">Department</td><td class="value-col">${escapeHtml(currentStudent.department)}</td></tr>
+          <tr><td class="label-col">Semester / Section</td><td class="value-col">${escapeHtml(currentStudent.semester)} (${escapeHtml(currentStudent.section || 'A')})</td></tr>
+          <tr><td class="label-col">Verification Code</td><td class="value-col">VERIFIED-2026-REG894</td></tr>
+        </table>
+      </div>
+      <div class="footer-stamp">
+        <div class="security-block">Status: <strong>Campus Access Granted</strong><br/>Issued: ${new Date().toLocaleDateString()}</div>
+        <div class="signature-block"><div class="sig-line">Authorized Registrar</div></div>
+      </div>
+    `;
+    printDocumentWindow(`Student_ID_${currentStudent.rollNumber || 'Card'}`, html);
   };
 
   return (
@@ -69,6 +98,9 @@ export const QRCodeModal: React.FC = () => {
                 <div>{isBN ? 'রোল' : 'ID'}: {currentStudent.rollNumber}</div>
                 <div>{isBN ? 'রেজিস্ট্রেশন' : 'REG'}: {currentStudent.registrationNumber}</div>
                 <div>{isBN ? 'সেমিস্টার' : 'SEM'}: {currentStudent.semester} ({currentStudent.section})</div>
+                {currentStudent.session && (
+                  <div>{isBN ? 'সেশন' : 'SESSION'}: {currentStudent.session}</div>
+                )}
               </div>
             </div>
           </div>

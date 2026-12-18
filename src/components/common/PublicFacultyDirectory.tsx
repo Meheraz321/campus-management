@@ -13,7 +13,6 @@ import {
   Clock,
   MapPin,
   GraduationCap,
-  Sparkles,
   ShieldCheck,
   ChevronRight,
   Filter,
@@ -48,15 +47,16 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
       return true;
     }
 
-    const normalizedFCode = fCode === 'ET' ? 'EEE' : fCode;
-    if (normalizedFCode && dCode && normalizedFCode === dCode) {
+    const normalizedFCode = fCode === 'EEE' ? 'ET' : fCode;
+    const normalizedDCode = dCode === 'EEE' ? 'ET' : dCode;
+    if (normalizedFCode && normalizedDCode && normalizedFCode === normalizedDCode) {
       return true;
     }
 
-    if (dCode === 'CST') {
+    if (normalizedDCode === 'CST') {
       return fDept.includes('computer') || fDept.includes('কম্পিউটার');
     }
-    if (dCode === 'EEE') {
+    if (normalizedDCode === 'ET') {
       return fDept.includes('electrical') || fDept.includes('ইলেকট্রিক্যাল');
     }
     if (dCode === 'ENT') {
@@ -181,7 +181,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
     const rawUser = u as any;
     const email = (rawUser.email || '').toLowerCase();
     if (
-      (rawUser.role === 'TEACHER' || rawUser.role === 'HOD' || rawUser.role === 'ADMIN') &&
+      (rawUser.role === 'TEACHER' || rawUser.role === 'HOD' || rawUser.role === 'PRINCIPAL' || rawUser.role === 'ADMIN') &&
       email &&
       !allFaculty.some(f => (f.email || '').toLowerCase() === email)
     ) {
@@ -195,7 +195,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
           rawUser.designation ||
           (rawUser.role === 'HOD'
             ? 'Head of Department'
-            : rawUser.role === 'ADMIN'
+            : rawUser.role === 'PRINCIPAL' || rawUser.role === 'ADMIN'
               ? 'Principal Administrator'
               : 'Assistant Professor'),
         department: rawUser.department || 'Computer Science & Engineering',
@@ -211,7 +211,8 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
           rawUser.biography ||
           `${rawUser.name || 'This faculty member'} is a valued member of the campus faculty in ${rawUser.department || 'Engineering'}.`,
         officeHours: rawUser.officeHours || 'Mon-Thu: 10:00 AM - 1:00 PM',
-        isPrincipal: rawUser.role === 'ADMIN',
+        isPrincipal: rawUser.role === 'ADMIN' || rawUser.role === 'PRINCIPAL',
+        isHOD: rawUser.role === 'HOD',
       } as TeacherProfile);
     }
   });
@@ -265,40 +266,36 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
     <div className="space-y-6">
       {/* Top Bar for Guest View */}
       {isGuestView && onBackToAuth && (
-        <div className="flex items-center justify-between rounded-2xl bg-slate-900 border border-slate-800 p-4 text-white shadow-md">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-400" />
-            <span className="text-xs font-semibold text-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900/90 border border-slate-800 px-5 py-3.5 text-white shadow-xl backdrop-blur-md">
+          <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-200">
+            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>
               {isBN
                 ? 'পাবলিক গেস্ট ভিউ — প্রাতিষ্ঠানিক শিক্ষক ডিরেক্টরি'
-                : 'Public Guest Access — View Official Campus Faculty Directory'}
+                : 'Public Guest View — Institutional Faculty Directory'}
             </span>
           </div>
           <button
+            type="button"
             onClick={onBackToAuth}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-md shadow-indigo-600/20 cursor-pointer whitespace-nowrap"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>{isBN ? 'লগইন / রেজিস্ট্রেশনে ফিরুন' : 'Back to Login / Register'}</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>{isBN ? 'লগইন / রেজিস্ট্রেশনে ফিরুন' : 'Back to Login / Sign Up'}</span>
           </button>
         </div>
       )}
 
       {/* Main Header Banner */}
-      <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl border border-slate-800 relative overflow-hidden">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-950 p-6 sm:p-8 text-white border border-indigo-900/40 shadow-2xl">
         <div className="relative z-10">
-          <div className="mb-4">
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-              Shariatpur Government Polytechnic Institute
-            </h2>
-          </div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 border border-indigo-500/30">
-                <Users className="h-3.5 w-3.5" />
-                {isBN ? 'ক্যাম্পাস শিক্ষক পদমর্যাদা ও নির্দেশিকা' : 'Campus Academic Hierarchy & Directory'}
+              <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-1 text-[11px] font-bold text-indigo-300">
+                <Users className="h-3.5 w-3.5 text-indigo-400" />
+                <span>{isBN ? 'ক্যাম্পাস শিক্ষক পদমর্যাদা ও নির্দেশিকা' : 'Campus Academic Hierarchy & Directory'}</span>
               </div>
-              <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">
+              <h1 className="mt-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 {isBN
                   ? `ক্যাম্পাস শিক্ষক ডিরেক্টরি (${allFaculty.length} জন অধ্যাপক ও শিক্ষক)`
                   : `Campus Faculty Directory (${allFaculty.length} Professors & Teachers)`}
@@ -306,15 +303,16 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
             </div>
             {role === 'ADMIN' && (
               <button
+                type="button"
                 onClick={() => setActiveTab('teachers')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-lg shadow-emerald-500/30 transition shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shrink-0 cursor-pointer shadow-lg shadow-emerald-600/20"
               >
-                <Sparkles className="h-4 w-4" />
-                <span>{isBN ? 'শিক্ষক পরিচালনা করুন (অ্যাডমিন)' : 'Manage & Add Teachers (Admin Panel)'}</span>
+                <Users className="h-4 w-4" />
+                <span>{isBN ? 'শিক্ষক তালিকা পরিচালনা' : 'Manage Faculty'}</span>
               </button>
             )}
           </div>
-          <p className="mt-2 text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
+          <p className="mt-2 text-xs sm:text-sm text-slate-300/85 max-w-3xl leading-relaxed">
             {isBN
               ? 'প্রিন্সিপাল, বিভাগীয় প্রধান (HOD), অধ্যাপক এবং প্রভাষকগণের তথ্য ক্রমানুসারে সাজানো হয়েছে। পূর্ণাঙ্গ বায়োগ্রাফি, শিক্ষাগত যোগ্যতা ও যোগাযোগের তথ্য।'
               : 'Organized serially by academic hierarchy rank — from Principal and Heads of Department (HOD) to Senior Professors and Faculty Lecturers. Detailed profile, qualifications, office hours, and contact information.'}
@@ -322,7 +320,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
 
           {/* Quick Stats Grid */}
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+            <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10">
               <div className="text-amber-400 font-bold text-lg">
                 {allFaculty.filter(f =>
                   Boolean(f.isPrincipal) ||
@@ -332,9 +330,11 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
                   (f.designation || '').toLowerCase().includes('chief instructor')
                 ).length}
               </div>
-              <div className="text-[11px] text-slate-300">{isBN ? 'প্রিন্সিপাল ও চিফ ইনস্ট্রাক্টর' : 'Principal & Chief Instructors'}</div>
+              <div className="text-[11px] text-slate-300/80 mt-0.5">
+                {isBN ? 'প্রিন্সিপাল ও চিফ ইনস্ট্রাক্টর' : 'Principal & Chief Instructors'}
+              </div>
             </div>
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+            <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10">
               <div className="text-purple-400 font-bold text-lg">
                 {allFaculty.filter(f =>
                   Boolean(f.isHOD) ||
@@ -343,9 +343,9 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
                   (f.designation || '').toLowerCase().includes('head')
                 ).length}
               </div>
-              <div className="text-[11px] text-slate-300">{isBN ? 'বিভাগীয় প্রধান (HOD)' : 'Heads of Dept (HOD)'}</div>
+              <div className="text-[11px] text-slate-300/80 mt-0.5">{isBN ? 'বিভাগীয় প্রধান (HOD)' : 'Heads of Dept (HOD)'}</div>
             </div>
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+            <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10">
               <div className="text-indigo-400 font-bold text-lg">
                 {allFaculty.filter(f => {
                   const r = (f.role || '').toUpperCase();
@@ -363,11 +363,15 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
                   );
                 }).length}
               </div>
-              <div className="text-[11px] text-slate-300">{isBN ? 'ইনস্ট্রাক্টর ও শিক্ষকবৃন্দ' : 'Instructors & Teachers'}</div>
+              <div className="text-[11px] text-slate-300/80 mt-0.5">
+                {isBN ? 'ইনস্ট্রাক্টর ও শিক্ষকবৃন্দ' : 'Instructors & Teachers'}
+              </div>
             </div>
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+            <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10">
               <div className="text-emerald-400 font-bold text-lg">{(departments || []).length}</div>
-              <div className="text-[11px] text-slate-300">{isBN ? 'একাডেমিক বিভাগ' : 'Academic Departments'}</div>
+              <div className="text-[11px] text-slate-300/80 mt-0.5">
+                {isBN ? 'একাডেমিক বিভাগ' : 'Academic Departments'}
+              </div>
             </div>
           </div>
         </div>
@@ -465,7 +469,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
             return (
               <div
                 key={fac.id}
-                className="group relative flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                className="group relative flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
               >
                 <div>
                   {/* Serial Rank Badge */}
@@ -559,7 +563,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
 
                   <button
                     onClick={() => setActiveTeacherModal(fac)}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-400 text-xs font-bold transition shrink-0"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 text-xs font-bold transition shrink-0 cursor-pointer"
                   >
                     <span>{isBN ? 'পূর্ণাঙ্গ প্রোফাইল' : 'Full Profile'}</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -603,8 +607,8 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
             <div className="mt-4 space-y-4 text-xs">
               <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40">
                 <div className="font-bold text-indigo-900 dark:text-indigo-200 mb-1 flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-indigo-500" />{' '}
-                  {isBN ? 'শিক্ষক পরিচিতি ও গবেষণার ক্ষেত্র' : 'Professional Biography & Research Focus'}
+                  <GraduationCap className="h-4 w-4 text-indigo-500" />{' '}
+                  {isBN ? 'শিক্ষক পরিচিতি ও গবেষণার ক্ষেত্র' : 'Professional Biography & Focus'}
                 </div>
                 <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
                   {activeTeacherModal.biography || '—'}

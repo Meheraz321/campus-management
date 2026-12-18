@@ -4,7 +4,10 @@ export type Language = 'EN' | 'BN';
 export type ColorMode = 'light' | 'dark' | 'system';
 export type AccentColor = 'indigo' | 'emerald' | 'blue' | 'purple' | 'amber';
 
+export type InstitutionType = 'POLYTECHNIC' | 'UNIVERSITY';
+
 export interface SystemSettings {
+  institutionType?: InstitutionType;
   campusName: string;
   campusTagline: string;
   collegeCode: string;
@@ -41,6 +44,7 @@ export interface RegisteredUser {
   identifier: string; // Roll number, Employee ID, or Email
   department?: string;
   semester?: string;
+  session?: string;
   designation?: string;
   phone?: string;
   registeredAt: string;
@@ -131,7 +135,7 @@ export interface Subject {
 
 export interface RoutineItem {
   id: string;
-  day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
+  day: 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
   timeSlot: string;
   subjectCode: string;
   subjectName: string;
@@ -312,6 +316,7 @@ export interface NotificationItem {
   timestamp: string;
   read: boolean;
   linkTab?: string;
+  targetRole?: 'ALL' | 'STUDENT' | 'TEACHER';
 }
 
 export interface SystemLog {

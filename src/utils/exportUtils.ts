@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { RegisteredUser, StudentProfile, TeacherProfile } from '../types';
+import { downloadHtmlFile, printHtmlViaIframe } from './reportPrintUtils';
 
 /**
  * Export generic array of objects to Excel (.xlsx) file with full UTF-8 support
@@ -16,12 +17,6 @@ export const exportToExcel = (data: Record<string, any>[], filename: string, she
  * Generate and trigger High-Resolution Printable Official Document with 100% Bengali & English Unicode support
  */
 export const printDocumentWindow = (title: string, htmlContent: string) => {
-  const printWindow = window.open('', '_blank', 'width=900,height=950');
-  if (!printWindow) {
-    alert('Please allow popups to open the printable document.');
-    return;
-  }
-
   const fullHTML = `<!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -39,7 +34,7 @@ export const printDocumentWindow = (title: string, htmlContent: string) => {
     }
     body {
       font-family: 'Plus Jakarta Sans', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background-color: #f8fafc;
+      background-color: #ffffff;
       color: #0f172a;
       line-height: 1.5;
       padding: 20px;
@@ -52,7 +47,6 @@ export const printDocumentWindow = (title: string, htmlContent: string) => {
       background: #ffffff;
       padding: 32px;
       border-radius: 16px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
       border: 1px solid #e2e8f0;
       position: relative;
     }
@@ -198,31 +192,7 @@ export const printDocumentWindow = (title: string, htmlContent: string) => {
       background: #fff;
     }
     .action-bar {
-      margin-top: 24px;
-      display: flex;
-      justify-content: center;
-      gap: 12px;
-    }
-    .btn-print {
-      background: #4f46e5;
-      color: white;
-      border: none;
-      padding: 10px 24px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-      box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);
-    }
-    .btn-close {
-      background: #e2e8f0;
-      color: #334155;
-      border: none;
-      padding: 10px 20px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
+      display: none !important;
     }
     @media print {
       body {
@@ -245,25 +215,15 @@ export const printDocumentWindow = (title: string, htmlContent: string) => {
   <div class="print-container">
     <div class="watermark">ACADEMIA OS VERIFIED</div>
     ${htmlContent}
-    <div class="action-bar">
-      <button class="btn-print" onclick="window.print()">🖨️ প্রিন্ট / Save PDF</button>
-      <button class="btn-close" onclick="window.close()">✕ বন্ধ করুন</button>
-    </div>
   </div>
-  <script>
-    window.onload = function() {
-      // Small timeout to allow fonts to load properly
-      setTimeout(function() {
-        // window.print();
-      }, 500);
-    };
-  </script>
 </body>
 </html>`;
 
-  printWindow.document.open();
-  printWindow.document.write(fullHTML);
-  printWindow.document.close();
+  const started = printHtmlViaIframe(fullHTML);
+  if (!started) {
+    const safeName = `${(title || 'Document').replace(/[^a-zA-Z0-9_-]+/g, '_')}.html`;
+    downloadHtmlFile(safeName, fullHTML);
+  }
 };
 
 /**
@@ -276,6 +236,7 @@ export const downloadRegistrationSlipPDF = (user: {
   identifier: string;
   department?: string;
   semester?: string;
+  session?: string;
   designation?: string;
   phone?: string;
   registeredAt?: string;
@@ -350,6 +311,14 @@ export const downloadRegistrationSlipPDF = (user: {
           <td class="label-col">পদবি / সেমিস্টার (Designation / Sem):</td>
           <td class="value-col">${user.semester ? `সেমিস্টার: ${user.semester}` : user.designation || 'Faculty Member'}</td>
         </tr>
+        ${
+          user.session
+            ? `<tr>
+          <td class="label-col">শিক্ষাবর্ষ / সেশন (Academic Session):</td>
+          <td class="value-col" style="font-weight: 700; color: #4338ca;">${user.session}</td>
+        </tr>`
+            : ''
+        }
         <tr>
           <td class="label-col">মোবাইল ফোন (Contact Phone):</td>
           <td class="value-col">${user.phone || 'N/A'}</td>
@@ -410,6 +379,7 @@ export const exportRegisteredUsersExcel = (users: RegisteredUser[]) => {
     'রোল / আইডি (Identifier)': u.identifier,
     'বিভাগ (Department)': u.department || 'N/A',
     'সেমিস্টার / পদবি (Semester/Designation)': u.semester || u.designation || 'N/A',
+    'শিক্ষাবর্ষ / সেশন (Session)': u.session || 'N/A',
     'মোবাইল নম্বর (Phone)': u.phone || 'N/A',
     'নিবন্ধনের তারিখ (Registered At)': u.registeredAt
   }));

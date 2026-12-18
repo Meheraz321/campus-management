@@ -11,7 +11,7 @@ import {
   FileCheck2,
   ArrowUpRight,
   TrendingUp,
-  Sparkles,
+  ShieldCheck,
   ShieldAlert,
   Clock,
   Database
@@ -79,18 +79,17 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 p-6 text-white shadow-xl">
-        <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-indigo-500/20 blur-3xl"></div>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
+        <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/30 px-3 py-1 text-xs font-semibold text-indigo-200 backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {isBN ? 'প্রিন্সিপাল ও কেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ড' : 'Principal Administration Dashboard'}
+            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-1 text-xs font-semibold text-indigo-300 backdrop-blur-md">
+              <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
+              {isBN ? 'প্রিন্সিপাল ও কেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ড' : 'Executive Administration Dashboard'}
             </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
               {isBN ? `স্বাগতম, ${principalUser?.name || 'অ্যাডমিনিস্ট্রেটর'}` : `Welcome, ${principalUser?.name || 'Administrator'}`}
             </h1>
-            <p className="mt-1 text-xs text-indigo-200/90 sm:text-sm">
+            <p className="mt-1 text-xs text-slate-300/90 sm:text-sm">
               {isBN 
                 ? `ক্যাম্পাসের সকল কার্যক্রম স্বাভাবিকভাবে পরিচালিত হচ্ছে। ${pendingLeaves}টি ছুটির আবেদন পর্যালোচনার অপেক্ষায় রয়েছে।`
                 : `All campus operational modules are functioning smoothly. ${pendingLeaves} pending leave approval(s) require review.`}
@@ -100,21 +99,21 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setActiveTab('registered_users_db')}
-              className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3.5 py-2 text-xs shadow-lg shadow-emerald-500/30 transition-colors"
+              className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3.5 py-2 text-xs shadow-lg shadow-emerald-500/25 transition-colors cursor-pointer"
             >
               <Database className="h-4 w-4" />
               {isBN ? 'নিবন্ধিত ডাটাবেস ও এক্সপোর্ট' : 'Registered DB & Exports'}
             </button>
             <button
               onClick={() => setActiveTab('push_notif')}
-              className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-lg hover:bg-slate-100 transition-colors"
+              className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <Bell className="h-4 w-4 text-indigo-600" />
               {isBN ? 'জরুরি নোটিফিকেশন পাঠান' : 'Broadcast Alert'}
             </button>
             <button
               onClick={() => setActiveTab('students')}
-              className="flex items-center gap-2 rounded-xl bg-indigo-600/80 px-3.5 py-2 text-xs font-semibold text-white border border-indigo-400/40 hover:bg-indigo-600 transition-colors"
+              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors cursor-pointer"
             >
               <GraduationCap className="h-4 w-4" />
               {isBN ? 'শিক্ষার্থী তালিকা' : 'Manage Roster'}
@@ -258,10 +257,10 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                {isBN ? 'টিউশন ফি ও রাজস্ব আদায়' : 'Tuition Fee Revenue'}
+                {isBN ? 'সেমিস্টার ফি ও ফরম ফিলাপ অবস্থা' : 'Semester Fee & Form Fill-up'}
               </h2>
               <p className="text-[11px] text-slate-400">
-                {isBN ? 'মোট আদায় বনাম বাকি ব্যালেন্স' : 'Total Collected vs Pending'}
+                {isBN ? 'যাচাইকৃত আদায় বনাম বকেয়া' : 'Verified Collected vs Pending'}
               </p>
             </div>
             <DollarSign className="h-4 w-4 text-emerald-500" />

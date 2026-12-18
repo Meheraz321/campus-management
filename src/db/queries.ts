@@ -156,14 +156,27 @@ function escapeRegex(str: string): string {
 function normalizeTeacherRow(r: any) {
   if (!r) return r;
   const clean = stripMongoId(r);
+  const deptStr = asString(clean.department || '');
+  const desigStr = asString(clean.designation || 'Lecturer / শিক্ষক');
+  const rawDeptCode = clean.departmentCode === 'EEE' ? 'ET' : clean.departmentCode;
+  const isPrincipal = Boolean(clean.isPrincipal || clean.role === 'PRINCIPAL');
+  const isHOD = Boolean(clean.isHOD || clean.isDepartmentHead || clean.role === 'HOD');
+  const resolvedRole = clean.role || (isPrincipal ? 'PRINCIPAL' : isHOD ? 'HOD' : 'TEACHER');
+
   return {
     ...clean,
+    name: asString(clean.name || ''),
+    email: asString(clean.email || ''),
+    designation: desigStr,
+    department: deptStr,
+    departmentCode: rawDeptCode || undefined,
+    role: resolvedRole,
     subjects: Array.isArray(clean.subjects)
       ? clean.subjects
       : safeJsonParse<string[]>(clean.subjects, []),
     experienceYears: Number(clean.experienceYears) || 0,
-    isPrincipal: Boolean(clean.isPrincipal),
-    isHOD: Boolean(clean.isHOD),
+    isPrincipal,
+    isHOD,
     isAdmin: Boolean(clean.isAdmin),
   };
 }
@@ -748,6 +761,23 @@ export async function upsertDepartment(data: any) {
   });
 }
 
+export async function deleteDepartmentRecord(id: string) {
+  const cleanId = asString(id);
+  const mongo = await getMongoDb();
+  if (mongo) {
+    return await mongo.collection('departments').deleteOne({ id: cleanId });
+  }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.departments.length;
+    store.departments = store.departments.filter((d) => d.id !== cleanId);
+    return { deletedCount: before - store.departments.length };
+  }
+  return withTransientRetry(async () => {
+    return await db.delete(departments).where(eq(departments.id, cleanId)).returning();
+  });
+}
+
 // ==================== SUBJECTS QUERIES ====================
 export async function getAllSubjects() {
   const mongo = await getMongoDb();
@@ -791,6 +821,40 @@ export async function upsertSubject(data: any) {
       .returning();
     return inserted[0];
   });
+}
+
+export async function bulkUpsertSubjects(items: any[]): Promise<number> {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  const normalized = items.map((data) => ({
+    id: asString(data.id),
+    code: asString(data.code),
+    name: asString(data.name),
+    department: asString(data.department),
+    semester: asString(data.semester),
+    credits: Number(data.credits) || 3,
+    teacherName: data.teacherName ?? '',
+    teacherId: data.teacherId ?? '',
+  }));
+
+  const mongo = await getMongoDb();
+  if (mongo) {
+    await mongo.collection('subjects').bulkWrite(
+      normalized.map((payload) => ({
+        updateOne: {
+          filter: { id: payload.id },
+          update: { $set: payload },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    );
+    return normalized.length;
+  }
+
+  for (const payload of normalized) {
+    await upsertSubject(payload);
+  }
+  return normalized.length;
 }
 
 export async function deleteSubjectRecord(id: string) {
@@ -928,6 +992,23 @@ export async function upsertExamSchedule(data: any) {
       .onConflictDoUpdate({ target: examSchedules.id, set: sqlPayload })
       .returning();
     return normalizeExamRow(inserted[0]);
+  });
+}
+
+export async function deleteExamScheduleRecord(id: string) {
+  const cleanId = asString(id);
+  const mongo = await getMongoDb();
+  if (mongo) {
+    return await mongo.collection('exam_schedules').deleteOne({ id: cleanId });
+  }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.examSchedules.length;
+    store.examSchedules = store.examSchedules.filter((e) => e.id !== cleanId);
+    return { deletedCount: before - store.examSchedules.length };
+  }
+  return withTransientRetry(async () => {
+    return await db.delete(examSchedules).where(eq(examSchedules.id, cleanId)).returning();
   });
 }
 
@@ -1302,6 +1383,23 @@ export async function upsertResult(data: any) {
   });
 }
 
+export async function deleteResultRecord(id: string) {
+  const cleanId = asString(id);
+  const mongo = await getMongoDb();
+  if (mongo) {
+    return await mongo.collection('results').deleteOne({ id: cleanId });
+  }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.results.length;
+    store.results = store.results.filter((r) => r.id !== cleanId);
+    return { deletedCount: before - store.results.length };
+  }
+  return withTransientRetry(async () => {
+    return await db.delete(results).where(eq(results.id, cleanId)).returning();
+  });
+}
+
 // ==================== FEES QUERIES ====================
 export async function getAllFees() {
   const mongo = await getMongoDb();
@@ -1348,6 +1446,23 @@ export async function upsertFee(data: any) {
       .onConflictDoUpdate({ target: fees.id, set: payload })
       .returning();
     return inserted[0];
+  });
+}
+
+export async function deleteFeeRecord(id: string) {
+  const cleanId = asString(id);
+  const mongo = await getMongoDb();
+  if (mongo) {
+    return await mongo.collection('fees').deleteOne({ id: cleanId });
+  }
+  if (!isSqlConfigured()) {
+    const store = getMemoryStore();
+    const before = store.fees.length;
+    store.fees = store.fees.filter((f) => f.id !== cleanId);
+    return { deletedCount: before - store.fees.length };
+  }
+  return withTransientRetry(async () => {
+    return await db.delete(fees).where(eq(fees.id, cleanId)).returning();
   });
 }
 
