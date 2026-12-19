@@ -79,14 +79,14 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-xl border border-white/10">
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-1 text-xs font-semibold text-indigo-300 backdrop-blur-md">
-              <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
-              {isBN ? 'প্রিন্সিপাল ও কেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ড' : 'Executive Administration Dashboard'}
+            <div className="text-xs font-medium text-indigo-200/90 flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-indigo-300" />
+              <span>{isBN ? 'প্রিন্সিপাল ও কেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ড' : 'Executive Administration Dashboard'}</span>
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
               {isBN ? `স্বাগতম, ${principalUser?.name || 'অ্যাডমিনিস্ট্রেটর'}` : `Welcome, ${principalUser?.name || 'Administrator'}`}
             </h1>
             <p className="mt-1 text-xs text-slate-300/90 sm:text-sm">
@@ -123,9 +123,9 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="edu-stagger grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
         {/* Total Students */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {isBN ? 'মোট শিক্ষার্থী' : 'Total Students'}
@@ -148,7 +148,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Total Teachers */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {isBN ? 'শিক্ষকমণ্ডলী' : 'Faculty Members'}
@@ -171,7 +171,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Attendance Avg */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {isBN ? 'গড় উপস্থিতি' : 'Campus Attendance'}
@@ -192,7 +192,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Pending Approvals */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {isBN ? 'অনুমোদনের অপেক্ষায়' : 'Pending Approvals'}

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
 import { PublicFacultyDirectory } from '../common/PublicFacultyDirectory';
-import { BoardResultLookupPanel } from '../common/BoardResultLookupPanel';
+import { BtebNoticeBoard } from '../common/BtebNoticeBoard';
+import { OnlineResultPortal } from '../common/OnlineResultPortal';
 import { auth, googleAuthProvider } from '../../lib/firebase.ts';
 import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import {
@@ -30,7 +31,8 @@ import {
   FileText,
   Download,
   Users,
-  Sparkles
+  Sparkles,
+  Bell
 } from 'lucide-react';
 
 export const AuthScreen: React.FC = () => {
@@ -66,6 +68,7 @@ export const AuthScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showPublicDirectory, setShowPublicDirectory] = useState(false);
   const [showPublicResults, setShowPublicResults] = useState(false);
+  const [showPublicNotices, setShowPublicNotices] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string; userObj?: any; openInNewTabUrl?: string } | null>(null);
 
   const completeFirebaseUserLogin = async (firebaseUser: {
@@ -421,187 +424,246 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#050816] text-white flex flex-col justify-between font-sans">
-      {/* Rich Midnight Indigo Ambient Backdrop */}
+    <div className="relative min-h-screen w-full overflow-x-hidden academic-canvas text-slate-900 dark:text-slate-100 flex flex-col justify-between font-sans transition-colors duration-200">
+      {/* Subtle Ambient Accent Wash */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
-          className="absolute -top-48 left-1/4 h-[620px] w-[620px] -translate-x-1/2 rounded-full blur-[140px]"
-          style={{ background: 'radial-gradient(circle, rgba(67, 56, 202, 0.34) 0%, rgba(30, 27, 75, 0.14) 55%, transparent 80%)' }}
+          className="edu-float absolute -top-40 left-1/4 h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-[120px] opacity-30 dark:opacity-45"
+          style={{ background: 'radial-gradient(circle, var(--color-indigo-500, #6366f1) 0%, transparent 70%)' }}
         />
         <div
-          className="absolute top-1/3 left-1/2 h-[540px] w-[540px] -translate-x-1/2 rounded-full blur-[150px]"
-          style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.18) 0%, rgba(124, 58, 237, 0.1) 50%, transparent 78%)' }}
-        />
-        <div
-          className="absolute -bottom-48 -right-32 h-[520px] w-[520px] rounded-full blur-[140px]"
-          style={{ background: 'radial-gradient(circle, rgba(109, 40, 217, 0.24) 0%, transparent 70%)' }}
+          className="edu-float absolute -bottom-48 right-0 h-[480px] w-[480px] rounded-full blur-[130px] opacity-20 dark:opacity-35"
+          style={{ background: 'radial-gradient(circle, var(--color-indigo-400, #818cf8) 0%, transparent 70%)', animationDelay: '-4s' }}
         />
       </div>
 
-      {/* Top Bar Navigation */}
-      <header className="relative z-20 flex flex-wrap items-center justify-between gap-4 px-5 sm:px-7 py-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-600/35 shrink-0">
-            <School className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold tracking-tight text-white truncate">
-                {isBN ? 'ক্যাম্পাস ম্যানেজমেন্ট পোর্টাল' : 'EduCampus Portal'}
-              </h1>
-              <span className="rounded-full bg-indigo-500/15 border border-indigo-400/25 px-2.5 py-0.5 text-[10px] font-bold text-indigo-300 shrink-0">
-                V2.5 ERP
-              </span>
+      {/* Clean Single-Row Institutional Top Bar */}
+      <header className="relative z-20 sticky top-0 border-b border-slate-200/70 bg-white/80 backdrop-blur-lg dark:border-slate-800/70 dark:bg-[#0b1020]/80">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 px-5 sm:px-8 py-3.5">
+          {/* Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowPublicResults(false);
+              setShowPublicDirectory(false);
+              setShowPublicNotices(false);
+            }}
+            className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/25 shrink-0 transition-transform hover:scale-105">
+              <School className="h-5 w-5" />
             </div>
-            <p className="text-[11px] text-slate-400 truncate">
-              {isBN ? 'সমন্বিত প্রাতিষ্ঠানিক ও একাডেমিক ম্যানেজমেন্ট সিস্টেম' : 'Integrated Academic Management System'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {/* Public Board Result Search Button */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !showPublicResults;
-              setShowPublicResults(next);
-              if (next) setShowPublicDirectory(false);
-            }}
-            className="flex items-center gap-2 rounded-full border border-emerald-500/40 bg-[#0d1f26]/85 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/60 transition cursor-pointer whitespace-nowrap"
-          >
-            <Globe className="h-3.5 w-3.5 text-emerald-400" />
-            <span>
-              {showPublicResults
-                ? (isBN ? 'লগইনে ফিরুন' : 'Back to Login')
-                : (isBN ? 'বোর্ড রেজাল্ট খুঁজুন (BTEB)' : 'Board Result Check (BTEB)')}
+            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+              {isBN ? 'শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট' : 'Shariatpur Government Polytechnic Institute'}
             </span>
           </button>
 
-          {/* Public Faculty Directory Button */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !showPublicDirectory;
-              setShowPublicDirectory(next);
-              if (next) setShowPublicResults(false);
-            }}
-            className="flex items-center gap-2 rounded-full border border-indigo-500/35 bg-[#101633]/85 px-4 py-2 text-xs font-semibold text-indigo-100 hover:bg-indigo-900/60 transition cursor-pointer whitespace-nowrap"
-          >
-            <Users className="h-3.5 w-3.5 text-indigo-400" />
-            <span>
-              {showPublicDirectory
-                ? (isBN ? 'লগইনে ফিরুন' : 'Back to Login')
-                : (isBN ? 'ক্যাম্পাস শিক্ষক ডিরেক্টরি (পাবলিক)' : 'Campus Faculty Directory (Public)')}
-            </span>
-          </button>
-
-          {/* Language Switcher */}
-          <div className="flex items-center rounded-full border border-slate-700/70 bg-[#0d1326]/90 p-1">
+          {/* Clean Single-Line Text Navigation */}
+          <nav className="flex flex-wrap items-center gap-5 sm:gap-7 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-300">
             <button
               type="button"
-              onClick={() => setLanguage('BN')}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                language === 'BN'
-                  ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-300 hover:text-white'
+              data-active={showPublicResults}
+              onClick={() => {
+                const next = !showPublicResults;
+                setShowPublicResults(next);
+                if (next) {
+                  setShowPublicDirectory(false);
+                  setShowPublicNotices(false);
+                }
+              }}
+              className={`edu-nav-link whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                showPublicResults ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="বাংলা ভাষা নির্বাচন করুন"
             >
-              BD বাংলা
+              {isBN ? 'বোর্ড রেজাল্ট' : 'Board Results'}
             </button>
+
             <button
               type="button"
-              onClick={() => setLanguage('EN')}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                language === 'EN'
-                  ? 'bg-indigo-600 text-white shadow'
-                  : 'text-slate-300 hover:text-white'
+              data-active={showPublicNotices}
+              onClick={() => {
+                const next = !showPublicNotices;
+                setShowPublicNotices(next);
+                if (next) {
+                  setShowPublicResults(false);
+                  setShowPublicDirectory(false);
+                }
+              }}
+              className={`edu-nav-link whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                showPublicNotices ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="Select English Language"
             >
-              GB English
+              {isBN ? 'BTEB নোটিশ' : 'BTEB Notices'}
+            </button>
+
+            <button
+              type="button"
+              data-active={showPublicDirectory}
+              onClick={() => {
+                const next = !showPublicDirectory;
+                setShowPublicDirectory(next);
+                if (next) {
+                  setShowPublicResults(false);
+                  setShowPublicNotices(false);
+                }
+              }}
+              className={`edu-nav-link whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                showPublicDirectory ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {isBN ? 'শিক্ষক ডিরেক্টরি' : 'Faculty'}
+            </button>
+          </nav>
+
+          {/* Compact Language + Theme Action Zone */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700/80 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setLanguage('BN')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  language === 'BN'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('EN')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  language === 'EN'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                English
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:text-white transition cursor-pointer"
+              title={isBN ? 'থিম পরিবর্তন' : 'Toggle Theme'}
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-indigo-600" />}
             </button>
           </div>
-
-          {/* Dark / Light Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-700/70 bg-[#0d1326]/90 text-slate-300 hover:border-slate-600 hover:text-white transition cursor-pointer"
-            title={isBN ? 'থিম পরিবর্তন' : 'Toggle Theme'}
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-indigo-400" />}
-          </button>
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main className="relative z-10 flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-8 py-6 max-w-6xl mx-auto w-full">
+      <main className="relative z-10 flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-8 py-8 lg:py-10 max-w-7xl mx-auto w-full">
         {showPublicResults ? (
-          <div className="w-full max-w-5xl mx-auto">
-            <BoardResultLookupPanel isGuestView onBackToAuth={() => setShowPublicResults(false)} />
+          <div className="edu-enter w-full max-w-5xl mx-auto">
+            <OnlineResultPortal isGuestView onBackToAuth={() => setShowPublicResults(false)} />
+          </div>
+        ) : showPublicNotices ? (
+          <div className="edu-enter w-full">
+            <BtebNoticeBoard isGuestView onBackToAuth={() => setShowPublicNotices(false)} />
           </div>
         ) : showPublicDirectory ? (
-          <div className="w-full">
+          <div className="edu-enter w-full">
             <PublicFacultyDirectory isGuestView onBackToAuth={() => setShowPublicDirectory(false)} />
           </div>
         ) : (
-          <div className="w-full max-w-3xl mx-auto flex flex-col items-center">
-            {/* Hero Title */}
-            <div className="text-center mb-7">
-              <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/10 border border-indigo-400/25 px-4 py-1 text-xs font-medium text-indigo-200 mb-3.5">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-                <span>{isBN ? 'স্মার্ট অ্যাক্সেস কন্ট্রোল ও রোল ভিত্তিক অথেনটিকেশন' : 'Smart Access Control & Role Based Authentication'}</span>
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-stretch">
+            {/* Left Editorial Campus Showcase Column */}
+            <div className="edu-enter lg:col-span-7 relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl min-h-[420px] lg:min-h-[580px] flex flex-col justify-end bg-slate-900 group">
+              <img
+                src="/assets/aistudio/image_46362825.png"
+                alt="Shariatpur Government Polytechnic Institute Main Gate"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 h-full w-full object-cover object-[center_26%] saturate-[0.96] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              />
+              {/* Measured contrast scrim — keeps the campus gate & archway clear while ensuring crisp text contrast below */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(11,16,32,0.06) 0%, rgba(11,16,32,0.22) 38%, rgba(11,16,32,0.78) 64%, rgba(11,16,32,0.95) 100%)',
+                }}
+              />
+
+              <div className="relative z-10 p-6 sm:p-9 lg:p-10 text-white space-y-5">
+                <div className="text-xs font-medium tracking-wide text-slate-200/90 flex flex-wrap items-center gap-2">
+                  <span>{isBN ? 'বাংলাদেশ কারিগরি শিক্ষা বোর্ড অধিভুক্ত' : 'Affiliated with BTEB'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{isBN ? 'প্রবিধান-২০২২' : 'Probidhan-2022'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{isBN ? 'ডিজিটাল ক্যাম্পাস' : 'Digital Campus'}</span>
+                </div>
+
+                <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] font-extrabold leading-[1.12] tracking-tight max-w-xl" style={{ textWrap: 'balance' }}>
+                  {isBN
+                    ? 'শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট'
+                    : 'Shariatpur Government Polytechnic Institute'}
+                </h2>
+
+                <p className="text-sm text-slate-200/90 max-w-lg leading-relaxed">
+                  {isBN
+                    ? 'হাজিরা, মিডটার্ম, ক্লাস টেস্ট, কুইজ, গ্রেডশিট, টেবুলেশন শিট, মেরিট লিস্ট ও লাইভ BTEB নোটিশ — আধুনিক ও সমন্বিত শিক্ষা ব্যবস্থাপনায়।'
+                    : 'Attendance, midterm exams, class tests, quizzes, grade sheets, tabulation sheets, merit lists, and live BTEB notices in one unified academic workspace.'}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowPublicResults(true)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-lg hover:bg-slate-100 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Globe className="h-4 w-4 text-indigo-600" />
+                    <span>{isBN ? 'ফলাফল যাচাই করুন' : 'Check Results'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPublicNotices(true)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Bell className="h-4 w-4" />
+                    <span>{isBN ? 'লাইভ নোটিশ বোর্ড' : 'Live Notices'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPublicDirectory(true)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Users className="h-4 w-4" />
+                    <span>{isBN ? 'শিক্ষকবৃন্দ' : 'Faculty List'}</span>
+                  </button>
+                </div>
+
+                {/* Clean Unboxed Institutional Facts */}
+                <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/15 max-w-md tabular-nums">
+                  <div>
+                    <div className="text-xl font-bold text-white">4 Years</div>
+                    <div className="text-[11px] text-slate-300">{isBN ? 'ডিপ্লোমা প্রোগ্রাম' : 'Diploma Program'}</div>
+                  </div>
+                  <div>
+                    <div className="text-xl font-bold text-white">8 Sem.</div>
+                    <div className="text-[11px] text-slate-300">{isBN ? 'সেমিস্টার ট্র্যাকিং' : 'Full Tracking'}</div>
+                  </div>
+                  <div>
+                    <div className="text-xl font-bold text-white">Live</div>
+                    <div className="text-[11px] text-slate-300">{isBN ? 'BTEB নোটিশ সিঙ্ক' : 'Board Notice Sync'}</div>
+                  </div>
+                </div>
               </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                {isBN ? 'ক্যাম্পাস ম্যানেজমেন্ট সিস্টেমে স্বাগতম' : 'Welcome to Campus Management System'}
-              </h2>
-              <p className="mt-2.5 text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
-                {isBN ? (
-                  <>
-                    লগইন বা নতুন অ্যাকাউন্ট নিবন্ধন করতে নিচে আপনার প্যানেল ভূমিকা নির্বাচন করুন।{' '}
-                    <button
-                      type="button"
-                      onClick={() => setShowPublicResults(true)}
-                      className="text-emerald-400 hover:text-emerald-300 underline font-semibold cursor-pointer"
-                    >
-                      বোর্ড রেজাল্ট চেক করুন
-                    </button>
-                    {' • '}
-                    <button
-                      type="button"
-                      onClick={() => setShowPublicDirectory(true)}
-                      className="text-indigo-400 hover:text-indigo-300 underline font-semibold cursor-pointer"
-                    >
-                      পাবলিক শিক্ষক ডিরেক্টরি দেখুন
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    Select your panel role below to log in or register your account.{' '}
-                    <button
-                      type="button"
-                      onClick={() => setShowPublicResults(true)}
-                      className="text-emerald-400 hover:text-emerald-300 underline font-semibold cursor-pointer"
-                    >
-                      Check Board Results (BTEB)
-                    </button>
-                    {' • '}
-                    <button
-                      type="button"
-                      onClick={() => setShowPublicDirectory(true)}
-                      className="text-indigo-400 hover:text-indigo-300 underline font-semibold cursor-pointer"
-                    >
-                      View Public Faculty Directory
-                    </button>
-                  </>
-                )}
-              </p>
             </div>
 
-            {/* Role Auth Card */}
-            <div className="w-full max-w-[580px] bg-[#080c18]/90 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-black/60">
+            {/* Right Role Auth Card */}
+            <div className="edu-enter lg:col-span-5 flex flex-col justify-center" style={{ animationDelay: '90ms' }}>
+              <div className="w-full bg-[#0b1122] text-white border border-slate-800/90 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-slate-900/20 dark:shadow-black/60">
+                <div className="mb-5">
+                  <h3 className="text-lg font-bold tracking-tight text-white">
+                    {isBN ? 'পোর্টালে প্রবেশ করুন' : 'Sign in to Campus Portal'}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {isBN ? 'আপনার ভূমিকা নির্বাচন করে লগইন বা নিবন্ধন করুন।' : 'Select your role below to sign in or register.'}
+                  </p>
+                </div>
               {/* Role Selection Tabs */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1.5 bg-[#0e1424] border border-slate-800/80 rounded-2xl mb-6">
                 <button
@@ -1481,16 +1543,17 @@ export const AuthScreen: React.FC = () => {
               </button>
             )}
           </div>
+              </div>
             </div>
           </div>
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="relative z-10 py-4 text-center text-xs text-slate-500 border-t border-slate-900 bg-slate-950/80">
+      {/* Clean Institutional Footer */}
+      <footer className="relative z-10 py-4 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-[#0b1020]/60 backdrop-blur-sm">
         {isBN
-          ? '© ২০২৬ ক্যাম্পাস ম্যানেজমেন্ট পোর্টাল · সমন্বিত প্রাতিষ্ঠানিক সিস্টেম'
-          : '© 2026 EduCampus Portal · Integrated Academic Management System'}
+          ? '© ২০২৬ শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট · সমন্বিত শিক্ষা ব্যবস্থাপনা'
+          : '© 2026 Shariatpur Government Polytechnic Institute · Integrated Academic Portal'}
       </footer>
     </div>
   );

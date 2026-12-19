@@ -107,6 +107,8 @@ function normalizeTeacherRow(r: any) {
     isPrincipal,
     isHOD,
     isAdmin: Boolean(clean.isAdmin),
+    isSelfRegistered: Boolean(clean.isSelfRegistered),
+    publicDirectory: clean.publicDirectory !== undefined ? Boolean(clean.publicDirectory) : !clean.isSelfRegistered,
   };
 }
 
@@ -386,6 +388,8 @@ export async function upsertTeacher(data: any) {
     isDepartmentHead: Boolean(data.isDepartmentHead ?? data.isHOD),
     subjectSpecialty: data.subjectSpecialty ?? null,
     subjects: Array.isArray(data.subjects) ? data.subjects : safeJsonParse<string[]>(subjectsStr, []),
+    isSelfRegistered: Boolean(data.isSelfRegistered),
+    publicDirectory: data.publicDirectory !== undefined ? Boolean(data.publicDirectory) : !data.isSelfRegistered,
   };
 
   const mongo = await getMongoDb();

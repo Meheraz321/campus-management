@@ -587,26 +587,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Sync dark theme & color mode to HTML root
   useEffect(() => {
+    const getSystemDark = () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
+
     const applyTheme = () => {
-      let resolvedTheme: 'light' | 'dark' = 'light';
-      if (colorMode === 'dark') resolvedTheme = 'dark';
-      else if (colorMode === 'light') resolvedTheme = 'light';
-      else {
-        resolvedTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
+      const resolvedTheme: 'light' | 'dark' =
+        colorMode === 'dark' ? 'dark' : colorMode === 'light' ? 'light' : getSystemDark() ? 'dark' : 'light';
       setTheme(resolvedTheme);
-      if (resolvedTheme === 'dark') document.documentElement.classList.add('dark');
-      else document.documentElement.classList.remove('dark');
+      document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+      document.documentElement.style.colorScheme = resolvedTheme;
+      document.documentElement.setAttribute('data-color-mode', colorMode);
     };
 
     applyTheme();
     try { localStorage.setItem('academia_color_mode', colorMode); } catch {}
 
-    if (colorMode === 'system') {
+    if (colorMode === 'system' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       const handleChange = () => applyTheme();
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', handleChange);
+        return () => mediaQuery.removeEventListener('change', handleChange);
+      } else if (typeof mediaQuery.addListener === 'function') {
+        mediaQuery.addListener(handleChange);
+        return () => mediaQuery.removeListener(handleChange);
+      }
     }
   }, [colorMode]);
 
@@ -625,7 +632,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [accentColor]);
 
   const toggleTheme = () => {
-    setColorMode(prev => (prev === 'light' ? 'dark' : 'light'));
+    setColorMode(theme === 'dark' ? 'light' : 'dark');
   };
 
   const isBN = language === 'BN';

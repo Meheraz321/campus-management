@@ -24,8 +24,9 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { BoardResultLookupPanel } from '../common/BoardResultLookupPanel';
+import { ExamResultHub } from '../common/ExamResultHub';
 
-export const ResultPublisher: React.FC = () => {
+const LegacyResultPublisher: React.FC = () => {
   const {
     students,
     subjects,
@@ -965,4 +966,8 @@ export const ResultPublisher: React.FC = () => {
       </div>
     </div>
   );
+};
+
+export const ResultPublisher: React.FC = () => {
+  return <ExamResultHub legacyPublishPanel={<LegacyResultPublisher />} />;
 };

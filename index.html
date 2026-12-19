@@ -9,7 +9,21 @@
     <meta property="og:description" content="Comprehensive Campus Management Platform & Digital Study Portal for Students, Teachers, and Faculty with Lecture Notes, Video Classes, Routine, Attendance & Results." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('academia_color_mode') || 'light';
+          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var accent = localStorage.getItem('academia_accent_color') || 'indigo';
+          if (['indigo', 'emerald', 'blue', 'purple', 'amber'].indexOf(accent) === -1) accent = 'indigo';
+          root.setAttribute('data-accent', accent);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

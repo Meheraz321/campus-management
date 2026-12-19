@@ -85,7 +85,7 @@ export const StudentDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Student Welcome Hero Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-xl border border-white/10">
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-center gap-4">
             <div className="relative">
@@ -96,9 +96,11 @@ export const StudentDashboard: React.FC = () => {
               />
             </div>
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-0.5 text-[11px] font-semibold text-indigo-300">
-                <GraduationCap className="h-3.5 w-3.5 text-indigo-400" />
-                {isBN ? 'শিক্ষার্থী স্টাডি পোর্টাল' : 'Student Portal'}
+              <div className="text-xs font-medium text-indigo-200/90 flex items-center gap-1.5">
+                <GraduationCap className="h-3.5 w-3.5 text-indigo-300" />
+                <span>{isBN ? 'শিক্ষার্থী স্টাডি পোর্টাল' : 'Student Portal'}</span>
+                <span aria-hidden="true">·</span>
+                <span>{currentStudent.semester}</span>
               </div>
               <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
                 {isBN ? `স্বাগতম, ${currentStudent.name}` : `Welcome, ${currentStudent.name}`}
@@ -139,10 +141,10 @@ export const StudentDashboard: React.FC = () => {
       </div>
 
       {/* Quick KPI Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="edu-stagger grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
         <div
           onClick={() => setActiveTab('attendance_student')}
-          className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-colors hover:border-indigo-400/50 cursor-pointer dark:border-slate-800 dark:bg-slate-900"
+          className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm hover:border-indigo-400/60 cursor-pointer dark:border-slate-800 dark:bg-slate-900"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
@@ -182,7 +184,11 @@ export const StudentDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div
+          onClick={() => setActiveTab('results_student')}
+          title={isBN ? 'ট্রান্সক্রিপ্ট, মিডটার্ম, সিটি ও কুইজ ফলাফল দেখুন' : 'View Transcript, Midterm, Class Test & Quiz Results'}
+          className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-amber-400/60 dark:border-slate-800 dark:bg-slate-900"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
               {isBN ? 'বর্তমান সিজিপিএ (CGPA)' : 'Current CGPA'}
@@ -195,18 +201,18 @@ export const StudentDashboard: React.FC = () => {
           <div className="mt-1 text-[10px] font-semibold text-indigo-600">
             {myResults.length > 0
               ? isBN
-                ? `${myResults.length} সেমিস্টার ফলাফল`
-                : `${myResults.length} Semesters Published`
+                ? `${myResults.length} সেমিস্টার • মিডটার্ম ও কুইজ`
+                : `${myResults.length} Semesters • Midterm & Quiz`
               : isBN
-              ? 'ট্রান্সক্রিপ্ট দেখুন'
-              : 'View Transcript'}
+              ? 'ফলাফল, মিডটার্ম ও কুইজ দেখুন'
+              : 'View Results, Midterm & Quiz'}
           </div>
         </div>
 
         <div
           onClick={() => setActiveTab('syllabus_bteb')}
           title={isBN ? 'আপনার সেমিস্টারের BTEB বিষয়সমূহ দেখুন' : 'View your semester BTEB subjects'}
-          className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-indigo-400/60 dark:border-slate-800 dark:bg-slate-900"
+          className="edu-card-hover cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm hover:border-indigo-400/60 dark:border-slate-800 dark:bg-slate-900"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">

@@ -106,6 +106,8 @@ export interface TeacherProfile {
   isPrincipal?: boolean;
   isHOD?: boolean;
   isAdmin?: boolean;
+  isSelfRegistered?: boolean;
+  publicDirectory?: boolean;
   signatureUrl?: string;
   speechText?: string;
   password?: string;
@@ -264,6 +266,36 @@ export interface ResultRecord {
   }[];
   gpa: number;
   publishedDate: string;
+}
+
+export type ExamAssessmentType = 'MIDTERM' | 'CLASS_TEST' | 'QUIZ' | 'SUBJECT_FINAL';
+
+export interface ExamAssessmentRecord {
+  id: string;
+  examType: ExamAssessmentType;
+  title: string;
+  department: string;
+  semester: string;
+  subjectCode: string;
+  subjectName: string;
+  credits?: number;
+  maxMarks: number;
+  date: string;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  marksObtained: number;
+  midtermMarks?: number;
+  ctMarks?: number;
+  quizMarks?: number;
+  theoryFinalMarks?: number;
+  practicalMarks?: number;
+  grade: string;
+  gradePoint: number;
+  remarks?: string;
+  isPublished: boolean;
+  publishedBy?: string;
+  updatedAt: string;
 }
 
 export interface FeeRecord {

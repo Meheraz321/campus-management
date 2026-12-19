@@ -28,7 +28,7 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
   onBackToAuth,
   isGuestView = false
 }) => {
-  const { teachers, registeredUsers, departments, role, setActiveTab, language } = useApp();
+  const { teachers, departments, role, setActiveTab, language } = useApp();
   const isBN = language === 'BN';
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -174,47 +174,12 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
     };
   };
 
-  // Merge teachers with any dynamically registered teachers/HODs/Admins
-  const allFaculty: TeacherProfile[] = [...(teachers || [])];
-
-  (registeredUsers || []).forEach(u => {
-    const rawUser = u as any;
-    const email = (rawUser.email || '').toLowerCase();
-    if (
-      (rawUser.role === 'TEACHER' || rawUser.role === 'HOD' || rawUser.role === 'PRINCIPAL' || rawUser.role === 'ADMIN') &&
-      email &&
-      !allFaculty.some(f => (f.email || '').toLowerCase() === email)
-    ) {
-      allFaculty.push({
-        id: `reg-fac-${rawUser.id}`,
-        userId: rawUser.id,
-        name: rawUser.name || 'Unnamed Faculty',
-        email: rawUser.email || '',
-        avatar: rawUser.avatar || '',
-        designation:
-          rawUser.designation ||
-          (rawUser.role === 'HOD'
-            ? 'Head of Department'
-            : rawUser.role === 'PRINCIPAL' || rawUser.role === 'ADMIN'
-              ? 'Principal Administrator'
-              : 'Assistant Professor'),
-        department: rawUser.department || 'Computer Science & Engineering',
-        subjects:
-          Array.isArray(rawUser.subjects) && rawUser.subjects.length > 0
-            ? rawUser.subjects
-            : ['Specialized Course Lectures', 'Department Seminar'],
-        phone: rawUser.phone || '+1 (555) 019-2831',
-        officeRoom: rawUser.officeRoom || 'Faculty Building Suite',
-        qualification: rawUser.qualification || 'M.Sc. / Ph.D.',
-        experienceYears: Number(rawUser.experienceYears) || 6,
-        biography:
-          rawUser.biography ||
-          `${rawUser.name || 'This faculty member'} is a valued member of the campus faculty in ${rawUser.department || 'Engineering'}.`,
-        officeHours: rawUser.officeHours || 'Mon-Thu: 10:00 AM - 1:00 PM',
-        isPrincipal: rawUser.role === 'ADMIN' || rawUser.role === 'PRINCIPAL',
-        isHOD: rawUser.role === 'HOD',
-      } as TeacherProfile);
-    }
+  // Keep only official institutional faculty in the public directory (exclude self-registered accounts)
+  const allFaculty: TeacherProfile[] = (teachers || []).filter(fac => {
+    if (!fac) return false;
+    if (fac.isSelfRegistered === true || fac.publicDirectory === false) return false;
+    if (/^tch-(tch|hod|pri)-\d{10,}$/.test(String(fac.id || ''))) return false;
+    return true;
   });
 
   // Sort faculty serially by hierarchy rank ascending (Level 1 Principal down to Level 6 Lecturers)
@@ -291,9 +256,9 @@ export const PublicFacultyDirectory: React.FC<PublicFacultyDirectoryProps> = ({
         <div className="relative z-10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-1 text-[11px] font-bold text-indigo-300">
-                <Users className="h-3.5 w-3.5 text-indigo-400" />
-                <span>{isBN ? 'ক্যাম্পাস শিক্ষক পদমর্যাদা ও নির্দেশিকা' : 'Campus Academic Hierarchy & Directory'}</span>
+              <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3.5 py-1 text-xs font-bold text-indigo-200">
+                <Building2 className="h-3.5 w-3.5 text-indigo-400" />
+                <span>{isBN ? 'শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট' : 'Shariatpur Government Polytechnic Institute'}</span>
               </div>
               <h1 className="mt-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 {isBN

@@ -178,6 +178,8 @@ function normalizeTeacherRow(r: any) {
     isPrincipal,
     isHOD,
     isAdmin: Boolean(clean.isAdmin),
+    isSelfRegistered: Boolean(clean.isSelfRegistered),
+    publicDirectory: clean.publicDirectory !== undefined ? Boolean(clean.publicDirectory) : !clean.isSelfRegistered,
   };
 }
 
@@ -513,6 +515,8 @@ export async function upsertTeacher(data: any) {
     isPrincipal: Boolean(data.isPrincipal || data.role === 'PRINCIPAL'),
     isHOD: Boolean(data.isHOD || data.isDepartmentHead || data.role === 'HOD'),
     isAdmin: Boolean(data.isAdmin),
+    isSelfRegistered: Boolean(data.isSelfRegistered),
+    publicDirectory: data.publicDirectory !== undefined ? Boolean(data.publicDirectory) : !data.isSelfRegistered,
     speechText: data.speechText ?? null,
   };
 

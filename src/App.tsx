@@ -46,6 +46,7 @@ import { ChatModule } from './components/common/ChatModule';
 import { CampusInfoModule } from './components/common/CampusInfoModule';
 import { PublicFacultyDirectory } from './components/common/PublicFacultyDirectory';
 import { BtebSyllabusView } from './components/common/BtebSyllabusView';
+import { BtebNoticeBoard } from './components/common/BtebNoticeBoard';
 
 // Department Head (HOD) Views
 import { DepartmentHeadDashboard } from './components/hod/DepartmentHeadDashboard';
@@ -55,9 +56,11 @@ const MainLayout: React.FC = () => {
 
   if (isAuthChecking) {
     return (
-      <div className="min-h-screen w-full bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-300">
-        <div className="h-9 w-9 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
-        <p className="text-xs font-semibold tracking-wide text-slate-400">সেশন যাচাই করা হচ্ছে...</p>
+      <div className="min-h-screen w-full academic-canvas flex flex-col items-center justify-center gap-3.5 text-slate-600 dark:text-slate-300">
+        <div className="h-9 w-9 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
+        <p className="text-xs font-medium tracking-wide text-slate-500 dark:text-slate-400">
+          সেশন যাচাই করা হচ্ছে...
+        </p>
       </div>
     );
   }
@@ -186,6 +189,8 @@ const MainLayout: React.FC = () => {
         return <StudentLeaveApp />;
 
       // Shared Views
+      case 'bteb_notices':
+        return <BtebNoticeBoard />;
       case 'syllabus_bteb':
       case 'syllabus_student':
         return <BtebSyllabusView />;
@@ -207,12 +212,14 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 pb-20 md:pb-0">
+    <div className="min-h-screen academic-canvas font-sans text-slate-900 transition-colors duration-200 dark:text-slate-100 pb-20 md:pb-0">
       <Header />
       <div className="flex">
         <Sidebar />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-          {renderContent()}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">
+          <div key={activeTab} className="edu-enter">
+            {renderContent()}
+          </div>
         </main>
       </div>
       <MobileNav />

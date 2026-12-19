@@ -24,7 +24,8 @@ import {
   UserCheck,
   Shield,
   Stamp,
-  Quote
+  Quote,
+  Globe
 } from 'lucide-react';
 
 interface NavItem {
@@ -62,7 +63,9 @@ export const Sidebar: React.FC = () => {
     { id: 'academic', label: isBN ? 'বিভাগ ও সেমিস্টার' : 'Depts & Semesters', icon: BookOpen },
     { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়' : 'BTEB Syllabus & Subjects', icon: BookOpen, badge: '2022' },
     { id: 'attendance_admin', label: isBN ? 'উপস্থিতি অডিট' : 'Attendance Audit', icon: CheckCircle2 },
+    { id: 'results_teacher', label: isBN ? 'পরীক্ষা ও ফলাফল হাব' : 'Exam & Result Suite', icon: Award, badge: 'BTEB' },
     { id: 'notices_admin', label: isBN ? 'নোটিশ ও ইভেন্টস' : 'Notices & Events', icon: Bell },
+    { id: 'bteb_notices', label: isBN ? 'BTEB নোটিশ বোর্ড' : 'BTEB Notice Board', icon: Globe, badge: 'Live' },
     { id: 'leaves_admin', label: isBN ? 'ছুটির আবেদন নিয়ন্ত্রণ' : 'Leave Approvals', icon: FileCheck2 },
     { id: 'fees_admin', label: isBN ? 'সেমিস্টার ফি ও ফরম ফিলাপ' : 'Semester Fee & Form Fill-up', icon: DollarSign },
     { id: 'push_notif', label: isBN ? 'জরুরি ব্রডকাস্ট অ্যালার্ট' : 'Broadcast Alerts', icon: Send },
@@ -80,7 +83,9 @@ export const Sidebar: React.FC = () => {
     { id: 'speech_principal', label: isBN ? 'অধ্যক্ষের বাণী ও ভিশন' : "Principal's Speech & Vision", icon: Quote },
     { id: 'profile_principal', label: isBN ? 'অধ্যক্ষের প্রোফাইল ও সিল' : 'Official Profile & Seal', icon: UserCheck },
     { id: 'materials_teacher', label: isBN ? 'স্টাডি পোর্টাল হাব' : 'Study Portal Hub', icon: BookOpen, badge: 'E-Study' },
+    { id: 'results_teacher', label: isBN ? 'পরীক্ষা ও ফলাফল হাব' : 'Exam & Result Suite', icon: Award, badge: 'BTEB' },
     { id: 'notices_admin', label: isBN ? 'ক্যাম্পাস নোটিশবোর্ড' : 'Campus Notices', icon: Bell },
+    { id: 'bteb_notices', label: isBN ? 'BTEB নোটিশ বোর্ড' : 'BTEB Notice Board', icon: Globe, badge: 'Live' },
     { id: 'directory', label: isBN ? 'অনুষদ ও শিক্ষক ডিরেক্টরি' : 'Faculty Directory', icon: Building2 },
     { id: 'chat', label: isBN ? 'যোগাযোগ ও মেসেজ' : 'Messages & Chat', icon: MessageSquare }
   ];
@@ -98,6 +103,7 @@ export const Sidebar: React.FC = () => {
     { id: 'results_hod', label: isBN ? 'ফলাফল যাচাই' : 'Results Verification', icon: Award },
     { id: 'fees_admin', label: isBN ? 'সেমিস্টার ফি ও ফরম ফিলাপ' : 'Semester Fee & Form Fill-up', icon: DollarSign },
     { id: 'notices_hod', label: isBN ? 'বিভাগীয় নোটিশ' : 'Dept Announcements', icon: Bell },
+    { id: 'bteb_notices', label: isBN ? 'BTEB নোটিশ বোর্ড' : 'BTEB Notice Board', icon: Globe, badge: 'Live' },
     { id: 'directory', label: isBN ? 'শিক্ষক ডিরেক্টরি' : 'Faculty Directory', icon: Building2 }
   ];
 
@@ -109,9 +115,10 @@ export const Sidebar: React.FC = () => {
     { id: 'assignments_teacher', label: isBN ? 'অ্যাসাইনমেন্ট ও মার্কস' : 'Assignments & Marking', icon: FileText },
     { id: 'routine_teacher', label: isBN ? 'ক্লাস রুটিন' : 'Class Timetable', icon: Clock },
     { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়' : 'BTEB Syllabus & Subjects', icon: BookOpen, badge: '2022' },
-    { id: 'results_teacher', label: isBN ? 'ফলাফল প্রকাশ' : 'Publish Results', icon: Award },
+    { id: 'results_teacher', label: isBN ? 'পরীক্ষা ও ফলাফল হাব' : 'Exam & Result Suite', icon: Award, badge: 'BTEB' },
     { id: 'fees_admin', label: isBN ? 'সেমিস্টার ফি ও ফরম ফিলাপ' : 'Semester Fee & Form Fill-up', icon: DollarSign },
     { id: 'notices', label: isBN ? 'ক্যাম্পাস নোটিশ' : 'Campus Notices', icon: Bell },
+    { id: 'bteb_notices', label: isBN ? 'BTEB নোটিশ বোর্ড' : 'BTEB Notice Board', icon: Globe, badge: 'Live' },
     { id: 'chat', label: isBN ? 'শিক্ষার্থী মেসেজ' : 'Student Messages', icon: MessageSquare, badge: 'Live' },
     { id: 'directory', label: isBN ? 'শিক্ষক ডিরেক্টরি' : 'Faculty Directory', icon: Building2 }
   ];
@@ -124,8 +131,9 @@ export const Sidebar: React.FC = () => {
     { id: 'routine_student', label: isBN ? 'রুটিন ও পরীক্ষা' : 'Routine & Exams', icon: Calendar },
     { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়' : 'BTEB Syllabus & Subjects', icon: BookOpen, badge: '2022' },
     { id: 'assignments_student', label: isBN ? 'আমার অ্যাসাইনমেন্ট' : 'My Assignments', icon: FileText },
-    { id: 'results_student', label: isBN ? 'ফলাফল ও গ্রেডশিট' : 'Results & Transcript', icon: Award },
+    { id: 'results_student', label: isBN ? 'ফলাফল, মিডটার্ম ও কুইজ' : 'Results, Midterm & Quiz', icon: Award },
     { id: 'fees_student', label: isBN ? 'সেমিস্টার ফি ও ফরম ফিলাপ' : 'Semester Fee & Form Fill-up', icon: DollarSign },
+    { id: 'bteb_notices', label: isBN ? 'BTEB নোটিশ বোর্ড' : 'BTEB Notice Board', icon: Globe, badge: 'Live' },
     { id: 'leaves_student', label: isBN ? 'ছুটির আবেদন' : 'Leave Applications', icon: FileCheck2 },
     { id: 'chat', label: isBN ? 'শিক্ষককে মেসেজ' : 'Message Teachers', icon: MessageSquare },
     { id: 'directory', label: isBN ? 'শিক্ষক ডিরেক্টরি' : 'Faculty Directory', icon: Building2 },
@@ -152,60 +160,61 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <aside className="hidden w-64 flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur-md transition-all dark:border-slate-800 dark:bg-slate-900/90 md:flex">
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/75 bg-white/90 backdrop-blur-lg transition-colors duration-200 dark:border-slate-800/75 dark:bg-[#0e1426]/90 md:flex">
       {/* Brand Logo Header */}
-      <div className="flex h-16 items-center gap-3 border-b border-slate-200/80 px-5 dark:border-slate-800">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-md shadow-indigo-600/20 shrink-0">
+      <div className="flex h-16 items-center gap-3 border-b border-slate-200/70 px-5 dark:border-slate-800/70">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/25 shrink-0">
           <GraduationCap className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0">
           <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate">
-            {isBN ? 'ক্যাম্পাস পোর্টাল' : 'EduCampus Portal'}
+            {isBN ? 'ক্যাম্পাস পোর্টাল' : 'SGPI Portal'}
           </h1>
           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-            {isBN ? 'সমন্বিত শিক্ষা ব্যবস্থাপনা' : 'Campus ERP System'}
+            {isBN ? 'শরীয়তপুর পলিটেকনিক' : 'Shariatpur Polytechnic'}
           </p>
         </div>
       </div>
 
-      {/* Role Indicator Banner */}
-      <div className="mx-4 my-3 rounded-xl border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-          {isBN ? 'সক্রিয় প্যানেল' : 'Signed in as'}
-        </span>
-        <div className="mt-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+      {/* Role Indicator Strip */}
+      <div className="mx-4 mt-4 mb-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/50">
+        <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+          {isBN ? 'সক্রিয় প্যানেল' : 'Workspace'}
+        </div>
+        <div className="mt-0.5 text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
           {getWorkspaceTitle()}
         </div>
       </div>
 
       {/* Navigation List */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2 scrollbar-none">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
         {currentNav.map(item => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all cursor-pointer ${
+              className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-150 cursor-pointer ${
                 isActive
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
+                  : 'text-slate-600 hover:bg-slate-100/90 hover:translate-x-0.5 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <Icon
-                  className={`h-4 w-4 transition-transform group-hover:scale-110 ${
+                  className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 ${
                     isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
                   }`}
                 />
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
               </div>
               {item.badge && (
-                <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                <span className={`text-[10px] font-semibold shrink-0 ml-2 ${
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    ? 'text-white/85'
+                    : 'text-indigo-600 dark:text-indigo-400'
                 }`}>
                   {item.badge}
                 </span>

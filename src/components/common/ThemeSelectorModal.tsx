@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Sun,
@@ -19,6 +19,7 @@ interface ThemeSelectorModalProps {
 
 export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, onClose }) => {
   const {
+    theme,
     colorMode,
     setColorMode,
     accentColor,
@@ -27,6 +28,15 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
     setLanguage,
     t
   } = useApp();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -48,17 +58,25 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
     {
       id: 'system',
       label: isBN ? 'সিস্টেম অটো' : 'System Auto',
-      sub: isBN ? 'ডিভাইস সেটিংস অনুসরণ' : 'Sync with OS setting',
+      sub:
+        colorMode === 'system'
+          ? isBN
+            ? `সক্রিয়: ${theme === 'dark' ? 'ডার্ক' : 'লাইট'}`
+            : `Active: ${theme === 'dark' ? 'Dark' : 'Light'}`
+          : isBN
+          ? 'ডিভাইস সেটিংস অনুসরণ'
+          : 'Sync with OS setting',
       icon: Laptop
     }
   ];
 
-  const accents: { id: AccentColor; name: string; color: string; border: string }[] = [
-    { id: 'indigo', name: isBN ? 'ইন্ডিগো (Indigo)' : 'Indigo Blue', color: 'bg-indigo-600', border: 'border-indigo-600' },
-    { id: 'emerald', name: isBN ? 'পান্না সবুজ (Emerald)' : 'Emerald Green', color: 'bg-emerald-600', border: 'border-emerald-600' },
-    { id: 'blue', name: isBN ? 'সমুদ্র নীল (Ocean)' : 'Ocean Blue', color: 'bg-blue-600', border: 'border-blue-600' },
-    { id: 'purple', name: isBN ? 'রয়্যাল পার্পল (Purple)' : 'Royal Purple', color: 'bg-purple-600', border: 'border-purple-600' },
-    { id: 'amber', name: isBN ? 'অ্যাম্বার গোল্ড (Amber)' : 'Amber Gold', color: 'bg-amber-500', border: 'border-amber-500' }
+  // Explicit hex colors so each swatch always shows its own true hue regardless of active data-accent override
+  const accents: { id: AccentColor; name: string; hex: string }[] = [
+    { id: 'indigo', name: isBN ? 'ইন্ডিগো (Indigo)' : 'Indigo', hex: '#4f46e5' },
+    { id: 'emerald', name: isBN ? 'পান্না সবুজ (Emerald)' : 'Emerald', hex: '#059669' },
+    { id: 'blue', name: isBN ? 'সমুদ্র নীল (Blue)' : 'Blue', hex: '#2563eb' },
+    { id: 'purple', name: isBN ? 'রয়্যাল পার্পল (Purple)' : 'Purple', hex: '#9333ea' },
+    { id: 'amber', name: isBN ? 'অ্যাম্বার গোল্ড (Amber)' : 'Amber', hex: '#d97706' }
   ];
 
   const languages: { id: Language; name: string; nativeName: string; badge: string }[] = [
@@ -67,9 +85,14 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
       <div
-        className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl transition-all dark:border-slate-800 dark:bg-slate-900"
+        className="edu-scale-in w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl transition-all dark:border-slate-800 dark:bg-slate-900"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -88,8 +111,10 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition"
+            aria-label={isBN ? 'বন্ধ করুন' : 'Close'}
+            className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -108,8 +133,10 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
               return (
                 <button
                   key={item.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => setLanguage(item.id)}
-                  className={`flex items-center justify-between rounded-2xl border p-3 text-left transition-all ${
+                  className={`flex items-center justify-between rounded-2xl border p-3 text-left transition-all cursor-pointer ${
                     active
                       ? 'border-indigo-600 bg-indigo-50/70 shadow-sm dark:border-indigo-500 dark:bg-indigo-950/40'
                       : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/80 dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800'
@@ -153,8 +180,10 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
               return (
                 <button
                   key={mode.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => setColorMode(mode.id)}
-                  className={`flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all ${
+                  className={`flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all cursor-pointer ${
                     active
                       ? 'border-indigo-600 bg-indigo-50/70 shadow-sm dark:border-indigo-500 dark:bg-indigo-950/40'
                       : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/80 dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800'
@@ -192,16 +221,27 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
               return (
                 <button
                   key={acc.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => setAccentColor(acc.id)}
-                  className={`group relative flex flex-1 flex-col items-center py-1.5 px-1 rounded-xl transition ${
-                    active ? 'bg-white shadow-sm dark:bg-slate-800' : 'hover:bg-slate-200/40 dark:hover:bg-slate-700/40'
+                  className={`group relative flex flex-1 flex-col items-center py-2 px-1 rounded-xl border transition cursor-pointer ${
+                    active
+                      ? 'border-indigo-500/70 bg-white shadow-sm dark:bg-slate-800'
+                      : 'border-transparent hover:bg-slate-200/40 dark:hover:bg-slate-700/40'
                   }`}
                   title={acc.name}
                 >
-                  <div className={`h-6 w-6 rounded-full ${acc.color} flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-110`}>
+                  <div
+                    style={{ backgroundColor: acc.hex }}
+                    className={`h-6 w-6 rounded-full flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-110 ${
+                      active ? 'scale-110 ring-2 ring-offset-2 ring-slate-300 dark:ring-slate-600 dark:ring-offset-slate-800' : ''
+                    }`}
+                  >
                     {active && <Check className="h-3.5 w-3.5" />}
                   </div>
-                  <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 mt-1 line-clamp-1">
+                  <span className={`text-[10px] mt-1.5 capitalize line-clamp-1 ${
+                    active ? 'font-bold text-indigo-600 dark:text-indigo-300' : 'font-medium text-slate-600 dark:text-slate-300'
+                  }`}>
                     {acc.id}
                   </span>
                 </button>
@@ -213,8 +253,9 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({ isOpen, 
         {/* Done Button */}
         <div className="mt-6 flex justify-end">
           <button
+            type="button"
             onClick={onClose}
-            className="w-full rounded-2xl bg-indigo-600 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 transition"
+            className="w-full rounded-2xl bg-indigo-600 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 transition cursor-pointer"
           >
             {isBN ? 'সেভ ও সম্পন্ন করুন (Apply)' : 'Apply & Close'}
           </button>

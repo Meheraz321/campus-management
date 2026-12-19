@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { ResultRecord } from '../../types';
+import { ExamAssessmentRecord, ResultRecord } from '../../types';
 import {
   SEMESTER_OPTIONS,
   computeCumulativeCgpa,
@@ -16,11 +16,16 @@ import {
   downloadReportCardPDF,
   printHtmlViaIframe,
 } from '../../utils/reportPrintUtils';
-import { Award, Download, FileText, Printer, RotateCcw, X } from 'lucide-react';
+import { Award, ClipboardCheck, Download, FileSpreadsheet, FileText, Printer, RotateCcw, X } from 'lucide-react';
+import { ExamResultHub } from '../common/ExamResultHub';
 
 export const StudentResults: React.FC = () => {
   const { currentStudent, students, results, systemSettings, language } = useApp();
   const isBN = language === 'BN';
+  const [viewMode, setViewMode] = useState<'TRANSCRIPT' | 'ASSESSMENTS' | 'HUB'>('TRANSCRIPT');
+  const [myAssessments, setMyAssessments] = useState<ExamAssessmentRecord[]>([]);
+  const [loadingAsm, setLoadingAsm] = useState(false);
+  const [asmFilter, setAsmFilter] = useState<'ALL' | 'MIDTERM' | 'CLASS_TEST' | 'QUIZ'>('ALL');
 
   const [selectedSemFilter, setSelectedSemFilter] = useState<string>('ALL');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -67,8 +72,91 @@ export const StudentResults: React.FC = () => {
 
   const cleanDefaultReg = normalizeDigits(currentStudent.registrationNumber || '').replace(/\D/g, '').trim();
 
+  // Auto-load logged-in student's published Midterm, Class Test & Quiz marks
+  useEffect(() => {
+    const roll = normalizeDigits(currentStudent.rollNumber || '').trim();
+    if (!roll) {
+      setMyAssessments([]);
+      return;
+    }
+    let active = true;
+    setLoadingAsm(true);
+    fetch(`/api/public/online-results?roll=${encodeURIComponent(roll)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active) return;
+        setMyAssessments(Array.isArray(json?.assessments) ? json.assessments : []);
+      })
+      .catch(() => {
+        if (active) setMyAssessments([]);
+      })
+      .finally(() => {
+        if (active) setLoadingAsm(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentStudent.rollNumber]);
+
+  const filteredMyAssessments = useMemo(
+    () =>
+      myAssessments
+        .filter((a) => asmFilter === 'ALL' || a.examType === asmFilter)
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+    [myAssessments, asmFilter]
+  );
+
   return (
     <div className="space-y-6">
+      {/* View Switcher */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 w-fit">
+        <button
+          type="button"
+          onClick={() => setViewMode('TRANSCRIPT')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+            viewMode === 'TRANSCRIPT'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Award className="h-3.5 w-3.5" />
+          <span>{isBN ? 'আমার ট্রান্সক্রিপ্ট ও বোর্ড রেজাল্ট' : 'My Transcript & Board Result'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('ASSESSMENTS')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+            viewMode === 'ASSESSMENTS'
+              ? 'bg-teal-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <ClipboardCheck className="h-3.5 w-3.5" />
+          <span>
+            {isBN ? 'মিডটার্ম, সিটি ও কুইজ' : 'Midterm, CT & Quiz'}
+            {myAssessments.length > 0 ? ` (${myAssessments.length})` : ''}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('HUB')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+            viewMode === 'HUB'
+              ? 'bg-gradient-to-r from-teal-600 to-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <FileSpreadsheet className="h-3.5 w-3.5" />
+          <span>{isBN ? 'গ্রেডশিট, টেবুলেশন, মেরিট লিস্ট ও অনলাইন চেক' : 'Grade Sheet, Tabulation, Merit & Online Check'}</span>
+        </button>
+      </div>
+
+      {viewMode === 'ASSESSMENTS' ? (
+        <ExamResultHub initialTab="MY_ASSESSMENTS" />
+      ) : viewMode === 'HUB' ? (
+        <ExamResultHub initialTab="MERIT_LIST" />
+      ) : (
+      <>
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -245,6 +333,100 @@ export const StudentResults: React.FC = () => {
             );
           })}
         </div>
+      </div>
+
+      {/* My Published Midterm, Class Test & Quiz Results Strip */}
+      <div className="rounded-3xl border border-teal-200/80 bg-white p-5 shadow-sm dark:border-teal-900/50 dark:bg-slate-900 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <ClipboardCheck className="h-4 w-4 text-teal-600" />
+              {isBN ? 'আমার মিডটার্ম, ক্লাস টেস্ট ও কুইজ ফলাফল' : 'My Midterm, Class Test & Quiz Results'}
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              {isBN
+                ? `রোল: ${currentStudent.rollNumber || 'N/A'} — শিক্ষক প্রকাশ করার পর স্বয়ংক্রিয়ভাবে এখানে দেখাবে।`
+                : `Roll: ${currentStudent.rollNumber || 'N/A'} — Published marks appear here automatically.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { id: 'ALL', label: isBN ? 'সব' : 'All' },
+              { id: 'MIDTERM', label: isBN ? 'মিডটার্ম' : 'Midterm' },
+              { id: 'CLASS_TEST', label: 'CT' },
+              { id: 'QUIZ', label: isBN ? 'কুইজ' : 'Quiz' },
+            ] as const).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAsmFilter(opt.id)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                  asmFilter === opt.id
+                    ? 'bg-teal-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setViewMode('ASSESSMENTS')}
+              className="rounded-lg border border-teal-500/40 px-2.5 py-1 text-[11px] font-bold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/40 cursor-pointer"
+            >
+              {isBN ? 'বিস্তারিত দেখুন' : 'Full View'}
+            </button>
+          </div>
+        </div>
+
+        {loadingAsm ? (
+          <div className="py-5 text-center text-xs text-slate-400">
+            {isBN ? 'মিডটার্ম ও কুইজ ফলাফল লোড হচ্ছে...' : 'Loading Midterm, CT & Quiz marks...'}
+          </div>
+        ) : filteredMyAssessments.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-800">
+            {isBN
+              ? 'এখনো কোনো মিডটার্ম, ক্লাস টেস্ট বা কুইজ ফলাফল প্রকাশিত হয়নি। শিক্ষক "Exam & Result Suite" থেকে প্রকাশ করলে এখানে সাথে সাথে দেখা যাবে।'
+              : 'No published Midterm, Class Test, or Quiz results yet. Once your teacher publishes them in Exam & Result Suite, they will show up right here.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredMyAssessments.slice(0, 6).map((a) => {
+              const pct = ((Number(a.marksObtained) / Math.max(1, Number(a.maxMarks) || 100)) * 100).toFixed(0);
+              return (
+                <div
+                  key={a.id}
+                  className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-extrabold text-teal-700 dark:text-teal-300">
+                      {a.examType.replace('_', ' ')}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">{a.date}</span>
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{a.title}</div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {a.subjectCode} — {a.subjectName}
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70 dark:border-slate-800">
+                    <span className="font-mono text-xs font-extrabold text-slate-900 dark:text-white">
+                      {a.marksObtained}/{a.maxMarks} ({pct}%)
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                        a.grade === 'F'
+                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
+                      {a.grade} • GP {Number(a.gradePoint || 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Live BTEB & Quick Portal Board Result Checker */}
@@ -581,6 +763,8 @@ export const StudentResults: React.FC = () => {
           </div>
         );
       })()}
+      </>
+      )}
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
-import { initMongoDb, getActiveDatabaseType, getMongoNotice } from './db/mongo.js';
+import { initMongoDb, getMongoDb, getActiveDatabaseType, getMongoNotice } from './db/mongo.js';
 import {
     verifyPassword,
     isPasswordHashed,
@@ -523,6 +523,8 @@ async function ensureTeacherRecordForUser(
         isPrincipal,
         isHOD,
         isAdmin: Boolean(matched?.isAdmin),
+        isSelfRegistered: matched ? Boolean(matched.isSelfRegistered) : true,
+        publicDirectory: matched ? matched.publicDirectory !== false && !matched.isSelfRegistered : false,
     });
 }
 
@@ -652,12 +654,18 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+function isSelfRegisteredTeacherRecord(t: any): boolean {
+    if (!t) return true;
+    if (STATIC_TEACHER_BY_ID.has(t.id)) return false;
+    if (t.isSelfRegistered === true || t.publicDirectory === false) return true;
+    return /^tch-(tch|hod|pri)-\d{10,}$/.test(String(t.id || ''));
+}
+
 // Public Faculty Directory (Sanitized read-only preview for login page)
 app.get('/api/public/directory', async (req, res) => {
     try {
-        let [teachersList, usersList, settings] = await Promise.all([
+        let [teachersList, settings] = await Promise.all([
             getAllTeachers(),
-            getAllUsers(false),
             getSystemSettingsRecord(),
         ]);
 
@@ -669,7 +677,7 @@ app.get('/api/public/directory', async (req, res) => {
 
         const resolvedTeachers =
             Array.isArray(teachersList) && teachersList.length > 0
-                ? teachersList.map(normalizeTeacherWithStatic)
+                ? teachersList.map(normalizeTeacherWithStatic).filter((t: any) => !isSelfRegisteredTeacherRecord(t))
                 : STATIC_FACULTY_TEACHERS;
 
         const publicFaculty = resolvedTeachers.map((t: any) => ({
@@ -703,26 +711,311 @@ app.get('/api/public/directory', async (req, res) => {
             speechText: t.speechText,
         }));
 
-        const publicStaffUsers = (usersList || [])
-            .filter((u: any) => u.role === 'TEACHER' || u.role === 'HOD' || u.role === 'PRINCIPAL')
-            .map((u: any) => ({
-                id: u.uid,
-                name: u.name,
-                email: u.email,
-                role: u.role,
-                department: u.department,
-                designation: u.designation,
-                phone: u.phone,
-                avatar: u.avatar,
-            }));
-
         res.json({
             teachers: publicFaculty,
-            staffUsers: publicStaffUsers,
+            staffUsers: [],
             systemSettings: settings || null,
         });
     } catch (error: any) {
         res.status(500).json({ error: error.message || 'Failed to load public directory' });
+    }
+});
+
+// ==================== PUBLIC BTEB NOTICE BOARD (Open for Everyone) ====================
+type BtebNoticeCategory = 'NOTICE' | 'EXAM' | 'HOLIDAY';
+
+interface CachedBtebNotices {
+    fetchedAt: string;
+    fetchedMs: number;
+    source: string;
+    counts: { ALL: number; NOTICE: number; EXAM: number; HOLIDAY: number };
+    notices: Array<{
+        id: string;
+        title: string;
+        publishDate: string;
+        isoDate: string;
+        category: BtebNoticeCategory;
+        files: string[];
+        sourceUrl: string;
+        isNew: boolean;
+    }>;
+}
+
+const BTEB_NOTICES_BASE = 'https://bteb.gov.bd/pages/notices';
+const BTEB_NOTICES_TTL_MS = 2 * 60 * 1000;
+let cachedBtebNotices: CachedBtebNotices | null = null;
+let btebSyncInFlight: Promise<CachedBtebNotices> | null = null;
+
+async function saveBtebSnapshotToMongo(snapshot: CachedBtebNotices) {
+    try {
+        const mongo = await getMongoDb();
+        if (!mongo) return;
+        await mongo.collection('bteb_notices_snapshot').updateOne(
+            { key: 'latest' },
+            { $set: { key: 'latest', ...snapshot } },
+            { upsert: true }
+        );
+    } catch (err: any) {
+        console.warn('[BTEB Auto-Sync] Could not save snapshot to MongoDB:', err?.message || err);
+    }
+}
+
+async function loadBtebSnapshotFromMongo(): Promise<CachedBtebNotices | null> {
+    try {
+        const mongo = await getMongoDb();
+        if (!mongo) return null;
+        const doc: any = await mongo.collection('bteb_notices_snapshot').findOne({ key: 'latest' });
+        if (doc && Array.isArray(doc.notices) && doc.notices.length > 0) {
+            return {
+                source: doc.source || BTEB_NOTICES_BASE,
+                fetchedAt: doc.fetchedAt || new Date().toISOString(),
+                fetchedMs: Number(doc.fetchedMs) || 0,
+                counts: doc.counts || {
+                    ALL: doc.notices.length,
+                    NOTICE: doc.notices.filter((n: any) => n.category === 'NOTICE').length,
+                    EXAM: doc.notices.filter((n: any) => n.category === 'EXAM').length,
+                    HOLIDAY: doc.notices.filter((n: any) => n.category === 'HOLIDAY').length,
+                },
+                notices: doc.notices,
+            };
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function decodeHtmlEntities(input: string): string {
+    return String(input || '')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&#(\d+);/g, (_m, dec) => {
+            const code = parseInt(dec, 10);
+            return Number.isFinite(code) ? String.fromCharCode(code) : '';
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+            const code = parseInt(hex, 16);
+            return Number.isFinite(code) ? String.fromCharCode(code) : '';
+        });
+}
+
+function parseBanglaDateToIso(dateStr: string): string {
+    const ascii = normalizeDigits(String(dateStr || '').trim());
+    const dmy = ascii.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (dmy) {
+        const [, dd, mm, yyyy] = dmy;
+        return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+    }
+    const ymd = ascii.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (ymd) {
+        const [, yyyy, mm, dd] = ymd;
+        return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+    }
+    return '';
+}
+
+function classifyBtebNotice(title: string, hintCategory?: BtebNoticeCategory): BtebNoticeCategory {
+    const t = title.toLowerCase();
+    const isPersonalStaffLeave =
+        (t.includes('ওমরাহ') ||
+            t.includes('হজ্ব') ||
+            t.includes('বহিঃবাংলাদেশ') ||
+            t.includes('নৈমিত্তিক') ||
+            t.includes('অর্জিত ছুটি') ||
+            t.includes('কম্পোজিটর') ||
+            t.includes('প্রাপ্যতাজনিত') ||
+            t.includes('চিকিৎসা ছুটি')) &&
+        !t.includes('প্রতিষ্ঠান বন্ধ') &&
+        !t.includes('ক্লাস বন্ধ') &&
+        !t.includes('বর্ষপঞ্জি');
+
+    if (
+        !isPersonalStaffLeave &&
+        (hintCategory === 'HOLIDAY' ||
+            /ছুটি|বন্ধ থাক|বন্ধ ঘোষণা|বর্ষপঞ্জি|অবকাশ|দিবস|holiday|vacation|closure|academic calendar|বিজয় দিবস|বিজয় দিবস|স্বাধীনতা দিবস|শহিদ বুদ্ধিজীবী|শহীদ দিবস|পবিত্র ঈদ|দুর্গাপূজা|ফাতেহা-ই-ইয়াজদাহম|ফাতেহা-ই-ইয়াজদাহম|শব-ই-|নববর্ষ|মে দিবস|আশুরা/.test(
+                t
+            ))
+    ) {
+        return 'HOLIDAY';
+    }
+
+    if (
+        /পরীক্ষা|ফলাফল|পুনঃনিরীক্ষণ|ফরম ফিলাপ|প্রবেশপত্র|রুটিন|উত্তরপত্র|নিরীক্ষক|সাপ্লিমেন্টারি|স্থগিত|সময়সূচি|সময়সূচি|নিবন্ধন|বৃত্তি পরীক্ষা|exam|examination|result|rescrutiny|re-scrutiny|admit card|form fill|routine|supplementary|revised result|manual result/.test(
+            t
+        )
+    ) {
+        return 'EXAM';
+    }
+
+    return 'NOTICE';
+}
+
+function parseBtebNoticeHtml(html: string, hintCategory?: BtebNoticeCategory) {
+    const rows = [...html.matchAll(/<tr class="table-tr">([\s\S]*?)<\/tr>/gi)];
+    const items: CachedBtebNotices['notices'] = [];
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+    for (const m of rows) {
+        const rowHtml = m[1];
+        const titleRaw = (rowHtml.match(/data-column="title"[^>]*>([\s\S]*?)<\/td>/i) || [])[1];
+        if (!titleRaw) continue;
+        const title = decodeHtmlEntities(titleRaw.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+        if (!title || title === 'শিরোনাম') continue;
+
+        const dateRaw = (rowHtml.match(/data-column="publish_date"[^>]*>([\s\S]*?)<\/td>/i) || [])[1] || '';
+        const publishDate = decodeHtmlEntities(dateRaw.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+        const isoDate = parseBanglaDateToIso(publishDate);
+
+        const files = [...rowHtml.matchAll(/<a[^>]+href="([^"]+)"[^>]*>/gi)]
+            .map(a => decodeHtmlEntities(a[1]).trim())
+            .filter(u => /^https?:\/\//i.test(u) && /\.(pdf|jpe?g|png|docx?|xlsx?)(\?|$)/i.test(u));
+        const uniqueFiles = [...new Set(files)];
+
+        const pageHrefRaw = (rowHtml.match(/href="(\/pages\/notices\/[^"]+)"/i) || [])[1] || '';
+        const sourceUrl = pageHrefRaw ? `https://bteb.gov.bd${pageHrefRaw}` : BTEB_NOTICES_BASE;
+
+        const category = classifyBtebNotice(title, hintCategory);
+        const parsedTime = isoDate ? Date.parse(isoDate) : NaN;
+        const isNew = Number.isFinite(parsedTime) ? parsedTime >= sevenDaysAgo : false;
+        const idSeed = (pageHrefRaw || `${isoDate}-${title}`).slice(-36).replace(/[^a-zA-Z0-9_-]/g, '');
+
+        items.push({
+            id: `bteb-${idSeed || items.length}`,
+            title,
+            publishDate,
+            isoDate,
+            category,
+            files: uniqueFiles,
+            sourceUrl,
+            isNew,
+        });
+    }
+    return items;
+}
+
+async function fetchBtebNoticesFresh(): Promise<CachedBtebNotices> {
+    const headers = {
+        'User-Agent': 'Mozilla/5.0 (compatible; SGPI-CampusPortal/1.0)',
+        Accept: 'text/html,application/xhtml+xml',
+    };
+    const targets: Array<{ url: string; hint?: BtebNoticeCategory }> = [
+        { url: `${BTEB_NOTICES_BASE}?page=1` },
+        { url: `${BTEB_NOTICES_BASE}?page=2` },
+        { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('বর্ষপঞ্জি')}`, hint: 'HOLIDAY' },
+        { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('বন্ধ')}`, hint: 'HOLIDAY' },
+        { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('ছুটি')}`, hint: 'HOLIDAY' },
+        { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('দিবস')}`, hint: 'HOLIDAY' },
+    ];
+
+    const results = await Promise.allSettled(
+        targets.map(async t => {
+            const resp = await fetchWithTimeout(t.url, { headers }, 9000);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const html = await resp.text();
+            return parseBtebNoticeHtml(html, t.hint);
+        })
+    );
+
+    const merged = new Map<string, CachedBtebNotices['notices'][number]>();
+    for (const r of results) {
+        if (r.status === 'fulfilled') {
+            for (const item of r.value) {
+                const key = `${item.isoDate}|${item.title.toLowerCase()}`;
+                const existing = merged.get(key);
+                if (!existing) {
+                    merged.set(key, item);
+                } else if (item.files.length > existing.files.length) {
+                    merged.set(key, item);
+                }
+            }
+        }
+    }
+
+    const list = [...merged.values()].sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || ''));
+    if (list.length === 0) {
+        throw new Error('Could not fetch live notices from bteb.gov.bd right now.');
+    }
+
+    return {
+        source: BTEB_NOTICES_BASE,
+        fetchedAt: new Date().toISOString(),
+        fetchedMs: Date.now(),
+        counts: {
+            ALL: list.length,
+            NOTICE: list.filter(n => n.category === 'NOTICE').length,
+            EXAM: list.filter(n => n.category === 'EXAM').length,
+            HOLIDAY: list.filter(n => n.category === 'HOLIDAY').length,
+        },
+        notices: list,
+    };
+}
+
+async function syncBtebNoticesShared(): Promise<CachedBtebNotices> {
+    if (btebSyncInFlight) return btebSyncInFlight;
+    btebSyncInFlight = (async () => {
+        const fresh = await fetchBtebNoticesFresh();
+        cachedBtebNotices = fresh;
+        await saveBtebSnapshotToMongo(fresh);
+        return fresh;
+    })();
+    try {
+        return await btebSyncInFlight;
+    } finally {
+        btebSyncInFlight = null;
+    }
+}
+
+app.get('/api/public/bteb-notices', async (req, res) => {
+    try {
+        const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+        const isCacheFresh = cachedBtebNotices && Date.now() - cachedBtebNotices.fetchedMs < BTEB_NOTICES_TTL_MS;
+
+        if (!forceRefresh && isCacheFresh && cachedBtebNotices) {
+            return res.json({
+                source: cachedBtebNotices.source,
+                fetchedAt: cachedBtebNotices.fetchedAt,
+                stale: false,
+                autoSync: true,
+                counts: cachedBtebNotices.counts,
+                notices: cachedBtebNotices.notices,
+            });
+        }
+
+        try {
+            const fresh = await syncBtebNoticesShared();
+            return res.json({
+                source: fresh.source,
+                fetchedAt: fresh.fetchedAt,
+                stale: false,
+                autoSync: true,
+                counts: fresh.counts,
+                notices: fresh.notices,
+            });
+        } catch (fetchErr: any) {
+            if (!cachedBtebNotices) {
+                cachedBtebNotices = await loadBtebSnapshotFromMongo();
+            }
+            if (cachedBtebNotices) {
+                return res.json({
+                    source: cachedBtebNotices.source,
+                    fetchedAt: cachedBtebNotices.fetchedAt,
+                    stale: true,
+                    autoSync: true,
+                    counts: cachedBtebNotices.counts,
+                    notices: cachedBtebNotices.notices,
+                });
+            }
+            throw fetchErr;
+        }
+    } catch (error: any) {
+        res.status(502).json({
+            error: error?.message || 'Failed to connect to official BTEB notice board (bteb.gov.bd).',
+            source: BTEB_NOTICES_BASE,
+        });
     }
 });
 
@@ -2018,6 +2311,357 @@ app.delete('/api/results/:id', requireAuth, requireRole(STAFF_ROLES), async (req
         res.json({ success: true, deleted });
     } catch (error: any) {
         res.status(500).json({ error: error.message || 'Failed to delete result' });
+    }
+});
+
+// ==================== EXAM ASSESSMENTS (MIDTERM / CLASS TEST / QUIZ / SUBJECT BREAKDOWN) ====================
+let memoryAssessments: any[] = [];
+
+async function getAllAssessments(): Promise<any[]> {
+    try {
+        const mongo = await getMongoDb();
+        if (mongo) {
+            const docs = await mongo
+                .collection('exam_assessments')
+                .find({})
+                .sort({ updatedAt: -1 })
+                .toArray();
+            return docs.map(({ _id: _ignored, ...rest }: any) => rest);
+        }
+    } catch (err: any) {
+        console.warn('[Assessments] Mongo read fallback to memory:', err?.message || err);
+    }
+    return [...memoryAssessments].sort((a, b) =>
+        String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+    );
+}
+
+async function upsertAssessmentDocs(docs: any[]): Promise<any[]> {
+    if (!docs.length) return [];
+    try {
+        const mongo = await getMongoDb();
+        if (mongo) {
+            const ops = docs.map((d) => ({
+                updateOne: {
+                    filter: { id: d.id },
+                    update: { $set: d },
+                    upsert: true,
+                },
+            }));
+            await mongo.collection('exam_assessments').bulkWrite(ops);
+            return docs;
+        }
+    } catch (err: any) {
+        console.warn('[Assessments] Mongo write fallback to memory:', err?.message || err);
+    }
+    for (const d of docs) {
+        const idx = memoryAssessments.findIndex((x) => x.id === d.id);
+        if (idx >= 0) memoryAssessments[idx] = { ...memoryAssessments[idx], ...d };
+        else memoryAssessments.unshift(d);
+    }
+    return docs;
+}
+
+app.get('/api/assessments', requireAuth, async (req, res) => {
+    try {
+        const list = await getAllAssessments();
+        const examType = typeof req.query.examType === 'string' ? req.query.examType.toUpperCase().trim() : '';
+        const roll = typeof req.query.rollNumber === 'string' ? normalizeDigits(req.query.rollNumber).trim().toLowerCase() : '';
+        const filtered = list.filter((a: any) => {
+            if (examType && examType !== 'ALL' && String(a.examType || '').toUpperCase() !== examType) return false;
+            if (roll && normalizeDigits(a.rollNumber || '').trim().toLowerCase() !== roll) return false;
+            return true;
+        });
+        res.json(filtered);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to fetch assessments' });
+    }
+});
+
+app.post('/api/assessments/bulk', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const body = req.body || {};
+        const validTypes = new Set(['MIDTERM', 'CLASS_TEST', 'QUIZ', 'SUBJECT_FINAL']);
+        const examType = validTypes.has(String(body.examType || '').toUpperCase())
+            ? String(body.examType).toUpperCase()
+            : 'MIDTERM';
+        const title = String(body.title || examType).trim();
+        const department = String(body.department || '').trim();
+        const semester = normalizeSemesterKey(body.semester || '1st Semester');
+        const subjectCode = String(body.subjectCode || '').trim().toUpperCase();
+        const subjectName = String(body.subjectName || subjectCode || 'Subject').trim();
+        const credits = Number(body.credits) || 3;
+        const maxMarks = Math.max(1, Number(body.maxMarks) || (examType === 'SUBJECT_FINAL' ? 100 : 20));
+        const date = String(body.date || new Date().toISOString().split('T')[0]).trim();
+        const isPublished = Boolean(body.isPublished);
+        const syncToFinal = Boolean(body.syncToFinal);
+        const entries = Array.isArray(body.entries) ? body.entries : [];
+
+        if (!subjectCode) {
+            return res.status(400).json({ error: 'Subject code is required.' });
+        }
+        if (entries.length === 0) {
+            return res.status(400).json({ error: 'At least one student mark entry is required.' });
+        }
+
+        const nowIso = new Date().toISOString();
+        const titleSlug = title.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'exam';
+        const semDigits = (semester.match(/\d/) || ['1'])[0];
+        const docs: any[] = [];
+        const affectedStudents = new Set<string>();
+
+        for (const entry of entries) {
+            const normRoll = normalizeDigits(entry?.rollNumber || '').trim();
+            const studentId = String(entry?.studentId || `roll-${normRoll || Date.now()}`);
+            const studentName = String(entry?.studentName || `Roll ${normRoll}`).trim();
+            const rawMarks = Number(entry?.marksObtained ?? 0);
+            const boundedMarks = Number.isFinite(rawMarks) ? Math.max(0, Math.min(maxMarks, rawMarks)) : 0;
+            const pct = maxMarks > 0 ? (boundedMarks / maxMarks) * 100 : 0;
+            const calc = calcGradeFromMarks(pct);
+            const stuKey = (normRoll || studentId).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            const docId = entry?.id || `asm_${examType.toLowerCase()}_s${semDigits}_${subjectCode.toLowerCase()}_${titleSlug}_${stuKey}`;
+
+            docs.push({
+                id: docId,
+                examType,
+                title,
+                department,
+                semester,
+                subjectCode,
+                subjectName,
+                credits,
+                maxMarks,
+                date,
+                studentId,
+                studentName,
+                rollNumber: normRoll,
+                marksObtained: Number(boundedMarks.toFixed(2)),
+                midtermMarks: entry?.midtermMarks !== undefined && entry?.midtermMarks !== '' ? Number(entry.midtermMarks) : undefined,
+                ctMarks: entry?.ctMarks !== undefined && entry?.ctMarks !== '' ? Number(entry.ctMarks) : undefined,
+                quizMarks: entry?.quizMarks !== undefined && entry?.quizMarks !== '' ? Number(entry.quizMarks) : undefined,
+                theoryFinalMarks: entry?.theoryFinalMarks !== undefined && entry?.theoryFinalMarks !== '' ? Number(entry.theoryFinalMarks) : undefined,
+                practicalMarks: entry?.practicalMarks !== undefined && entry?.practicalMarks !== '' ? Number(entry.practicalMarks) : undefined,
+                grade: calc.grade,
+                gradePoint: calc.gradePoint,
+                remarks: typeof entry?.remarks === 'string' ? entry.remarks.trim() : '',
+                isPublished,
+                publishedBy: req.authUser?.name || req.authUser?.role || 'Faculty',
+                updatedAt: nowIso,
+            });
+
+            if (syncToFinal && examType === 'SUBJECT_FINAL') {
+                const resId = `res_${(normRoll || studentId).toLowerCase()}_sem${semDigits}`;
+                const allExisting = await getAllResults();
+                const existing = allExisting.find(
+                    (r: any) =>
+                        r.id === resId ||
+                        (normRoll &&
+                            normalizeDigits(r.rollNumber || '').trim().toLowerCase() === normRoll.toLowerCase() &&
+                            normalizeSemesterKey(r.semester) === semester)
+                );
+                const mergedMap = new Map<string, any>();
+                if (existing && Array.isArray(existing.subjectResults)) {
+                    for (const prev of existing.subjectResults) {
+                        if (prev?.subjectCode) mergedMap.set(String(prev.subjectCode).trim().toUpperCase(), prev);
+                    }
+                }
+                mergedMap.set(subjectCode, {
+                    subjectCode,
+                    subjectName,
+                    credits,
+                    marksObtained: Number(pct.toFixed(2)),
+                    grade: calc.grade,
+                    gradePoint: calc.gradePoint,
+                });
+                const finalSubs = Array.from(mergedMap.values());
+                await upsertResult({
+                    id: existing?.id || resId,
+                    studentId,
+                    studentName,
+                    rollNumber: normRoll || existing?.rollNumber || '',
+                    department: department || existing?.department || '',
+                    semester,
+                    subjectResults: finalSubs,
+                    gpa: computeGpaFromSubjects(finalSubs),
+                    publishedDate: date,
+                });
+                if (studentId) affectedStudents.add(studentId);
+                if (normRoll) affectedStudents.add(normRoll.toLowerCase());
+            }
+        }
+
+        await upsertAssessmentDocs(docs);
+        if (affectedStudents.size > 0) {
+            await syncStudentMetricsInDb(affectedStudents);
+        }
+
+        if (isPublished) {
+            await upsertNotification({
+                id: `notif-asm-${Date.now()}`,
+                title: `${title} (${semester}) ফলাফল প্রকাশিত`,
+                message: `${subjectCode} — ${subjectName} (${docs.length} জন শিক্ষার্থীর নম্বর আপডেট হয়েছে)`,
+                type: 'result',
+                timestamp: 'Just now',
+                read: false,
+                linkTab: 'results_student',
+                targetRole: 'STUDENT',
+            });
+        }
+
+        await logAction(req, 'SAVE_ASSESSMENTS', `Saved ${docs.length} ${examType} marks for ${subjectCode} (${semester})`);
+        res.json({ savedCount: docs.length, records: docs });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to save assessment marks' });
+    }
+});
+
+app.patch('/api/assessments/:id/publish', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const id = req.params.id;
+        const nextPublished = Boolean(req.body?.isPublished);
+        const list = await getAllAssessments();
+        const target = list.find((a: any) => a.id === id);
+        if (!target) {
+            return res.status(404).json({ error: 'Assessment record not found' });
+        }
+        const updated = { ...target, isPublished: nextPublished, updatedAt: new Date().toISOString() };
+        await upsertAssessmentDocs([updated]);
+        res.json(updated);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to update publish status' });
+    }
+});
+
+app.patch('/api/assessments/batch-publish', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids : [];
+        const nextPublished = Boolean(req.body?.isPublished);
+        if (!ids.length) return res.status(400).json({ error: 'No assessment IDs provided' });
+        const idSet = new Set(ids);
+        const list = await getAllAssessments();
+        const targets = list.filter((a: any) => idSet.has(a.id));
+        if (!targets.length) return res.status(404).json({ error: 'Matching assessments not found' });
+        const nowIso = new Date().toISOString();
+        const updatedDocs = targets.map((t: any) => ({ ...t, isPublished: nextPublished, updatedAt: nowIso }));
+        await upsertAssessmentDocs(updatedDocs);
+
+        if (nextPublished) {
+            const sample = updatedDocs[0];
+            await upsertNotification({
+                id: `notif-asm-pub-${Date.now()}`,
+                title: `${sample.title} (${sample.semester}) ফলাফল প্রকাশিত`,
+                message: `${sample.subjectCode} — ${sample.subjectName} (${updatedDocs.length} জন শিক্ষার্থীর ফলাফল এখন অনলাইনে দেখা যাচ্ছে)`,
+                type: 'result',
+                timestamp: 'Just now',
+                read: false,
+                linkTab: 'results_student',
+                targetRole: 'STUDENT',
+            });
+        }
+        res.json({ updatedCount: updatedDocs.length, isPublished: nextPublished });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to update batch publish status' });
+    }
+});
+
+app.delete('/api/assessments/:id', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const id = req.params.id;
+        const mongo = await getMongoDb();
+        if (mongo) {
+            await mongo.collection('exam_assessments').deleteOne({ id });
+        }
+        memoryAssessments = memoryAssessments.filter((x) => x.id !== id);
+        await logAction(req, 'DELETE_ASSESSMENT', `Deleted assessment ${id}`);
+        res.json({ success: true });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to delete assessment' });
+    }
+});
+
+// ==================== PUBLIC ONLINE RESULT CHECKING (No Login Required) ====================
+app.get('/api/public/online-results', async (req, res) => {
+    try {
+        const rawRoll = String(req.query.roll || '').trim();
+        const normRoll = normalizeDigits(rawRoll).toLowerCase();
+        const semFilter = String(req.query.semester || 'ALL').trim();
+        const examTypeFilter = String(req.query.examType || 'ALL').toUpperCase().trim();
+
+        if (!normRoll) {
+            return res.status(400).json({ error: 'Please enter a Roll Number to check results.' });
+        }
+
+        const [allResults, allAssessments] = await Promise.all([getAllResults(), getAllAssessments()]);
+
+        const finalResults = (allResults || [])
+            .filter((r: any) => normalizeDigits(r.rollNumber || '').trim().toLowerCase() === normRoll)
+            .filter((r: any) => semFilter === 'ALL' || normalizeSemesterKey(r.semester) === normalizeSemesterKey(semFilter))
+            .map((r: any) => {
+                const cohort = (allResults || []).filter(
+                    (o: any) =>
+                        normalizeSemesterKey(o.semester) === normalizeSemesterKey(r.semester) &&
+                        String(o.department || '').trim().toLowerCase() === String(r.department || '').trim().toLowerCase()
+                );
+                const sortedCohort = [...cohort].sort((a: any, b: any) => {
+                    const gpaDiff = Number(b.gpa || 0) - Number(a.gpa || 0);
+                    if (gpaDiff !== 0) return gpaDiff;
+                    const totalA = (a.subjectResults || []).reduce((s: number, x: any) => s + (Number(x.marksObtained) || 0), 0);
+                    const totalB = (b.subjectResults || []).reduce((s: number, x: any) => s + (Number(x.marksObtained) || 0), 0);
+                    return totalB - totalA;
+                });
+                const rankIdx = sortedCohort.findIndex(
+                    (o: any) => normalizeDigits(o.rollNumber || '').trim().toLowerCase() === normRoll
+                );
+                return {
+                    id: r.id,
+                    studentName: r.studentName,
+                    rollNumber: r.rollNumber,
+                    department: r.department,
+                    semester: r.semester,
+                    gpa: Number(r.gpa || 0),
+                    publishedDate: r.publishedDate,
+                    subjectResults: Array.isArray(r.subjectResults) ? r.subjectResults : [],
+                    meritRank: rankIdx >= 0 ? rankIdx + 1 : null,
+                    cohortSize: sortedCohort.length,
+                };
+            });
+
+        const assessments = (allAssessments || [])
+            .filter((a: any) => a.isPublished === true)
+            .filter((a: any) => normalizeDigits(a.rollNumber || '').trim().toLowerCase() === normRoll)
+            .filter((a: any) => semFilter === 'ALL' || normalizeSemesterKey(a.semester) === normalizeSemesterKey(semFilter))
+            .filter((a: any) => examTypeFilter === 'ALL' || examTypeFilter === 'FINAL' || String(a.examType || '').toUpperCase() === examTypeFilter)
+            .map((a: any) => ({
+                id: a.id,
+                examType: a.examType,
+                title: a.title,
+                department: a.department,
+                semester: a.semester,
+                subjectCode: a.subjectCode,
+                subjectName: a.subjectName,
+                maxMarks: a.maxMarks,
+                date: a.date,
+                studentName: a.studentName,
+                rollNumber: a.rollNumber,
+                marksObtained: a.marksObtained,
+                midtermMarks: a.midtermMarks,
+                ctMarks: a.ctMarks,
+                quizMarks: a.quizMarks,
+                theoryFinalMarks: a.theoryFinalMarks,
+                practicalMarks: a.practicalMarks,
+                grade: a.grade,
+                gradePoint: a.gradePoint,
+                remarks: a.remarks,
+            }));
+
+        res.json({
+            rollNumber: normalizeDigits(rawRoll),
+            found: finalResults.length > 0 || assessments.length > 0,
+            finalResults: examTypeFilter === 'ALL' || examTypeFilter === 'FINAL' ? finalResults : [],
+            assessments: examTypeFilter === 'FINAL' ? [] : assessments,
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to check online results' });
     }
 });
 
