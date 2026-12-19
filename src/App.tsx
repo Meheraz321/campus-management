@@ -52,7 +52,8 @@ import { BtebNoticeBoard } from './components/common/BtebNoticeBoard';
 import { DepartmentHeadDashboard } from './components/hod/DepartmentHeadDashboard';
 
 const MainLayout: React.FC = () => {
-  const { isAuthenticated, isAuthChecking, role, activeTab, setActiveTab } = useApp();
+  const { isAuthenticated, isAuthChecking, role, activeTab, setActiveTab, language } = useApp();
+  const isBN = language === 'BN';
 
   if (isAuthChecking) {
     return (
@@ -216,10 +217,26 @@ const MainLayout: React.FC = () => {
       <Header />
       <div className="flex">
         <Sidebar />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">
-          <div key={activeTab} className="edu-enter">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 flex flex-col">
+          <div key={activeTab} className="edu-enter flex-1">
             {renderContent()}
           </div>
+
+          <footer className="mt-10 pt-5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-center sm:text-left">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {isBN
+                ? '© ২০২৬ শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট · সমন্বিত শিক্ষা ব্যবস্থাপনা'
+                : '© 2026 Shariatpur Government Polytechnic Institute · Integrated Academic Portal'}
+            </span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 shadow-sm">
+              <span className="text-slate-500 dark:text-slate-400">
+                {isBN ? 'তৈরি ও ডেভেলপ করেছেন:' : 'Created & Developed by'}
+              </span>
+              <span className="font-extrabold tracking-wide text-indigo-600 dark:text-indigo-400">
+                MD. Mehedi Hasan
+              </span>
+            </div>
+          </footer>
         </main>
       </div>
       <MobileNav />

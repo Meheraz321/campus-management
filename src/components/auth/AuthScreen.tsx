@@ -1549,11 +1549,23 @@ export const AuthScreen: React.FC = () => {
         )}
       </main>
 
-      {/* Clean Institutional Footer */}
-      <footer className="relative z-10 py-4 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-[#0b1020]/60 backdrop-blur-sm">
-        {isBN
-          ? '© ২০২৬ শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট · সমন্বিত শিক্ষা ব্যবস্থাপনা'
-          : '© 2026 Shariatpur Government Polytechnic Institute · Integrated Academic Portal'}
+      {/* Clean Institutional Footer with Prominent Creator Credit */}
+      <footer className="relative z-10 py-5 px-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-[#0b1020]/80 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 text-center sm:text-left">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {isBN
+              ? '© ২০২৬ শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট · সমন্বিত শিক্ষা ব্যবস্থাপনা'
+              : '© 2026 Shariatpur Government Polytechnic Institute · Integrated Academic Portal'}
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 shadow-sm">
+            <span className="text-slate-500 dark:text-slate-400">
+              {isBN ? 'তৈরি ও ডেভেলপ করেছেন:' : 'Created & Developed by'}
+            </span>
+            <span className="font-extrabold tracking-wide text-indigo-600 dark:text-indigo-400">
+              MD. Mehedi Hasan
+            </span>
+          </div>
+        </div>
       </footer>
     </div>
   );
