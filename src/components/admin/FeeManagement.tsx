@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { printDocumentWindow } from '../../utils/exportUtils';
 import { escapeHtml } from '../../utils/reportPrintUtils';
+import { FormFillupFeeChart } from '../common/FormFillupFeeChart';
 
 function isFormFillup(f: Pick<FeeRecord, 'id' | 'title'>): boolean {
   const title = String(f.title || '').toLowerCase();
@@ -53,7 +54,7 @@ export const FeeManagement: React.FC = () => {
   const [studentName, setStudentName] = useState('');
   const [semester, setSemester] = useState<string>('1st Semester');
   const [feeType, setFeeType] = useState<'SEMESTER_FEE' | 'FORM_FILLUP'>('SEMESTER_FEE');
-  const [amount, setAmount] = useState<string>('1500');
+  const [amount, setAmount] = useState<string>('');
   const [status, setStatus] = useState<'PAID' | 'PENDING' | 'OVERDUE'>('PAID');
   const [receiptNo, setReceiptNo] = useState('');
   const [dueDate, setDueDate] = useState(new Date().toISOString().split('T')[0]);
@@ -63,7 +64,7 @@ export const FeeManagement: React.FC = () => {
   const [bulkDept, setBulkDept] = useState('ALL');
   const [bulkSem, setBulkSem] = useState<string>('1st Semester');
   const [bulkType, setBulkType] = useState<'SEMESTER_FEE' | 'FORM_FILLUP'>('SEMESTER_FEE');
-  const [bulkAmount, setBulkAmount] = useState<string>('1500');
+  const [bulkAmount, setBulkAmount] = useState<string>('');
   const [bulkStatus, setBulkStatus] = useState<'PAID' | 'PENDING' | 'OVERDUE'>('PENDING');
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -217,6 +218,9 @@ export const FeeManagement: React.FC = () => {
           <span>{feedback.text}</span>
         </div>
       )}
+
+      {/* Board Form Fill-up & Referred Fee Chart (1st - 8th Semester) */}
+      <FormFillupFeeChart mode="STAFF" />
 
       {/* Single Roll Update Form + Bulk Assign */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

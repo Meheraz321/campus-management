@@ -677,7 +677,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
   return (
     <div className="space-y-5">
       {/* Signature Unique Banner (SGPI × BTEB Probidhan-2022) */}
-      <div className="relative overflow-hidden rounded-3xl border border-teal-500/25 bg-gradient-to-br from-slate-950 via-teal-950/75 to-indigo-950/90 p-6 sm:p-7 text-white shadow-2xl">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-2xl">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/15 px-3.5 py-1 text-[11px] font-bold text-teal-200">

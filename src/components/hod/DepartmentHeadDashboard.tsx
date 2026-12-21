@@ -211,7 +211,7 @@ export const DepartmentHeadDashboard: React.FC<DepartmentHeadDashboardProps> = (
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner / HOD Identity Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-purple-900/40 sm:p-8">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-8">
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
             <UserAvatar

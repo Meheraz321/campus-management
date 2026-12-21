@@ -7,10 +7,6 @@ import {
   CheckCircle2,
   Menu,
   X,
-  Building2,
-  Award,
-  DollarSign,
-  Compass,
   MessageSquare,
   Users,
   GraduationCap,
@@ -22,7 +18,7 @@ export const MobileNav: React.FC = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const isBN = language === 'BN';
 
-  // Bottom main 4 icons based on role
+  // Bottom main 4 icons based on role (exact original items & order preserved)
   const getBottomNavItems = () => {
     if (role === 'STUDENT') {
       return [
@@ -78,8 +74,8 @@ export const MobileNav: React.FC = () => {
 
   return (
     <>
-      {/* Mobile Bottom Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-slate-200 bg-white/95 px-2 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
+      {/* Floating Glass Mobile Bottom Bar */}
+      <div className="fixed bottom-2 left-2 right-2 sm:bottom-2.5 sm:left-2.5 sm:right-2.5 z-40 flex h-16 items-center justify-around rounded-2xl border border-slate-200/80 bg-white/88 px-1 sm:px-2 shadow-[0_16px_40px_-14px_rgba(15,23,42,0.28)] backdrop-blur-2xl dark:border-white/[0.11] dark:bg-[#0B1222]/90 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] md:hidden">
         {navItems.map(item => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -87,14 +83,17 @@ export const MobileNav: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-1 text-[10px] font-medium transition-colors ${
+              className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 sm:px-2.5 py-1.5 text-[10px] font-semibold transition-all duration-200 cursor-pointer ${
                 isActive
-                  ? 'text-indigo-600 dark:text-indigo-400'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'text-[#FF9500] dark:text-[#FF9500]'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
               }`}
             >
-              <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
+              {isActive && (
+                <span className="absolute -top-1.5 h-[3px] w-7 rounded-full bg-gradient-to-r from-[#FF9500] to-[#9333EA] shadow-[0_0_10px_rgba(255,149,0,0.75)]" />
+              )}
+              <Icon className={`h-5 w-5 shrink-0 transition-transform duration-200 ${isActive ? 'scale-110' : ''}`} />
+              <span className="max-w-full truncate">{item.label}</span>
             </button>
           );
         })}
@@ -102,46 +101,54 @@ export const MobileNav: React.FC = () => {
         {/* Drawer Menu Button */}
         <button
           onClick={() => setIsDrawerOpen(true)}
-          className="flex flex-col items-center gap-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 sm:px-2.5 py-1.5 text-[10px] font-semibold text-slate-500 transition-colors hover:text-slate-800 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC] cursor-pointer"
         >
-          <Menu className="h-5 w-5" />
-          <span>{isBN ? 'আরও' : 'More'}</span>
+          <Menu className="h-5 w-5 shrink-0" />
+          <span className="max-w-full truncate">{isBN ? 'আরও' : 'More'}</span>
         </button>
       </div>
 
-      {/* Slide Drawer */}
+      {/* Smooth Slide-in Glass Drawer */}
       {isDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex bg-slate-900/60 backdrop-blur-sm md:hidden">
-          <div className="flex w-4/5 max-w-xs flex-col bg-white p-5 shadow-2xl dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
-              <span className="text-sm font-bold text-slate-900 dark:text-white">
-                {isBN ? 'ক্যাম্পাস নেভিগেশন' : 'Campus Navigation'}
-              </span>
+        <div className="animate-fade-in fixed inset-0 z-50 flex bg-[#070B16]/75 backdrop-blur-sm md:hidden">
+          <div className="edu-drawer-in flex w-4/5 max-w-xs flex-col border-r border-slate-200/80 bg-white/95 p-5 shadow-2xl backdrop-blur-2xl dark:border-white/[0.10] dark:bg-[#0B1222]/96">
+            <div className="flex items-center justify-between border-b border-slate-200/80 pb-4 dark:border-white/[0.08]">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl sgpi-btn-gradient text-white">
+                  <GraduationCap className="h-4.5 w-4.5" />
+                </div>
+                <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-[#F8FAFC]">
+                  {isBN ? 'ক্যাম্পাস নেভিগেশন' : 'Campus Navigation'}
+                </span>
+              </div>
               <button
                 onClick={() => setIsDrawerOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-xl border border-slate-200/80 p-1.5 text-slate-500 transition-colors hover:bg-slate-100 dark:border-white/[0.08] dark:text-[#94A3B8] dark:hover:bg-white/[0.07] dark:hover:text-white cursor-pointer"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4.5 w-4.5" />
               </button>
             </div>
 
-            <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
-              {fullDrawerNav.map(item => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setIsDrawerOpen(false);
-                  }}
-                  className={`w-full text-left rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                    activeTab === item.id
-                      ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <div className="mt-4 flex-1 space-y-1.5 overflow-y-auto pr-1">
+              {fullDrawerNav.map(item => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setIsDrawerOpen(false);
+                    }}
+                    className={`w-full text-left rounded-xl px-3.5 py-2.5 text-xs transition-all duration-200 cursor-pointer ${
+                      isActive
+                        ? 'sgpi-btn-gradient font-semibold text-white'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-white/[0.06] dark:hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div className="flex-1" onClick={() => setIsDrawerOpen(false)} />

@@ -261,8 +261,8 @@ export const StudentDashboard: React.FC = () => {
       </div>
 
       {/* Digital Study Portal Spotlight Banner */}
-      <div className="rounded-3xl border border-indigo-900/40 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="edu-hero-surface rounded-3xl p-6 text-white shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 border border-indigo-400/30">
               <GraduationCap className="h-3.5 w-3.5 text-indigo-400" />
@@ -278,7 +278,7 @@ export const StudentDashboard: React.FC = () => {
 
           <button
             onClick={() => setActiveTab('materials_student')}
-            className="flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg hover:bg-indigo-500 transition active:scale-95 shrink-0 cursor-pointer"
+            className="sgpi-btn-gradient flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shrink-0 cursor-pointer"
           >
             <span>{isBN ? 'সম্পূর্ণ স্টাডি পোর্টাল ওপেন করুন' : 'Open Study Portal'}</span>
             <ArrowRight className="h-4 w-4" />

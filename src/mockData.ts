@@ -334,7 +334,7 @@ export const STATIC_FACULTY_MEMBERS: StaticFacultyEntry[] = [
     role: 'TEACHER',
     category: 'TECH',
     designation: 'Instructor (Tech)',
-    department: 'Computer Science and Technology',
+    department: 'Electrical Technology',
     departmentCode: 'ET',
     isDepartmentHead: false,
     subjectSpecialty: 'Instrumentation and Process Control',

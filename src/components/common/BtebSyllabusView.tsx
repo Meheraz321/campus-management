@@ -242,7 +242,7 @@ export const BtebSyllabusView: React.FC = () => {
         <button
           type="button"
           onClick={handlePrintSyllabus}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-500 transition cursor-pointer shrink-0"
+          className="sgpi-btn-gradient inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white cursor-pointer shrink-0"
         >
           <Printer className="h-4 w-4" />
           <span>{isBN ? 'সিলেবাস প্রিন্ট / PDF' : 'Print / Save Syllabus'}</span>
@@ -250,7 +250,7 @@ export const BtebSyllabusView: React.FC = () => {
       </div>
 
       {/* Technology Switcher Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="edu-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {TECH_KEYS.map((key) => {
           const meta = BTEB_TECH_CATALOG[key];
           const Icon = TECH_ICONS[key];
@@ -260,10 +260,10 @@ export const BtebSyllabusView: React.FC = () => {
               key={key}
               type="button"
               onClick={() => setSelectedTech(key)}
-              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+              className={`edu-card-hover rounded-2xl border p-3.5 text-left transition cursor-pointer ${
                 active
-                  ? 'border-indigo-500 bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
-                  : 'border-slate-200/80 bg-white text-slate-800 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                  ? 'sgpi-btn-gradient border-transparent text-white'
+                  : 'border-slate-200/80 bg-white text-slate-800 hover:border-indigo-300 dark:border-white/[0.09] dark:bg-slate-900 dark:text-slate-200'
               }`}
             >
               <div className="flex items-center justify-between">

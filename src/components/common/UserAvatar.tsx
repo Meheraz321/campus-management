@@ -97,13 +97,13 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const initials = getInitials(name);
 
   return (
-    <div className={`relative inline-block shrink-0 select-none ${className}`}>
+    <div className={`relative inline-flex shrink-0 select-none ${className}`}>
       {hasCustomPhoto ? (
         <img
           src={src!}
           alt={name}
           onError={() => setImgError(true)}
-          className={`${sizeClasses} rounded-2xl object-cover shadow-md border-2 border-white/40 dark:border-slate-700 transition duration-200`}
+          className={`${sizeClasses} block rounded-2xl object-cover object-top shadow-md border-2 border-white/40 dark:border-slate-700 transition duration-200`}
         />
       ) : (
         <div

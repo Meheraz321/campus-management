@@ -141,7 +141,7 @@ Registered: ${user.registeredAt}`;
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 text-white shadow-xl">
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div>

@@ -238,7 +238,7 @@ export const BtebNoticeBoard: React.FC<BtebNoticeBoardProps> = ({
 
       {/* Hero Banner */}
       {!embedded && (
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-950 p-6 sm:p-8 text-white border border-indigo-900/40 shadow-2xl">
+        <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-2xl">
           <div className="relative z-10">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -613,17 +613,19 @@ export const BtebNoticeBoard: React.FC<BtebNoticeBoardProps> = ({
                       )}
                     </div>
 
-                    {notice.sourceUrl && (
-                      <a
-                        href={notice.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 text-[11px] font-bold transition shrink-0"
-                      >
-                        <span>{isBN ? 'বিস্তারিত' : 'View Notice'}</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {notice.sourceUrl && (
+                        <a
+                          href={notice.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 text-[11px] font-bold transition shrink-0"
+                        >
+                          <span>{isBN ? 'বিস্তারিত' : 'View Notice'}</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

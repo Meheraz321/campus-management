@@ -425,21 +425,32 @@ export const AuthScreen: React.FC = () => {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden academic-canvas text-slate-900 dark:text-slate-100 flex flex-col justify-between font-sans transition-colors duration-200">
-      {/* Subtle Ambient Accent Wash */}
+      {/* Subtle Ambient Orange, Purple & Cyan Backdrop Lighting */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
-          className="edu-float absolute -top-40 left-1/4 h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-[120px] opacity-30 dark:opacity-45"
-          style={{ background: 'radial-gradient(circle, var(--color-indigo-500, #6366f1) 0%, transparent 70%)' }}
+          className="edu-float absolute -top-44 left-[12%] h-[580px] w-[580px] -translate-x-1/2 rounded-full blur-[135px] opacity-25 dark:opacity-35"
+          style={{ background: 'radial-gradient(circle, rgba(255, 149, 0, 0.52) 0%, transparent 68%)' }}
         />
         <div
-          className="edu-float absolute -bottom-48 right-0 h-[480px] w-[480px] rounded-full blur-[130px] opacity-20 dark:opacity-35"
-          style={{ background: 'radial-gradient(circle, var(--color-indigo-400, #818cf8) 0%, transparent 70%)', animationDelay: '-4s' }}
+          className="edu-float-reverse absolute top-[28%] -right-24 h-[560px] w-[560px] rounded-full blur-[145px] opacity-20 dark:opacity-38"
+          style={{ background: 'radial-gradient(circle, rgba(147, 51, 234, 0.62) 0%, transparent 70%)' }}
+        />
+        <div
+          className="edu-float absolute -bottom-48 left-[48%] h-[460px] w-[460px] rounded-full blur-[140px] opacity-15 dark:opacity-26"
+          style={{ background: 'radial-gradient(circle, rgba(34, 211, 238, 0.38) 0%, transparent 70%)', animationDelay: '-6s' }}
         />
       </div>
 
-      {/* Clean Single-Row Institutional Top Bar */}
-      <header className="relative z-20 sticky top-0 border-b border-slate-200/70 bg-white/80 backdrop-blur-lg dark:border-slate-800/70 dark:bg-[#0b1020]/80">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 px-5 sm:px-8 py-3.5">
+      {/* Floating Glass Institutional Top Bar */}
+      <header className="relative z-20 sticky top-0 border-b border-slate-200/75 bg-white/80 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#0B1222]/82 shadow-sm dark:shadow-[0_14px_38px_-14px_rgba(0,0,0,0.75)]">
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-55 dark:opacity-75"
+          style={{
+            background:
+              'linear-gradient(90deg, transparent 0%, rgba(255,149,0,0.5) 28%, rgba(168,85,247,0.6) 55%, rgba(34,211,238,0.45) 82%, transparent 100%)',
+          }}
+        />
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 px-5 sm:px-8 py-3">
           {/* Brand Wordmark */}
           <button
             type="button"
@@ -448,12 +459,12 @@ export const AuthScreen: React.FC = () => {
               setShowPublicDirectory(false);
               setShowPublicNotices(false);
             }}
-            className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
+            className="flex items-center gap-3 min-w-0 cursor-pointer text-left group"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/25 shrink-0 transition-transform hover:scale-105">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl sgpi-btn-gradient text-white shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-[0_8px_20px_-6px_rgba(255,149,0,0.45)]">
               <School className="h-5 w-5" />
             </div>
-            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+            <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-[#F8FAFC] whitespace-nowrap shrink-0">
               {isBN ? 'শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট' : 'Shariatpur Government Polytechnic Institute'}
             </span>
           </button>
@@ -517,14 +528,14 @@ export const AuthScreen: React.FC = () => {
 
           {/* Compact Language + Theme Action Zone */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700/80 dark:bg-slate-800/80">
+            <div className="flex items-center rounded-xl border border-slate-200/85 bg-slate-100/80 p-0.5 backdrop-blur-md dark:border-white/[0.09] dark:bg-[#070B16]/75">
               <button
                 type="button"
                 onClick={() => setLanguage('BN')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                   language === 'BN'
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'sgpi-btn-gradient text-white shadow-sm'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 বাংলা
@@ -532,10 +543,10 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setLanguage('EN')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                   language === 'EN'
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'sgpi-btn-gradient text-white shadow-sm'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 English
@@ -545,10 +556,14 @@ export const AuthScreen: React.FC = () => {
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:text-white transition cursor-pointer"
+              className="group flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/85 bg-white/85 text-slate-600 hover:border-orange-400/50 dark:border-white/[0.09] dark:bg-white/[0.045] dark:text-[#94A3B8] dark:hover:border-orange-400/45 dark:hover:text-white transition-all cursor-pointer"
               title={isBN ? 'থিম পরিবর্তন' : 'Toggle Theme'}
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-indigo-600" />}
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-[#FF9500] transition-transform duration-300 group-hover:rotate-45" />
+              ) : (
+                <Moon className="h-4 w-4 text-purple-600 transition-transform duration-300 group-hover:-rotate-12" />
+              )}
             </button>
           </div>
         </div>
@@ -570,193 +585,233 @@ export const AuthScreen: React.FC = () => {
           </div>
         ) : (
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-stretch">
-            {/* Left Editorial Campus Showcase Column */}
-            <div className="edu-enter lg:col-span-7 relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl min-h-[420px] lg:min-h-[580px] flex flex-col justify-end bg-slate-900 group">
+            {/* Left Cinematic Campus Showcase Column */}
+            <div className="edu-enter lg:col-span-7 relative overflow-hidden rounded-[28px] border border-slate-200/80 dark:border-white/[0.11] shadow-2xl shadow-slate-900/20 dark:shadow-[0_32px_70px_-22px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.10)] min-h-[420px] sm:min-h-[490px] lg:min-h-[640px] flex flex-col justify-end bg-[#070B16] group">
               <img
                 src="/assets/aistudio/image_46362825.png"
                 alt="Shariatpur Government Polytechnic Institute Main Gate"
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 h-full w-full object-cover object-[center_26%] saturate-[0.96] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                className="ken-burns-bg absolute inset-0 h-full w-full object-cover object-[center_26%] saturate-[1.02] transition-opacity duration-500"
               />
-              {/* Measured contrast scrim — keeps the campus gate & archway clear while ensuring crisp text contrast below */}
+              {/* Cinematic multi-stop dark scrim */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(11,16,32,0.06) 0%, rgba(11,16,32,0.22) 38%, rgba(11,16,32,0.78) 64%, rgba(11,16,32,0.95) 100%)',
+                    'linear-gradient(180deg, rgba(7,11,22,0.10) 0%, rgba(7,11,22,0.20) 32%, rgba(7,11,22,0.78) 63%, rgba(7,11,22,0.97) 100%)',
+                }}
+              />
+              {/* Elegant ambient orange / purple / cyan rim lighting */}
+              <div
+                className="pointer-events-none absolute inset-0 opacity-60"
+                style={{
+                  background:
+                    'radial-gradient(75% 52% at 6% 100%, rgba(255,149,0,0.26) 0%, transparent 65%), radial-gradient(68% 55% at 96% 96%, rgba(147,51,234,0.32) 0%, transparent 65%), radial-gradient(50% 40% at 85% 6%, rgba(34,211,238,0.14) 0%, transparent 62%)',
+                }}
+              />
+              {/* Top subtle glass rim line */}
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-70"
+                style={{
+                  background: 'linear-gradient(90deg, rgba(255,149,0,0.65) 0%, rgba(168,85,247,0.6) 55%, rgba(34,211,238,0.4) 100%)',
                 }}
               />
 
               <div className="relative z-10 p-6 sm:p-9 lg:p-10 text-white space-y-5">
-                <div className="text-xs font-medium tracking-wide text-slate-200/90 flex flex-wrap items-center gap-2">
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-[#0B1222]/55 px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-slate-100/95 backdrop-blur-md">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
                   <span>{isBN ? 'বাংলাদেশ কারিগরি শিক্ষা বোর্ড অধিভুক্ত' : 'Affiliated with BTEB'}</span>
-                  <span aria-hidden="true">·</span>
+                  <span aria-hidden="true" className="text-white/40">·</span>
                   <span>{isBN ? 'প্রবিধান-২০২২' : 'Probidhan-2022'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{isBN ? 'ডিজিটাল ক্যাম্পাস' : 'Digital Campus'}</span>
+                  <span aria-hidden="true" className="text-white/40">·</span>
+                  <span className="text-[#22D3EE]">{isBN ? 'ডিজিটাল ক্যাম্পাস' : 'Digital Campus'}</span>
                 </div>
 
-                <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] font-extrabold leading-[1.12] tracking-tight max-w-xl" style={{ textWrap: 'balance' }}>
+                <h2
+                  className="text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] max-w-xl text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]"
+                  style={{ textWrap: 'balance' }}
+                >
                   {isBN
                     ? 'শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট'
                     : 'Shariatpur Government Polytechnic Institute'}
                 </h2>
 
-                <p className="text-sm text-slate-200/90 max-w-lg leading-relaxed">
+                <p className="text-sm sm:text-[15px] text-slate-200/90 max-w-lg leading-relaxed">
                   {isBN
                     ? 'হাজিরা, মিডটার্ম, ক্লাস টেস্ট, কুইজ, গ্রেডশিট, টেবুলেশন শিট, মেরিট লিস্ট ও লাইভ BTEB নোটিশ — আধুনিক ও সমন্বিত শিক্ষা ব্যবস্থাপনায়।'
                     : 'Attendance, midterm exams, class tests, quizzes, grade sheets, tabulation sheets, merit lists, and live BTEB notices in one unified academic workspace.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => setShowPublicResults(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-lg hover:bg-slate-100 transition cursor-pointer whitespace-nowrap"
+                    className="group/cta sgpi-btn-gradient inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
                   >
-                    <Globe className="h-4 w-4 text-indigo-600" />
+                    <Globe className="h-4 w-4 transition-transform duration-200 group-hover/cta:rotate-12" />
                     <span>{isBN ? 'ফলাফল যাচাই করুন' : 'Check Results'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPublicNotices(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.09] backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:border-[#22D3EE]/50 hover:bg-white/[0.16] cursor-pointer whitespace-nowrap"
                   >
-                    <Bell className="h-4 w-4" />
+                    <Bell className="h-4 w-4 text-[#22D3EE]" />
                     <span>{isBN ? 'লাইভ নোটিশ বোর্ড' : 'Live Notices'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPublicDirectory(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.09] backdrop-blur-md px-4 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-px hover:border-[#A855F7]/50 hover:bg-white/[0.16] cursor-pointer whitespace-nowrap"
                   >
-                    <Users className="h-4 w-4" />
+                    <Users className="h-4 w-4 text-[#A855F7]" />
                     <span>{isBN ? 'শিক্ষকবৃন্দ' : 'Faculty List'}</span>
                   </button>
                 </div>
 
-                {/* Clean Unboxed Institutional Facts */}
-                <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/15 max-w-md tabular-nums">
-                  <div>
-                    <div className="text-xl font-bold text-white">4 Years</div>
-                    <div className="text-[11px] text-slate-300">{isBN ? 'ডিপ্লোমা প্রোগ্রাম' : 'Diploma Program'}</div>
+                {/* Refined Glass Academic Statistics Strip */}
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3 pt-2 max-w-md tabular-nums">
+                  <div className="rounded-2xl border border-white/[0.12] bg-[#0B1222]/58 px-3.5 py-2.5 backdrop-blur-md">
+                    <div className="text-lg sm:text-xl font-extrabold text-white tracking-tight">4 Years</div>
+                    <div className="text-[10.5px] font-medium text-slate-300/90 mt-0.5">{isBN ? 'ডিপ্লোমা প্রোগ্রাম' : 'Diploma Program'}</div>
                   </div>
-                  <div>
-                    <div className="text-xl font-bold text-white">8 Sem.</div>
-                    <div className="text-[11px] text-slate-300">{isBN ? 'সেমিস্টার ট্র্যাকিং' : 'Full Tracking'}</div>
+                  <div className="rounded-2xl border border-white/[0.12] bg-[#0B1222]/58 px-3.5 py-2.5 backdrop-blur-md">
+                    <div className="text-lg sm:text-xl font-extrabold text-white tracking-tight">8 Sem.</div>
+                    <div className="text-[10.5px] font-medium text-slate-300/90 mt-0.5">{isBN ? 'সেমিস্টার ট্র্যাকিং' : 'Full Tracking'}</div>
                   </div>
-                  <div>
-                    <div className="text-xl font-bold text-white">Live</div>
-                    <div className="text-[11px] text-slate-300">{isBN ? 'BTEB নোটিশ সিঙ্ক' : 'Board Notice Sync'}</div>
+                  <div className="rounded-2xl border border-emerald-400/25 bg-[#0B1222]/58 px-3.5 py-2.5 backdrop-blur-md">
+                    <div className="flex items-center gap-1.5 text-lg sm:text-xl font-extrabold text-emerald-300 tracking-tight">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                      Live
+                    </div>
+                    <div className="text-[10.5px] font-medium text-slate-300/90 mt-0.5">{isBN ? 'BTEB নোটিশ সিঙ্ক' : 'Board Notice Sync'}</div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Right Role Auth Card */}
+            {/* Right Floating Glass Authentication Card */}
             <div className="edu-enter lg:col-span-5 flex flex-col justify-center" style={{ animationDelay: '90ms' }}>
-              <div className="w-full bg-[#0b1122] text-white border border-slate-800/90 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-slate-900/20 dark:shadow-black/60">
+              <div className="relative w-full overflow-hidden rounded-[28px] border border-white/[0.11] bg-[#0B1222]/86 p-6 sm:p-7 text-[#F8FAFC] shadow-[0_32px_72px_-20px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-2xl">
+                {/* Top Luminous Gradient Edge */}
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-90"
+                  style={{
+                    background: 'linear-gradient(90deg, #FF9500 0%, #C026D3 52%, #22D3EE 100%)',
+                  }}
+                />
+                {/* Soft internal top-right glow */}
+                <div
+                  className="pointer-events-none absolute -top-24 -right-24 h-52 w-52 rounded-full blur-3xl opacity-30"
+                  style={{ background: 'radial-gradient(circle, rgba(147,51,234,0.8) 0%, transparent 72%)' }}
+                />
+
+                <div className="relative z-10">
                 <div className="mb-5">
-                  <h3 className="text-lg font-bold tracking-tight text-white">
+                  <h3 className="text-xl font-extrabold tracking-tight text-white">
                     {isBN ? 'পোর্টালে প্রবেশ করুন' : 'Sign in to Campus Portal'}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-xs text-[#94A3B8] mt-1">
                     {isBN ? 'আপনার ভূমিকা নির্বাচন করে লগইন বা নিবন্ধন করুন।' : 'Select your role below to sign in or register.'}
                   </p>
                 </div>
               {/* Role Selection Tabs */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1.5 bg-[#0e1424] border border-slate-800/80 rounded-2xl mb-6">
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-[#070B16]/82 border border-white/[0.08] rounded-2xl mb-5 backdrop-blur-md">
                 <button
                   type="button"
                   onClick={() => handleRoleChange('STUDENT')}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl text-[10.5px] font-bold transition-all duration-200 cursor-pointer ${
                     selectedRole === 'STUDENT'
-                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/30'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                      ? 'sgpi-btn-gradient text-white scale-[1.02]'
+                      : 'text-slate-300/85 hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   <GraduationCap className="h-4 w-4" />
-                  <span>{language === 'BN' ? 'শিক্ষার্থী' : 'Student'}</span>
+                  <span className="truncate">{language === 'BN' ? 'শিক্ষার্থী' : 'Student'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleRoleChange('TEACHER')}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl text-[10.5px] font-bold transition-all duration-200 cursor-pointer ${
                     selectedRole === 'TEACHER'
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                      ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-[0_8px_20px_-6px_rgba(16,185,129,0.55)] scale-[1.02]'
+                      : 'text-slate-300/85 hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   <UserCheck className="h-4 w-4" />
-                  <span>{language === 'BN' ? 'শিক্ষক' : 'Teacher'}</span>
+                  <span className="truncate">{language === 'BN' ? 'শিক্ষক' : 'Teacher'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleRoleChange('HOD')}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl text-[10.5px] font-bold transition-all duration-200 cursor-pointer ${
                     selectedRole === 'HOD'
-                      ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-purple-600/30'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                      ? 'bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white shadow-[0_8px_20px_-6px_rgba(168,85,247,0.55)] scale-[1.02]'
+                      : 'text-slate-300/85 hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   <Award className="h-4 w-4" />
-                  <span>{language === 'BN' ? 'বিভাগীয় প্রধান' : 'Head of Dept'}</span>
+                  <span className="truncate">{language === 'BN' ? 'বিভাগীয় প্রধান' : 'Head of Dept'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleRoleChange('PRINCIPAL')}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl text-[10.5px] font-bold transition-all duration-200 cursor-pointer ${
                     selectedRole === 'PRINCIPAL'
-                      ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/30'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                      ? 'bg-gradient-to-br from-amber-400 to-[#FF9500] text-slate-950 shadow-[0_8px_20px_-6px_rgba(255,149,0,0.55)] scale-[1.02]'
+                      : 'text-slate-300/85 hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   <Award className={`h-4 w-4 ${selectedRole === 'PRINCIPAL' ? 'text-slate-950' : 'text-amber-400'}`} />
-                  <span>{language === 'BN' ? 'অধ্যক্ষ' : 'Principal'}</span>
+                  <span className="truncate">{language === 'BN' ? 'অধ্যক্ষ' : 'Principal'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleRoleChange('ADMIN')}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl text-[10.5px] font-bold transition-all duration-200 cursor-pointer ${
                     selectedRole === 'ADMIN'
-                      ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                      ? 'bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-[0_8px_20px_-6px_rgba(244,63,94,0.55)] scale-[1.02]'
+                      : 'text-slate-300/85 hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   <Shield className={`h-4 w-4 ${selectedRole === 'ADMIN' ? 'text-white' : 'text-rose-400'}`} />
-                  <span>{language === 'BN' ? 'মাস্টার অ্যাডমিন' : 'Admin'}</span>
+                  <span className="truncate">{language === 'BN' ? 'মাস্টার অ্যাডমিন' : 'Admin'}</span>
                 </button>
               </div>
 
               {/* Mode Switcher: Login vs Register */}
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-white flex items-center gap-2">
-                    {selectedRole === 'STUDENT' && <GraduationCap className="h-4 w-4 text-indigo-400" />}
-                    {selectedRole === 'TEACHER' && <UserCheck className="h-4 w-4 text-emerald-400" />}
-                    {selectedRole === 'HOD' && <Award className="h-4 w-4 text-purple-400" />}
-                    {selectedRole === 'PRINCIPAL' && <Award className="h-4 w-4 text-amber-400" />}
-                    {selectedRole === 'ADMIN' && <Shield className="h-4 w-4 text-rose-400" />}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-2 truncate">
+                    {selectedRole === 'STUDENT' && <GraduationCap className="h-4 w-4 text-[#FF9500] shrink-0" />}
+                    {selectedRole === 'TEACHER' && <UserCheck className="h-4 w-4 text-emerald-400 shrink-0" />}
+                    {selectedRole === 'HOD' && <Award className="h-4 w-4 text-[#A855F7] shrink-0" />}
+                    {selectedRole === 'PRINCIPAL' && <Award className="h-4 w-4 text-amber-400 shrink-0" />}
+                    {selectedRole === 'ADMIN' && <Shield className="h-4 w-4 text-rose-400 shrink-0" />}
 
-                    {selectedRole === 'ADMIN' && (language === 'BN' ? 'অ্যাডমিন প্যানেল (কেন্দ্রীয় নিয়ন্ত্রণ)' : 'System Admin Panel')}
-                    {selectedRole === 'PRINCIPAL' && (language === 'BN' ? 'অধ্যক্ষ প্যানেল (একাডেমিক ও প্রশাসন)' : 'Principal Executive Panel')}
-                    {selectedRole === 'HOD' && (language === 'BN' ? 'বিভাগীয় প্রধান পোর্টাল' : 'Department Head Portal')}
-                    {selectedRole === 'TEACHER' && (language === 'BN' ? 'শিক্ষক ও ফ্যাকাল্টি পোর্টাল' : 'Faculty & Instructor Portal')}
-                    {selectedRole === 'STUDENT' && (language === 'BN' ? 'শিক্ষার্থী স্টাডি পোর্টাল' : 'Student Study Portal')}
+                    <span className="truncate">
+                      {selectedRole === 'ADMIN' && (language === 'BN' ? 'অ্যাডমিন প্যানেল (কেন্দ্রীয় নিয়ন্ত্রণ)' : 'System Admin Panel')}
+                      {selectedRole === 'PRINCIPAL' && (language === 'BN' ? 'অধ্যক্ষ প্যানেল (একাডেমিক ও প্রশাসন)' : 'Principal Executive Panel')}
+                      {selectedRole === 'HOD' && (language === 'BN' ? 'বিভাগীয় প্রধান পোর্টাল' : 'Department Head Portal')}
+                      {selectedRole === 'TEACHER' && (language === 'BN' ? 'শিক্ষক ও ফ্যাকাল্টি পোর্টাল' : 'Faculty & Instructor Portal')}
+                      {selectedRole === 'STUDENT' && (language === 'BN' ? 'শিক্ষার্থী স্টাডি পোর্টাল' : 'Student Study Portal')}
+                    </span>
                   </span>
                 </div>
 
                 {/* Mode tabs */}
-                <div className="flex items-center gap-1 bg-[#0e1424] border border-slate-800 rounded-xl p-1 text-xs">
+                <div className="flex items-center gap-1 bg-[#070B16]/85 border border-white/[0.08] rounded-xl p-1 text-xs shrink-0">
                   <button
                     type="button"
                     onClick={() => { setAuthMode('LOGIN'); setFeedback(null); }}
-                    className={`px-3.5 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
-                      authMode === 'LOGIN' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                      authMode === 'LOGIN'
+                        ? 'bg-white/[0.14] text-white shadow-inner border border-white/[0.10]'
+                        : 'text-[#94A3B8] hover:text-white'
                     }`}
                   >
                     {isBN ? 'লগইন' : 'Log In'}
@@ -764,8 +819,10 @@ export const AuthScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => { setAuthMode('REGISTER'); setFeedback(null); }}
-                    className={`px-3.5 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
-                      authMode === 'REGISTER' ? 'bg-slate-800 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                      authMode === 'REGISTER'
+                        ? 'bg-white/[0.14] text-white shadow-inner border border-white/[0.10]'
+                        : 'text-[#94A3B8] hover:text-white'
                     }`}
                   >
                     {isBN ? 'নিবন্ধন / রেজিস্ট্রেশন' : 'Register / Sign Up'}
@@ -839,7 +896,7 @@ export const AuthScreen: React.FC = () => {
           {/* FORM AREA */}
           {authMode === 'LOGIN' ? (
             /* LOGIN FORM */
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <form key={`login-${selectedRole}`} onSubmit={handleLoginSubmit} className="edu-enter space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                   {selectedRole === 'STUDENT'
@@ -882,7 +939,7 @@ export const AuthScreen: React.FC = () => {
                         ? 'principal@campus.edu'
                         : 'admin@campus.edu'
                     }
-                    className="w-full rounded-xl border border-slate-700/80 bg-[#0e1526] pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                    className="w-full rounded-xl border border-white/[0.11] bg-[#070B16]/78 pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/25"
                   />
                 </div>
               </div>
@@ -901,7 +958,7 @@ export const AuthScreen: React.FC = () => {
                             : 'Please contact your campus administrator to reset your account password.'
                       })
                     }
-                    className="text-[11px] font-medium text-indigo-400 hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[#A855F7] hover:text-[#FF9500] transition-colors cursor-pointer"
                   >
                     {isBN ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot Password?'}
                   </button>
@@ -916,12 +973,12 @@ export const AuthScreen: React.FC = () => {
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full rounded-xl border border-slate-800 bg-[#0e1526] pl-10 pr-10 py-3 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+                    className="w-full rounded-xl border border-white/[0.11] bg-[#070B16]/78 pl-10 pr-10 py-3 text-sm text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/25"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-[#FF9500] transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -929,12 +986,12 @@ export const AuthScreen: React.FC = () => {
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-400">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-[#94A3B8] hover:text-slate-200 transition-colors">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={e => setRememberMe(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-900 accent-indigo-600 h-4 w-4"
+                    className="rounded border-white/20 bg-[#070B16] accent-[#FF9500] h-4 w-4 cursor-pointer"
                   />
                   <span>{isBN ? 'এই ডিভাইসে আমাকে লগইন রাখুন' : 'Keep me logged in on this device'}</span>
                 </label>
@@ -943,18 +1000,21 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl text-sm font-bold text-white transition shadow-lg mt-2 disabled:opacity-60 cursor-pointer ${
+                className={`group w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl text-sm font-bold text-white transition-all duration-200 mt-2 disabled:opacity-70 cursor-pointer ${
                   selectedRole === 'STUDENT'
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-indigo-600/30'
+                    ? 'sgpi-btn-gradient'
                     : selectedRole === 'TEACHER'
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-600/30'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 shadow-[0_12px_28px_-8px_rgba(16,185,129,0.5)]'
                     : selectedRole === 'HOD'
-                    ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-purple-600/30'
+                    ? 'sgpi-btn-gradient'
                     : selectedRole === 'PRINCIPAL'
-                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/30'
-                    : 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/30'
+                    ? 'bg-gradient-to-r from-[#FF9500] to-amber-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-[0_12px_28px_-8px_rgba(255,149,0,0.5)]'
+                    : 'bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 shadow-[0_12px_28px_-8px_rgba(244,63,94,0.5)]'
                 }`}
               >
+                {isSubmitting && (
+                  <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                )}
                 <span>
                   {selectedRole === 'ADMIN'
                     ? (language === 'BN' ? 'মাস্টার অ্যাডমিন প্যানেলে প্রবেশ করুন' : 'Enter Master Admin Panel')
@@ -966,23 +1026,24 @@ export const AuthScreen: React.FC = () => {
                     ? (language === 'BN' ? 'শিক্ষক পোর্টালে প্রবেশ করুন' : 'Enter Teacher Portal')
                     : (language === 'BN' ? 'শিক্ষার্থী পোর্টালে প্রবেশ করুন' : 'Enter Student Portal')}
                 </span>
-                <ArrowRight className="h-4 w-4" />
+                {!isSubmitting && (
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                )}
               </button>
 
-              <div className="relative my-4 text-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-800/90" />
-                </div>
-                <span className="relative bg-[#080c18] px-3 text-[10px] text-slate-400 uppercase tracking-widest font-bold">
+              <div className="relative my-4 flex items-center gap-3">
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/[0.14] to-white/[0.14]" />
+                <span className="text-[10px] text-[#94A3B8] uppercase tracking-[0.16em] font-bold shrink-0">
                   {language === 'BN' ? 'অথবা ক্লাউড লগইন' : 'OR CLOUD LOGIN'}
                 </span>
+                <div className="h-px flex-1 bg-gradient-to-l from-transparent via-white/[0.14] to-white/[0.14]" />
               </div>
 
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={isGoogleLoading}
-                className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold text-white border border-slate-700/80 bg-[#0e1424] hover:bg-slate-800/90 transition cursor-pointer"
+                className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold text-white border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.10] hover:border-white/[0.22] hover:shadow-[0_10px_24px_-12px_rgba(255,255,255,0.18)] transition-all duration-200 cursor-pointer disabled:opacity-60"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24">
                   <path
@@ -1011,7 +1072,7 @@ export const AuthScreen: React.FC = () => {
             </form>
           ) : (
             /* REGISTER FORM */
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+            <form key={`register-${selectedRole}`} onSubmit={handleRegisterSubmit} className="edu-enter space-y-3.5">
               {/* STUDENT REGISTRATION */}
               {selectedRole === 'STUDENT' && (
                 <>
@@ -1026,7 +1087,7 @@ export const AuthScreen: React.FC = () => {
                           value={regStudentName}
                           onChange={e => setRegStudentName(e.target.value)}
                           placeholder="শিক্ষার্থীর পুরো নাম লিখুন"
-                          className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
                     </div>
@@ -1041,7 +1102,7 @@ export const AuthScreen: React.FC = () => {
                           value={regRollNumber}
                           onChange={e => setRegRollNumber(e.target.value)}
                           placeholder="রোল বা আইডি নম্বর"
-                          className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
                     </div>
@@ -1053,7 +1114,7 @@ export const AuthScreen: React.FC = () => {
                       <select
                         value={regStudentDept}
                         onChange={e => setRegStudentDept(e.target.value)}
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       >
                         {departments.map(d => (
                           <option key={d.id} value={d.name}>{d.name}</option>
@@ -1068,7 +1129,7 @@ export const AuthScreen: React.FC = () => {
                       <select
                         value={regSemester}
                         onChange={e => setRegSemester(e.target.value)}
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       >
                         <option value="1st Semester">1st Semester</option>
                         <option value="2nd Semester">2nd Semester</option>
@@ -1091,7 +1152,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regSessionOption}
                         onChange={e => setRegSessionOption(e.target.value)}
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       >
                         <option value="" disabled>
                           {isBN ? '-- সেশন নির্বাচন করুন (যেমন: 2023-2024) --' : '-- Select Your Session (e.g. 2023-2024) --'}
@@ -1133,7 +1194,7 @@ export const AuthScreen: React.FC = () => {
                         value={regStudentEmail}
                         onChange={e => setRegStudentEmail(e.target.value)}
                         placeholder="e.g. student@campus.edu"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1147,7 +1208,7 @@ export const AuthScreen: React.FC = () => {
                         value={regStudentPass}
                         onChange={e => setRegStudentPass(e.target.value)}
                         placeholder="Create password"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                     <div>
@@ -1158,7 +1219,7 @@ export const AuthScreen: React.FC = () => {
                         value={regStudentConfirmPass}
                         onChange={e => setRegStudentConfirmPass(e.target.value)}
                         placeholder="Confirm password"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1179,7 +1240,7 @@ export const AuthScreen: React.FC = () => {
                           value={regTeacherName}
                           onChange={e => setRegTeacherName(e.target.value)}
                           placeholder="শিক্ষকের পুরো নাম লিখুন"
-                          className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
                     </div>
@@ -1189,7 +1250,7 @@ export const AuthScreen: React.FC = () => {
                       <select
                         value={regDesignation}
                         onChange={e => setRegDesignation(e.target.value)}
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       >
                         <option value="Professor & Head">Professor & Head</option>
                         <option value="Associate Professor">Associate Professor</option>
@@ -1209,7 +1270,7 @@ export const AuthScreen: React.FC = () => {
                       <select
                         value={regTeacherDept}
                         onChange={e => setRegTeacherDept(e.target.value)}
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       >
                         {departments.map(d => (
                           <option key={d.id} value={d.name}>{d.name}</option>
@@ -1226,7 +1287,7 @@ export const AuthScreen: React.FC = () => {
                           value={regTeacherPhone}
                           onChange={e => setRegTeacherPhone(e.target.value)}
                           placeholder="মোবাইল নম্বর লিখুন"
-                          className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
                     </div>
@@ -1242,7 +1303,7 @@ export const AuthScreen: React.FC = () => {
                         value={regTeacherEmail}
                         onChange={e => setRegTeacherEmail(e.target.value)}
                         placeholder="শিক্ষকের ইমেইল এড্রেস লিখুন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1256,7 +1317,7 @@ export const AuthScreen: React.FC = () => {
                         value={regTeacherPass}
                         onChange={e => setRegTeacherPass(e.target.value)}
                         placeholder="পাসওয়ার্ড দিন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                     <div>
@@ -1267,7 +1328,7 @@ export const AuthScreen: React.FC = () => {
                         value={regTeacherConfirmPass}
                         onChange={e => setRegTeacherConfirmPass(e.target.value)}
                         placeholder="পাসওয়ার্ড নিশ্চিত করুন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1287,7 +1348,7 @@ export const AuthScreen: React.FC = () => {
                         value={regHodName}
                         onChange={e => setRegHodName(e.target.value)}
                         placeholder="বিভাগীয় প্রধানের নাম লিখুন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1298,7 +1359,7 @@ export const AuthScreen: React.FC = () => {
                       <select
                         value={regHodDept}
                         onChange={e => setRegHodDept(e.target.value)}
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       >
                         {departments.map(d => (
                           <option key={d.id} value={d.name}>{d.name}</option>
@@ -1316,7 +1377,7 @@ export const AuthScreen: React.FC = () => {
                           value={regHodEmail}
                           onChange={e => setRegHodEmail(e.target.value)}
                           placeholder="ইমেইল এড্রেস লিখুন"
-                          className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
                     </div>
@@ -1331,7 +1392,7 @@ export const AuthScreen: React.FC = () => {
                         value={regHodPass}
                         onChange={e => setRegHodPass(e.target.value)}
                         placeholder="পাসওয়ার্ড দিন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                     <div>
@@ -1342,7 +1403,7 @@ export const AuthScreen: React.FC = () => {
                         value={regHodConfirmPass}
                         onChange={e => setRegHodConfirmPass(e.target.value)}
                         placeholder="পাসওয়ার্ড নিশ্চিত করুন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1364,7 +1425,7 @@ export const AuthScreen: React.FC = () => {
                         value={regPrincipalName}
                         onChange={e => setRegPrincipalName(e.target.value)}
                         placeholder="e.g. Prof. Dr. M. A. Rahman"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1381,7 +1442,7 @@ export const AuthScreen: React.FC = () => {
                         value={regPrincipalEmail}
                         onChange={e => setRegPrincipalEmail(e.target.value)}
                         placeholder="principal@campus.edu"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1397,7 +1458,7 @@ export const AuthScreen: React.FC = () => {
                         value={regPrincipalPhone}
                         onChange={e => setRegPrincipalPhone(e.target.value)}
                         placeholder="+880 1711-000000"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1411,7 +1472,7 @@ export const AuthScreen: React.FC = () => {
                         value={regPrincipalPass}
                         onChange={e => setRegPrincipalPass(e.target.value)}
                         placeholder="পাসওয়ার্ড দিন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                     <div>
@@ -1422,7 +1483,7 @@ export const AuthScreen: React.FC = () => {
                         value={regPrincipalConfirmPass}
                         onChange={e => setRegPrincipalConfirmPass(e.target.value)}
                         placeholder="পাসওয়ার্ড নিশ্চিত করুন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1444,7 +1505,7 @@ export const AuthScreen: React.FC = () => {
                         value={regAdminName}
                         onChange={e => setRegAdminName(e.target.value)}
                         placeholder="e.g. Master SysAdmin"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1461,7 +1522,7 @@ export const AuthScreen: React.FC = () => {
                         value={regAdminEmail}
                         onChange={e => setRegAdminEmail(e.target.value)}
                         placeholder="admin@campus.edu"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1478,7 +1539,7 @@ export const AuthScreen: React.FC = () => {
                         value={regAdminKey}
                         onChange={e => setRegAdminKey(e.target.value)}
                         placeholder="e.g. ADMIN123 or ROOT2026"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1492,7 +1553,7 @@ export const AuthScreen: React.FC = () => {
                         value={regAdminPass}
                         onChange={e => setRegAdminPass(e.target.value)}
                         placeholder="পাসওয়ার্ড দিন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                     <div>
@@ -1503,7 +1564,7 @@ export const AuthScreen: React.FC = () => {
                         value={regAdminConfirmPass}
                         onChange={e => setRegAdminConfirmPass(e.target.value)}
                         placeholder="পাসওয়ার্ড নিশ্চিত করুন"
-                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
                   </div>
@@ -1513,20 +1574,25 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-white transition shadow-lg mt-3 bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/30 disabled:opacity-60 cursor-pointer"
+                className="group sgpi-btn-gradient w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white transition-all duration-200 mt-3 disabled:opacity-65 cursor-pointer"
               >
+                {isSubmitting && (
+                  <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                )}
                 <span>
                   {isSubmitting
                     ? (language === 'BN' ? 'সংরক্ষণ হচ্ছে...' : 'Saving to Database...')
                     : (language === 'BN' ? 'অ্যাকাউন্ট নিবন্ধন সম্পন্ন করুন' : 'Register Account & Enter Campus App')}
                 </span>
-                <ArrowRight className="h-4 w-4" />
+                {!isSubmitting && (
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                )}
               </button>
             </form>
           )}
 
           {/* Academic Support & Form Reset */}
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="mt-6 pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#94A3B8]">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
               {language === 'BN'
@@ -1537,12 +1603,13 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={clearFormFields}
-                className="text-indigo-400 hover:text-indigo-300 underline font-semibold transition text-xs shrink-0 cursor-pointer"
+                className="text-[#FF9500] hover:text-[#A855F7] underline font-semibold transition-colors text-xs shrink-0 cursor-pointer"
               >
                 {language === 'BN' ? 'ফর্ম ক্লিয়ার করুন' : 'Clear Form'}
               </button>
             )}
           </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1550,18 +1617,18 @@ export const AuthScreen: React.FC = () => {
       </main>
 
       {/* Clean Institutional Footer with Prominent Creator Credit */}
-      <footer className="relative z-10 py-5 px-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-[#0b1020]/80 backdrop-blur-md">
+      <footer className="relative z-10 py-5 px-4 border-t border-slate-200/80 dark:border-white/[0.08] bg-white/75 dark:bg-[#0c1425]/78 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 text-center sm:text-left">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-xs text-slate-500 dark:text-[#94A3B8]">
             {isBN
               ? '© ২০২৬ শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট · সমন্বিত শিক্ষা ব্যবস্থাপনা'
               : '© 2026 Shariatpur Government Polytechnic Institute · Integrated Academic Portal'}
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 shadow-sm">
-            <span className="text-slate-500 dark:text-slate-400">
+          <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 dark:border-white/[0.12] bg-orange-500/10 dark:bg-[rgba(20,30,52,0.75)] px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-[#F8FAFC] shadow-sm backdrop-blur-md">
+            <span className="text-slate-500 dark:text-[#94A3B8]">
               {isBN ? 'তৈরি ও ডেভেলপ করেছেন:' : 'Created & Developed by'}
             </span>
-            <span className="font-extrabold tracking-wide text-indigo-600 dark:text-indigo-400">
+            <span className="font-extrabold tracking-wide sgpi-text-gradient">
               MD. Mehedi Hasan
             </span>
           </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { FeeRecord } from '../../types';
 import {
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { printDocumentWindow } from '../../utils/exportUtils';
 import { escapeHtml } from '../../utils/reportPrintUtils';
+import { FormFillupFeeChart } from '../common/FormFillupFeeChart';
 
 function isFormFillupRecord(f: Pick<FeeRecord, 'id' | 'title'>): boolean {
   const title = String(f.title || '').toLowerCase();
@@ -51,11 +52,19 @@ export const StudentFees: React.FC = () => {
   // Student submission form state
   const [submitCategory, setSubmitCategory] = useState<'SEMESTER_FEE' | 'FORM_FILLUP'>('SEMESTER_FEE');
   const [submitSemester, setSubmitSemester] = useState<string>(currentStudent.semester || '1st Semester');
-  const [submitAmount, setSubmitAmount] = useState<string>('1500');
+  const [submitAmount, setSubmitAmount] = useState<string>('');
   const [submitReceiptNo, setSubmitReceiptNo] = useState<string>('');
   const [submitDate, setSubmitDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const submitFormRef = useRef<HTMLDivElement>(null);
+
+  const handleUseChartAmount = (sem: string, amt: number) => {
+    setSubmitCategory('FORM_FILLUP');
+    setSubmitSemester(sem);
+    if (amt > 0) setSubmitAmount(String(amt));
+    submitFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   // All fee & form fill-up records matching logged-in student
   const myRecords = useMemo(() => {
@@ -96,6 +105,19 @@ export const StudentFees: React.FC = () => {
   const isSemFeeVerified = activeSemFeeRecord?.status === 'PAID';
   const isFormVerified = activeFormFillupRecord?.status === 'PAID';
   const isFullyCleared = Boolean(isSemFeeVerified && isFormVerified);
+
+  const personalTotals = useMemo(() => {
+    let paid = 0;
+    let due = 0;
+    let inReview = 0;
+    for (const r of myRecords) {
+      const amt = Math.max(0, Number(r.amount) || 0);
+      if (r.status === 'PAID') paid += amt;
+      else if (isStudentSubmitted(r)) inReview += amt;
+      else due += amt;
+    }
+    return { paid, due, inReview };
+  }, [myRecords]);
 
   const handleSelfSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -360,7 +382,7 @@ export const StudentFees: React.FC = () => {
                 {getCleanReceiptDisplay(activeFormFillupRecord?.receiptNo) || '—'}
               </span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between items-center">
               <span className="text-slate-400">{isBN ? 'সম্পন্ন / শেষ তারিখ' : 'Date / Deadline'}:</span>
               <span className="font-mono">
                 {activeFormFillupRecord?.paidDate || activeFormFillupRecord?.dueDate || '—'}
@@ -446,9 +468,12 @@ export const StudentFees: React.FC = () => {
         </div>
       </div>
 
+      {/* Board Form Fill-up & Referred Fee Chart (1st - 8th Semester) */}
+      <FormFillupFeeChart mode="STUDENT" onUseAmount={handleUseChartAmount} />
+
       {/* 1st - 8th Semester Overview Grid */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               {isBN
@@ -457,21 +482,34 @@ export const StudentFees: React.FC = () => {
             </h2>
             <p className="text-[11px] text-slate-400">
               {isBN
-                ? 'যেকোনো সেমিস্টারে ক্লিক করে বিস্তারিত অবস্থা দেখুন'
-                : 'Click any semester card to inspect its Semester Fee & Form Fill-up details'}
+                ? 'যেকোনো সেমিস্টারে ক্লিক করে বিস্তারিত অবস্থা ও টাকার হিসাব দেখুন'
+                : 'Click any semester card to inspect its exact fee & Form Fill-up details'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setSelectedSemFilter('ALL')}
-            className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition cursor-pointer ${
-              selectedSemFilter === 'ALL'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-            }`}
-          >
-            {isBN ? 'সব সেমিস্টার দেখুন' : 'Show All Semesters'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 font-mono font-bold text-emerald-600 dark:text-emerald-300">
+              {isBN ? 'পরিশোধিত:' : 'Paid:'} ৳{personalTotals.paid.toLocaleString('en-US')}
+            </span>
+            {personalTotals.inReview > 0 && (
+              <span className="rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-1 font-mono font-bold text-indigo-600 dark:text-indigo-300">
+                {isBN ? 'যাচাই বাকি:' : 'Review:'} ৳{personalTotals.inReview.toLocaleString('en-US')}
+              </span>
+            )}
+            <span className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 font-mono font-bold text-amber-600 dark:text-amber-300">
+              {isBN ? 'বকেয়া:' : 'Due:'} ৳{personalTotals.due.toLocaleString('en-US')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedSemFilter('ALL')}
+              className={`rounded-lg px-3 py-1 font-bold transition cursor-pointer ${
+                selectedSemFilter === 'ALL'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              {isBN ? 'সব সেমিস্টার' : 'All Semesters'}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
@@ -501,52 +539,52 @@ export const StudentFees: React.FC = () => {
                 <div className="text-[11px] font-extrabold text-slate-800 dark:text-white">
                   {sem.replace(' Semester', ' Sem')}
                 </div>
-                <div className="mt-2 space-y-1 text-[10px]">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-slate-400">{isBN ? 'ফি' : 'Fee'}:</span>
-                    <span
-                      className={`font-bold ${
-                        semFee?.status === 'PAID'
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : isStudentSubmitted(semFee)
-                          ? 'text-indigo-500'
-                          : semFee
-                          ? 'text-amber-600'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {semFee?.status === 'PAID'
-                        ? isBN ? 'জমা ✓' : 'Paid ✓'
-                        : isStudentSubmitted(semFee)
-                        ? isBN ? 'যাচাই বাকি' : 'Review'
-                        : semFee
-                        ? isBN ? 'বকেয়া' : 'Due'
-                        : '—'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-slate-400">{isBN ? 'ফরম' : 'Form'}:</span>
-                    <span
-                      className={`font-bold ${
-                        formRec?.status === 'PAID'
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : isStudentSubmitted(formRec)
-                          ? 'text-indigo-500'
-                          : formRec
-                          ? 'text-amber-600'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {formRec?.status === 'PAID'
-                        ? isBN ? 'সম্পন্ন ✓' : 'Done ✓'
-                        : isStudentSubmitted(formRec)
-                        ? isBN ? 'যাচাই বাকি' : 'Review'
-                        : formRec
-                        ? isBN ? 'বাকি' : 'Due'
-                        : '—'}
-                    </span>
-                  </div>
-                </div>
+                    <div className="mt-2 space-y-1 text-[10px]">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-slate-400">{isBN ? 'ফি' : 'Fee'}:</span>
+                        <span
+                          className={`font-mono font-bold ${
+                            semFee?.status === 'PAID'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : isStudentSubmitted(semFee)
+                              ? 'text-indigo-500'
+                              : semFee
+                              ? 'text-amber-600'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {semFee?.status === 'PAID'
+                            ? `৳${semFee.amount} ✓`
+                            : isStudentSubmitted(semFee)
+                            ? `৳${semFee?.amount}`
+                            : semFee
+                            ? `৳${semFee.amount}`
+                            : '—'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-slate-400">{isBN ? 'ফরম' : 'Form'}:</span>
+                        <span
+                          className={`font-mono font-bold ${
+                            formRec?.status === 'PAID'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : isStudentSubmitted(formRec)
+                              ? 'text-indigo-500'
+                              : formRec
+                              ? 'text-amber-600'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {formRec?.status === 'PAID'
+                            ? `৳${formRec.amount} ✓`
+                            : isStudentSubmitted(formRec)
+                            ? `৳${formRec?.amount}`
+                            : formRec
+                            ? `৳${formRec.amount}`
+                            : '—'}
+                        </span>
+                      </div>
+                    </div>
               </button>
             );
           })}
@@ -554,7 +592,10 @@ export const StudentFees: React.FC = () => {
       </div>
 
       {/* Student Submission Box: Submit Semester Fee Slip or Form Fill-up Confirmation */}
-      <div className="rounded-3xl border border-indigo-200/80 bg-white p-5 shadow-sm dark:border-indigo-900/40 dark:bg-slate-900">
+      <div
+        ref={submitFormRef}
+        className="rounded-3xl border border-indigo-200/80 bg-white p-5 shadow-sm dark:border-indigo-900/40 dark:bg-slate-900"
+      >
         <div className="mb-4">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Receipt className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />

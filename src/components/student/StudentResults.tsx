@@ -727,32 +727,34 @@ export const StudentResults: React.FC = () => {
                               {Number(res.gpa) > 0 ? `GPA: ${Number(res.gpa).toFixed(2)}` : 'Referred / Withheld'}
                             </span>
                           </div>
-                          <table className="w-full text-left text-[11px]">
-                            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                              <tr>
-                                <th className="p-2">Code</th>
-                                <th className="p-2">Subject</th>
-                                <th className="p-2 text-center">Marks</th>
-                                <th className="p-2 text-center">Grade</th>
-                                <th className="p-2 text-center">GP</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {(res.subjectResults || []).map((sr, idx) => (
-                                <tr key={idx}>
-                                  <td className="p-2 font-mono font-bold">{sr.subjectCode}</td>
-                                  <td className="p-2 font-semibold">{sr.subjectName}</td>
-                                  <td className="p-2 text-center font-mono">
-                                    {sr.marksObtained > 0 ? `${sr.marksObtained}/100` : '—'}
-                                  </td>
-                                  <td className="p-2 text-center font-bold">{sr.grade}</td>
-                                  <td className="p-2 text-center font-mono font-bold">
-                                    {Number(sr.gradePoint || 0).toFixed(2)}
-                                  </td>
+                          <div className="overflow-x-auto">
+                            <table className="w-full min-w-[360px] text-left text-[11px]">
+                              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                <tr>
+                                  <th className="p-2">Code</th>
+                                  <th className="p-2">Subject</th>
+                                  <th className="p-2 text-center">Marks</th>
+                                  <th className="p-2 text-center">Grade</th>
+                                  <th className="p-2 text-center">GP</th>
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {(res.subjectResults || []).map((sr, idx) => (
+                                  <tr key={idx}>
+                                    <td className="p-2 font-mono font-bold">{sr.subjectCode}</td>
+                                    <td className="p-2 font-semibold">{sr.subjectName}</td>
+                                    <td className="p-2 text-center font-mono">
+                                      {sr.marksObtained > 0 ? `${sr.marksObtained}/100` : '—'}
+                                    </td>
+                                    <td className="p-2 text-center font-bold">{sr.grade}</td>
+                                    <td className="p-2 text-center font-mono font-bold">
+                                      {Number(sr.gradePoint || 0).toFixed(2)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
                       ))}
                     </div>

@@ -909,6 +909,8 @@ async function fetchBtebNoticesFresh(): Promise<CachedBtebNotices> {
         { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('বন্ধ')}`, hint: 'HOLIDAY' },
         { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('ছুটি')}`, hint: 'HOLIDAY' },
         { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('দিবস')}`, hint: 'HOLIDAY' },
+        { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('ফরম ফিলাপ')}`, hint: 'EXAM' },
+        { url: `${BTEB_NOTICES_BASE}?search=${encodeURIComponent('ফরম পূরণ')}`, hint: 'EXAM' },
     ];
 
     const results = await Promise.allSettled(

@@ -21,7 +21,7 @@ export const CampusInfoModule: React.FC = () => {
       </div>
 
       {/* Campus Hero Banner */}
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 border border-indigo-900/40 text-white p-6 sm:p-8 shadow-xl">
+      <div className="edu-hero-surface rounded-3xl text-white p-6 sm:p-8 shadow-xl">
         <p className="text-xs font-semibold text-indigo-400">
           {isBN ? 'প্রাতিষ্ঠানিক ক্যাম্পাস' : 'Institutional Campus'}
         </p>

@@ -280,7 +280,7 @@ export const StudyMaterialUploader: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Academic Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-indigo-900/40">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 text-white shadow-xl">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3.5 py-1 text-xs font-bold text-indigo-300 border border-indigo-400/30">

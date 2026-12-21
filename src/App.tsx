@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
@@ -50,6 +50,91 @@ import { BtebNoticeBoard } from './components/common/BtebNoticeBoard';
 
 // Department Head (HOD) Views
 import { DepartmentHeadDashboard } from './components/hod/DepartmentHeadDashboard';
+
+const AmbientBackdrop: React.FC = () => (
+  <div
+    aria-hidden="true"
+    className="ambient-backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden print:hidden"
+  >
+    <div
+      className="ambient-orb-a absolute -top-28 -left-24 h-[420px] w-[420px] rounded-full blur-[110px] opacity-30 dark:opacity-100"
+      style={{
+        background: 'radial-gradient(circle, rgba(255, 149, 0, 0.16) 0%, transparent 70%)',
+      }}
+    />
+    <div
+      className="ambient-orb-b absolute top-12 -right-28 h-[480px] w-[480px] rounded-full blur-[120px] opacity-25 dark:opacity-100"
+      style={{
+        background: 'radial-gradient(circle, rgba(147, 51, 234, 0.20) 0%, transparent 70%)',
+      }}
+    />
+    <div
+      className="ambient-orb-c absolute -bottom-36 left-1/3 h-[440px] w-[440px] rounded-full blur-[120px] opacity-20 dark:opacity-100"
+      style={{
+        background: 'radial-gradient(circle, rgba(34, 211, 238, 0.11) 0%, transparent 72%)',
+      }}
+    />
+  </div>
+);
+
+const PointerTiltController: React.FC = () => {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!finePointer || reduceMotion) return;
+
+    let activeEl: HTMLElement | null = null;
+    let rafId = 0;
+
+    const resetEl = (el: HTMLElement | null) => {
+      if (!el) return;
+      el.style.removeProperty('--tilt-x');
+      el.style.removeProperty('--tilt-y');
+    };
+
+    const handleMove = (e: PointerEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest('.edu-card-hover, .glass-card-premium') as HTMLElement | null;
+      if (activeEl && activeEl !== target) {
+        resetEl(activeEl);
+      }
+      activeEl = target;
+      if (!target) return;
+
+      const x = e.clientX;
+      const y = e.clientY;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const rect = target.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return;
+        const px = (x - rect.left) / rect.width - 0.5;
+        const py = (y - rect.top) / rect.height - 0.5;
+        const rotateY = (px * 4.4).toFixed(2);
+        const rotateX = (-py * 4.4).toFixed(2);
+        target.style.setProperty('--tilt-x', `${rotateX}deg`);
+        target.style.setProperty('--tilt-y', `${rotateY}deg`);
+      });
+    };
+
+    const handleLeave = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      resetEl(activeEl);
+      activeEl = null;
+    };
+
+    document.addEventListener('pointermove', handleMove, { passive: true });
+    document.addEventListener('pointerleave', handleLeave, { passive: true });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      resetEl(activeEl);
+      document.removeEventListener('pointermove', handleMove);
+      document.removeEventListener('pointerleave', handleLeave);
+    };
+  }, []);
+
+  return null;
+};
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthChecking, role, activeTab, setActiveTab, language } = useApp();
@@ -213,26 +298,28 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen academic-canvas font-sans text-slate-900 transition-colors duration-200 dark:text-slate-100 pb-20 md:pb-0">
+    <div className="relative min-h-screen academic-canvas font-sans text-slate-900 transition-colors duration-200 dark:text-slate-100 pb-24 md:pb-0">
+      <AmbientBackdrop />
+      <PointerTiltController />
       <Header />
-      <div className="flex">
+      <div className="flex min-w-0">
         <Sidebar />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 flex flex-col">
-          <div key={activeTab} className="edu-enter flex-1">
+        <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl 2xl:max-w-[1440px] mx-auto w-full min-w-0 flex flex-col">
+          <div key={activeTab} className="edu-enter flex-1 min-w-0">
             {renderContent()}
           </div>
 
-          <footer className="mt-10 pt-5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-center sm:text-left">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+          <footer className="mt-10 pt-5 border-t border-slate-200/80 dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2.5 text-center sm:text-left">
+            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">
               {isBN
                 ? '© ২০২৬ শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট · সমন্বিত শিক্ষা ব্যবস্থাপনা'
                 : '© 2026 Shariatpur Government Polytechnic Institute · Integrated Academic Portal'}
             </span>
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 shadow-sm">
-              <span className="text-slate-500 dark:text-slate-400">
+            <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 dark:border-white/[0.12] bg-orange-500/10 dark:bg-[rgba(20,30,52,0.75)] px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-[#F8FAFC] shadow-sm backdrop-blur-md">
+              <span className="text-slate-500 dark:text-[#94A3B8]">
                 {isBN ? 'তৈরি ও ডেভেলপ করেছেন:' : 'Created & Developed by'}
               </span>
-              <span className="font-extrabold tracking-wide text-indigo-600 dark:text-indigo-400">
+              <span className="font-extrabold tracking-wide sgpi-text-gradient">
                 MD. Mehedi Hasan
               </span>
             </div>

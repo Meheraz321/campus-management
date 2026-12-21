@@ -33,7 +33,7 @@ export const TeacherDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 p-6 text-white shadow-xl border border-emerald-900/40">
+      <div className="edu-hero-surface relative overflow-hidden rounded-3xl p-6 text-white shadow-xl">
         <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-md">
@@ -58,7 +58,7 @@ export const TeacherDashboard: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveTab('assignments_teacher')}
-              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer"
+              className="sgpi-btn-gradient flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               <FileText className="h-4 w-4" />
               {isBN ? `অ্যাসাইনমেন্ট মূল্যায়ন (${pendingSubmissions})` : `Review Assignments (${pendingSubmissions})`}
@@ -68,8 +68,8 @@ export const TeacherDashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="edu-stagger grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
               {isBN ? 'আজকের ক্লাস' : "Today's Classes"}
@@ -84,7 +84,7 @@ export const TeacherDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
               {isBN ? 'জমাকৃত অ্যাসাইনমেন্ট' : 'Pending Submissions'}
@@ -99,7 +99,7 @@ export const TeacherDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
               {isBN ? 'অফিস কনসালটেশন সময়' : 'Office Hours'}
