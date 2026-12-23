@@ -28,7 +28,7 @@ import {
 import { getTranslation } from '../utils/translations';
 import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from '../mockData';
 import { getAllBtebSubjectsAsCampusSubjects } from '../utils/btebCurriculum';
-import { apiFetch } from '../lib/api';
+import { apiFetch, setStoredAuthToken } from '../lib/api';
 import {
   exportRegisteredUsersExcel,
   exportRegisteredUsersPDF,
@@ -154,7 +154,7 @@ function loadLocalInstitutionType(): InstitutionType {
   try {
     const saved = localStorage.getItem(INSTITUTION_TYPE_STORAGE_KEY);
     if (saved === 'UNIVERSITY' || saved === 'POLYTECHNIC') return saved;
-  } catch {}
+  } catch { }
   return 'POLYTECHNIC';
 }
 
@@ -582,7 +582,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       for (const key of STALE_LOCAL_STORAGE_KEYS) {
         localStorage.removeItem(key);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // Sync dark theme & color mode to HTML root
@@ -602,7 +602,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     applyTheme();
-    try { localStorage.setItem('academia_color_mode', colorMode); } catch {}
+    try { localStorage.setItem('academia_color_mode', colorMode); } catch { }
 
     if (colorMode === 'system' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -621,14 +621,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       localStorage.setItem('academia_language', language);
       document.documentElement.lang = language === 'BN' ? 'bn' : 'en';
-    } catch {}
+    } catch { }
   }, [language]);
 
   useEffect(() => {
     try {
       localStorage.setItem('academia_accent_color', accentColor);
       document.documentElement.setAttribute('data-accent', accentColor);
-    } catch {}
+    } catch { }
   }, [accentColor]);
 
   const toggleTheme = () => {
@@ -911,7 +911,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return {
         success: false,
-        message: language === 'BN' ? 'লগইন সম্পন্ন করা যায়নি।' : 'Could not complete login.'
+        message:
+          (res as any)?.message ||
+          (res as any)?.error ||
+          (language === 'BN' ? 'লগইন সম্পন্ন করা যায়নি।' : 'Could not complete login.'),
       };
     } catch (err: any) {
       if (err?.code === 'ACCOUNT_SUSPENDED') {
@@ -1134,7 +1137,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
-    } catch {}
+    } catch { }
     currentUserUidRef.current = null;
     setIsAuthenticated(false);
     setCurrentStudent(DEFAULT_EMPTY_STUDENT);
@@ -1150,7 +1153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSystemSettings(prev => ({ ...prev, institutionType: type }));
     try {
       localStorage.setItem(INSTITUTION_TYPE_STORAGE_KEY, type);
-    } catch {}
+    } catch { }
   };
 
   const updateSystemSettings = (newSettings: Partial<typeof DEFAULT_SYSTEM_SETTINGS>) => {
@@ -1184,7 +1187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         CUSTOM_INSTITUTION_STORAGE_KEY,
         JSON.stringify({ ...existing, ...cleanProfile })
       );
-    } catch {}
+    } catch { }
     setSystemSettings(prev => ({ ...prev, ...cleanProfile }));
     if (isAuthenticated && role === 'ADMIN') {
       const { institutionType: _ignored, ...dbFields } = cleanProfile;
@@ -1200,7 +1203,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const resetInstitutionProfile = () => {
     try {
       localStorage.removeItem(CUSTOM_INSTITUTION_STORAGE_KEY);
-    } catch {}
+    } catch { }
     setSystemSettings({ ...DEFAULT_SYSTEM_SETTINGS, institutionType });
   };
 
@@ -1578,12 +1581,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       role === 'ADMIN'
         ? adminUser
         : role === 'PRINCIPAL'
-        ? principalUser
-        : role === 'HOD'
-        ? hodUser
-        : role === 'TEACHER'
-        ? currentTeacher
-        : currentStudent;
+          ? principalUser
+          : role === 'HOD'
+            ? hodUser
+            : role === 'TEACHER'
+              ? currentTeacher
+              : currentStudent;
 
     const newMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
@@ -1637,11 +1640,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map(f =>
         f.id === feeId
           ? {
-              ...f,
-              status: 'PAID',
-              paidDate: new Date().toISOString().split('T')[0],
-              receiptNo: receiptNo || f.receiptNo || `VRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
-            }
+            ...f,
+            status: 'PAID',
+            paidDate: new Date().toISOString().split('T')[0],
+            receiptNo: receiptNo || f.receiptNo || `VRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+          }
           : f
       )
     );

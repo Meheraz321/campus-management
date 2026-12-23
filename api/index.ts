@@ -645,6 +645,32 @@ async function logAction(req: AuthenticatedRequest, action: string, details: str
 const app = express();
 app.set('trust proxy', 1);
 
+const ALLOWED_ORIGINS = new Set([
+    'https://campus-management-flax.vercel.app',
+    'capacitor://localhost',
+    'http://localhost',
+    'https://localhost',
+]);
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin && ALLOWED_ORIGINS.has(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Requested-With'
+    );
+
+    if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+    }
+    next();
+});
+
 app.use(async (_req, _res, next) => {
     try {
         await initMongoDb();
