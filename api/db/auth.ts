@@ -140,6 +140,15 @@ export function parseCookies(req: Request): Record<string, string> {
 }
 
 export function getSessionFromRequest(req: Request): SessionPayload | null {
+  // 1) Support Authorization: Bearer <token> fallback (for Android WebView / Capacitor)
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const bearerToken = authHeader.slice(7).trim();
+    const sessionFromBearer = verifySessionToken(bearerToken);
+    if (sessionFromBearer) return sessionFromBearer;
+  }
+
+  // 2) Standard cookie-based session
   const cookies = parseCookies(req);
   const token = cookies[COOKIE_NAME];
   return verifySessionToken(token);
@@ -152,6 +161,12 @@ function buildCookieOptions(req: Request, maxAge: number): string[] {
     protoHeader === 'https' ||
     (Array.isArray(protoHeader) && protoHeader.includes('https'));
 
+  const origin = String(req.headers.origin || '').toLowerCase();
+  const isCapacitorOrLocal =
+    origin.startsWith('capacitor://') ||
+    origin.startsWith('https://localhost') ||
+    origin.startsWith('http://localhost');
+
   const parts = [
     `${COOKIE_NAME}=${maxAge === 0 ? '' : '__TOKEN__'}`,
     'HttpOnly',
@@ -159,7 +174,7 @@ function buildCookieOptions(req: Request, maxAge: number): string[] {
     `Max-Age=${maxAge}`,
   ];
 
-  if (isHttps) {
+  if (isHttps || isCapacitorOrLocal) {
     parts.push('SameSite=None', 'Secure');
   } else {
     parts.push('SameSite=Lax');

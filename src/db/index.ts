@@ -54,7 +54,7 @@ try {
     throw new Error('SQL database not configured');
   }
 } catch {
-  console.warn('[AI Studio] SQL database not configured — using in-memory mock');
+  console.warn('SQL database not configured — using in-memory mock');
   const noOp = {
     findMany: async () => [],
     findFirst: async () => null,

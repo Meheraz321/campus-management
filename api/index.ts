@@ -138,8 +138,8 @@ export async function syncStaticFacultyToDatabase(force = false): Promise<number
                 member.category === 'NON_TECH'
                     ? 'নন-টেক (Non-Tech)'
                     : member.category === 'TECH'
-                      ? 'টেকনিক্যাল (Tech)'
-                      : 'প্রশাসন (Admin)',
+                        ? 'টেকনিক্যাল (Tech)'
+                        : 'প্রশাসন (Admin)',
             isDepartmentHead: member.isDepartmentHead,
             isPrincipal: member.role === 'PRINCIPAL',
             isHOD: member.role === 'HOD' || Boolean(member.isDepartmentHead),
@@ -366,8 +366,8 @@ async function syncStudentMetricsInDb(targetRollsOrIds: Set<string>) {
         const nextAttPct =
             myAtt.length > 0
                 ? Number(
-                      ((myAtt.filter((a: any) => a.status === 'PRESENT' || a.status === 'LATE').length / myAtt.length) * 100).toFixed(1)
-                  )
+                    ((myAtt.filter((a: any) => a.status === 'PRESENT' || a.status === 'LATE').length / myAtt.length) * 100).toFixed(1)
+                )
                 : 0;
 
         if (nextCgpa !== Number(st.cgpa || 0) || nextAttPct !== Number(st.attendancePercentage || 0)) {
@@ -569,15 +569,28 @@ function requireSameOriginOrAjax(req: Request, res: Response, next: NextFunction
 
     const origin = req.headers.origin;
     const host = req.headers.host;
-    if (origin && host) {
-        try {
-            const originUrl = new URL(origin);
-            if (originUrl.host === host) return next();
-        } catch {
-            // fall through to 403
+
+    const allowedOrigins = new Set([
+        'https://campus-management-flax.vercel.app',
+        'https://localhost',
+        'http://localhost',
+        'capacitor://localhost',
+    ]);
+
+    if (origin) {
+        if (allowedOrigins.has(origin)) return next();
+        if (host) {
+            try {
+                const originUrl = new URL(origin);
+                if (originUrl.host === host) return next();
+            } catch {
+                // fall through to 403
+            }
         }
+        return res.status(403).json({ error: 'Forbidden: Invalid request origin header' });
     }
-    return res.status(403).json({ error: 'Forbidden: Invalid request origin header' });
+
+    return next();
 }
 
 async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -2260,8 +2273,8 @@ app.post('/api/results', requireAuth, requireRole(STAFF_ROLES), async (req: Auth
             typeof body.gpa === 'number' && body.gpa > 0 && finalSubjectResults.length === 0
                 ? Number(body.gpa.toFixed(2))
                 : finalSubjectResults.length > 0
-                ? computeGpaFromSubjects(finalSubjectResults)
-                : Number(body.gpa || existing?.gpa || 0);
+                    ? computeGpaFromSubjects(finalSubjectResults)
+                    : Number(body.gpa || existing?.gpa || 0);
 
         const saved = await upsertResult({
             id: existing?.id || resultId,
@@ -2882,23 +2895,23 @@ app.post('/api/board-results/live-search', async (req: AuthenticatedRequest, res
             const subjectResults =
                 rawSubs.length > 0
                     ? rawSubs.map((sub: any) => ({
-                          subjectCode: String(sub.subjectCode || 'SUB').trim(),
-                          subjectName: String(sub.subjectName || sub.subjectCode || 'Subject').trim(),
-                          credits: Number(sub.creditHour) > 0 ? Number(sub.creditHour) : 3,
-                          marksObtained: Number(sub.totalMark) || 0,
-                          grade: String(sub.gradeLetter || (Number(sub.gradePoint) > 0 ? 'P' : 'F')),
-                          gradePoint: Number(sub.gradePoint) || 0,
-                      }))
+                        subjectCode: String(sub.subjectCode || 'SUB').trim(),
+                        subjectName: String(sub.subjectName || sub.subjectCode || 'Subject').trim(),
+                        credits: Number(sub.creditHour) > 0 ? Number(sub.creditHour) : 3,
+                        marksObtained: Number(sub.totalMark) || 0,
+                        grade: String(sub.gradeLetter || (Number(sub.gradePoint) > 0 ? 'P' : 'F')),
+                        gradePoint: Number(sub.gradePoint) || 0,
+                    }))
                     : [
-                          {
-                              subjectCode: `BTEB-${curriculumCode}-${semObj?.meta?.examYear || examYear}`,
-                              subjectName: `${techName} (${semLabel} — ${gpaObj.status || (finalGpa > 0 ? 'PASSED' : 'REFERRED')})`,
-                              credits: 4,
-                              marksObtained: finalGpa > 0 ? Math.round(Math.min(100, Math.max(40, finalGpa * 20))) : 0,
-                              grade: finalGpa > 0 ? 'PASS' : statusUpper || 'REF',
-                              gradePoint: finalGpa,
-                          },
-                      ];
+                        {
+                            subjectCode: `BTEB-${curriculumCode}-${semObj?.meta?.examYear || examYear}`,
+                            subjectName: `${techName} (${semLabel} — ${gpaObj.status || (finalGpa > 0 ? 'PASSED' : 'REFERRED')})`,
+                            credits: 4,
+                            marksObtained: finalGpa > 0 ? Math.round(Math.min(100, Math.max(40, finalGpa * 20))) : 0,
+                            grade: finalGpa > 0 ? 'PASS' : statusUpper || 'REF',
+                            gradePoint: finalGpa,
+                        },
+                    ];
 
             const savedMain = await upsertResult({
                 id: `res_${rollKey}_sem${sNum}`,
@@ -3020,34 +3033,34 @@ app.post('/api/board-results/import-gazette', requireAuth, requireRole(STAFF_ROL
             const subjectResults =
                 status === 'PASSED'
                     ? [
-                          {
-                              subjectCode: `BTEB-REG-${regulation}`,
-                              subjectName: `${boardName} (${semester} Board Result — Passed)`,
-                              credits: 4,
-                              marksObtained: Math.round(Math.min(100, Math.max(40, gpaVal * 20))),
-                              grade: gpaVal >= 4.0 ? 'A+' : gpaVal >= 3.75 ? 'A' : gpaVal >= 3.5 ? 'A-' : gpaVal >= 3.25 ? 'B+' : gpaVal >= 3.0 ? 'B' : gpaVal >= 2.5 ? 'C+' : 'D',
-                              gradePoint: gpaVal,
-                          },
-                      ]
+                        {
+                            subjectCode: `BTEB-REG-${regulation}`,
+                            subjectName: `${boardName} (${semester} Board Result — Passed)`,
+                            credits: 4,
+                            marksObtained: Math.round(Math.min(100, Math.max(40, gpaVal * 20))),
+                            grade: gpaVal >= 4.0 ? 'A+' : gpaVal >= 3.75 ? 'A' : gpaVal >= 3.5 ? 'A-' : gpaVal >= 3.25 ? 'B+' : gpaVal >= 3.0 ? 'B' : gpaVal >= 2.5 ? 'C+' : 'D',
+                            gradePoint: gpaVal,
+                        },
+                    ]
                     : refSubs.length > 0
-                    ? refSubs.map((subText: string) => ({
-                          subjectCode: subText.split('(')[0].trim() || 'REFERRED',
-                          subjectName: `Board Referred / Incomplete (${subText})`,
-                          credits: 3,
-                          marksObtained: 0,
-                          grade: status === 'WITHHELD' ? 'W/H' : 'F (Ref)',
-                          gradePoint: 0,
-                      }))
-                    : [
-                          {
-                              subjectCode: `BTEB-REG-${regulation}`,
-                              subjectName: `${boardName} (${semester} — ${status})`,
-                              credits: 4,
-                              marksObtained: 0,
-                              grade: status === 'WITHHELD' ? 'W/H' : 'F',
-                              gradePoint: 0,
-                          },
-                      ];
+                        ? refSubs.map((subText: string) => ({
+                            subjectCode: subText.split('(')[0].trim() || 'REFERRED',
+                            subjectName: `Board Referred / Incomplete (${subText})`,
+                            credits: 3,
+                            marksObtained: 0,
+                            grade: status === 'WITHHELD' ? 'W/H' : 'F (Ref)',
+                            gradePoint: 0,
+                        }))
+                        : [
+                            {
+                                subjectCode: `BTEB-REG-${regulation}`,
+                                subjectName: `${boardName} (${semester} — ${status})`,
+                                credits: 4,
+                                marksObtained: 0,
+                                grade: status === 'WITHHELD' ? 'W/H' : 'F',
+                                gradePoint: 0,
+                            },
+                        ];
 
             const saved = await upsertResult({
                 id: `res_${rollKey}_sem${semDigit}`,
@@ -3115,7 +3128,7 @@ app.post('/api/fees', requireAuth, requireRole(STAFF_ROLES), async (req: Authent
         const normSem = normalizeSemesterKey(body.semester || matchedStudent?.semester || '1st Semester');
         const feeType =
             String(body.feeType || body.title || '').toUpperCase().includes('FORM') ||
-            String(body.title || '').includes('ফরম')
+                String(body.title || '').includes('ফরম')
                 ? 'formfillup'
                 : 'semfee';
         const rollKey = (normRoll || matchedStudent?.rollNumber || body.studentId || 'gen').toLowerCase().replace(/[^a-z0-9]/g, '');
