@@ -785,6 +785,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     } catch (err: any) {
       if (err?.status === 401 || err?.status === 403) {
+        setStoredAuthToken(null);
         setIsAuthenticated(false);
         currentUserUidRef.current = null;
       } else {
@@ -823,10 +824,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setIsAuthenticated(true);
           await refreshWorkspaceData();
         } else {
+          if (
+            meRes.status === 'fulfilled' ||
+            meRes.reason?.status === 401 ||
+            meRes.reason?.status === 403
+          ) {
+            setStoredAuthToken(null);
+          }
           setIsAuthenticated(false);
         }
       } catch {
-        if (mounted) setIsAuthenticated(false);
+        if (mounted) {
+          setStoredAuthToken(null);
+          setIsAuthenticated(false);
+        }
       } finally {
         if (mounted) setIsAuthChecking(false);
       }
@@ -885,7 +896,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     try {
-      const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/login', {
+      const res = await apiFetch<{ authenticated: boolean; token?: string; user: RegisteredUser }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           role: selectedRole,
@@ -895,6 +906,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (res.authenticated && res.user) {
+        if (res.token) setStoredAuthToken(res.token);
         currentUserUidRef.current = res.user.id;
         setRole(res.user.role);
         setActiveTab(getDefaultTabForRole(res.user.role));
@@ -953,7 +965,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     photoURL: string | null;
     role?: UserRole;
   }) => {
-    const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/google', {
+    const res = await apiFetch<{ authenticated: boolean; token?: string; user: RegisteredUser }>('/api/auth/google', {
       method: 'POST',
       body: JSON.stringify({
         idToken: googleUser.idToken,
@@ -966,6 +978,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     if (res.authenticated && res.user) {
+      if (res.token) setStoredAuthToken(res.token);
       currentUserUidRef.current = res.user.id;
       setRole(res.user.role);
       setActiveTab(getDefaultTabForRole(res.user.role));
@@ -980,12 +993,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     successMessageBn: string
   ): Promise<{ success: boolean; message: string }> => {
     try {
-      const res = await apiFetch<{ authenticated: boolean; user: RegisteredUser }>('/api/auth/register', {
+      const res = await apiFetch<{ authenticated: boolean; token?: string; user: RegisteredUser }>('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify(payload)
       });
 
       if (res.authenticated && res.user) {
+        if (res.token) setStoredAuthToken(res.token);
         currentUserUidRef.current = res.user.id;
         setRole(res.user.role);
         setActiveTab(getDefaultTabForRole(res.user.role));
@@ -1138,6 +1152,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch { }
+    setStoredAuthToken(null);
     currentUserUidRef.current = null;
     setIsAuthenticated(false);
     setCurrentStudent(DEFAULT_EMPTY_STUDENT);
@@ -1269,6 +1284,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setHodUser(DEFAULT_EMPTY_HOD);
     setCurrentStudent(DEFAULT_EMPTY_STUDENT);
     setCurrentTeacher(DEFAULT_EMPTY_TEACHER);
+    setStoredAuthToken(null);
     setIsAuthenticated(false);
     setSystemSettings(DEFAULT_SYSTEM_SETTINGS);
   };

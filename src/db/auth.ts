@@ -127,6 +127,13 @@ export function parseCookies(req: Request): Record<string, string> {
 }
 
 export function getSessionFromRequest(req: Request): SessionPayload | null {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const bearerToken = authHeader.slice(7).trim();
+    const sessionFromBearer = verifySessionToken(bearerToken);
+    if (sessionFromBearer) return sessionFromBearer;
+  }
+
   const cookies = parseCookies(req);
   const token = cookies[COOKIE_NAME];
   return verifySessionToken(token);

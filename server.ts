@@ -1087,6 +1087,7 @@ app.post('/api/auth/login', async (req: AuthenticatedRequest, res) => {
     const [studentsList, teachersList] = await Promise.all([getAllStudents(), getAllTeachers()]);
     return res.json({
       authenticated: true,
+      token,
       user: formatUserForFrontend(matchedUser, studentsList, teachersList),
     });
   } catch (error: any) {
@@ -1224,6 +1225,7 @@ app.post('/api/auth/register', async (req: AuthenticatedRequest, res) => {
     const [studentsList, teachersList] = await Promise.all([getAllStudents(), getAllTeachers()]);
     return res.status(201).json({
       authenticated: true,
+      token,
       user: formatUserForFrontend(savedUser, studentsList, teachersList),
     });
   } catch (error: any) {
@@ -1382,6 +1384,7 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
     const [studentsList, refreshedTeachers] = await Promise.all([getAllStudents(), getAllTeachers()]);
     return res.json({
       authenticated: true,
+      token,
       user: formatUserForFrontend(dbUser, studentsList, refreshedTeachers),
     });
   } catch (error: any) {
