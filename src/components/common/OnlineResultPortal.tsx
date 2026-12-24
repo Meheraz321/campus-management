@@ -4,6 +4,7 @@ import { ExamAssessmentRecord, ResultRecord } from '../../types';
 import { SEMESTER_OPTIONS } from '../../utils/academicUtils';
 import { BoardResultLookupPanel } from './BoardResultLookupPanel';
 import { buildUniqueGradeSheetHtml, printHtmlViaIframe, downloadHtmlFile } from '../../utils/examSheetPrintUtils';
+import { rawApiFetch } from '../../lib/api';
 import {
   Search,
   Award,
@@ -70,7 +71,7 @@ export const OnlineResultPortal: React.FC<OnlineResultPortalProps> = ({
         semester,
         examType,
       });
-      const resp = await fetch(`/api/public/online-results?${qs.toString()}`);
+      const resp = await rawApiFetch(`/api/public/online-results?${qs.toString()}`);
       const json = (await resp.json().catch(() => null)) as OnlineResultResponse | null;
       if (!resp.ok || !json) {
         throw new Error(json?.error || (isBN ? 'ফলাফল অনুসন্ধানে সমস্যা হয়েছে।' : 'Could not fetch online results.'));

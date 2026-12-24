@@ -23,7 +23,7 @@ export function setStoredAuthToken(token: string | null | undefined): void {
   }
 }
 
-function resolveApiUrl(url: string): string {
+export function resolveApiUrl(url: string): string {
   if (/^https?:\/\//i.test(url)) return url;
 
   const isCapacitorOrLocal =
@@ -35,6 +35,23 @@ function resolveApiUrl(url: string): string {
 
   const normalizedPath = url.startsWith('/') ? url : `/${url}`;
   return isCapacitorOrLocal ? `${VERCEL_API_BASE}${normalizedPath}` : normalizedPath;
+}
+
+export async function rawApiFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const resolvedUrl = resolveApiUrl(url);
+  const headers = new Headers(options.headers || {});
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+
+  const token = getStoredAuthToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  return fetch(resolvedUrl, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
 }
 
 export async function apiFetch<T = any>(url: string, options: RequestInit = {}): Promise<T> {

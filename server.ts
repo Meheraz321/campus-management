@@ -516,11 +516,58 @@ async function logAction(req: AuthenticatedRequest, action: string, details: str
   }
 }
 
+const ALLOWED_APP_ORIGINS = new Set<string>([
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+  'ionic://localhost',
+  ...String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
+]);
+
+function applyAppCors(req: Request, res: Response, next: NextFunction) {
+  const origin = String(req.headers.origin || '').trim().replace(/\/+$/, '');
+  const host = String(req.headers.host || '').trim();
+
+  let allowOrigin = false;
+  if (origin) {
+    if (ALLOWED_APP_ORIGINS.has(origin)) {
+      allowOrigin = true;
+    } else if (host) {
+      try {
+        if (new URL(origin).host === host) allowOrigin = true;
+      } catch {
+        // invalid origin header
+      }
+    }
+  }
+
+  if (allowOrigin && origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, X-Requested-With, Accept'
+    );
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+}
+
 const app = express();
 app.set('trust proxy', 1);
 const PORT = 3000;
 
 app.use(express.json({ limit: '50mb' }));
+app.use('/api', applyAppCors);
 app.use(async (_req, _res, next) => {
   await initMongoDb();
   next();

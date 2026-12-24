@@ -75,7 +75,7 @@ export const MobileNav: React.FC = () => {
   return (
     <>
       {/* Floating Glass Mobile Bottom Bar */}
-      <div className="fixed bottom-2 left-2 right-2 sm:bottom-2.5 sm:left-2.5 sm:right-2.5 z-40 flex h-16 items-center justify-around rounded-2xl border border-slate-200/80 bg-white/88 px-1 sm:px-2 shadow-[0_16px_40px_-14px_rgba(15,23,42,0.28)] backdrop-blur-2xl dark:border-white/[0.11] dark:bg-[#0B1222]/90 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] md:hidden">
+      <div className="fixed bottom-safe-bar left-2 right-2 sm:left-2.5 sm:right-2.5 z-40 flex h-16 items-center justify-around rounded-2xl border border-slate-200/80 bg-white/88 px-1 sm:px-2 shadow-[0_16px_40px_-14px_rgba(15,23,42,0.28)] backdrop-blur-2xl dark:border-white/[0.11] dark:bg-[#0B1222]/90 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] md:hidden">
         {navItems.map(item => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -111,7 +111,7 @@ export const MobileNav: React.FC = () => {
       {/* Smooth Slide-in Glass Drawer */}
       {isDrawerOpen && (
         <div className="animate-fade-in fixed inset-0 z-50 flex bg-[#070B16]/75 backdrop-blur-sm md:hidden">
-          <div className="edu-drawer-in flex w-4/5 max-w-xs flex-col border-r border-slate-200/80 bg-white/95 p-5 shadow-2xl backdrop-blur-2xl dark:border-white/[0.10] dark:bg-[#0B1222]/96">
+          <div className="edu-drawer-in flex w-4/5 max-w-xs flex-col border-r border-slate-200/80 bg-white/95 p-5 pt-safe-header pb-safe-area shadow-2xl backdrop-blur-2xl dark:border-white/[0.10] dark:bg-[#0B1222]/96">
             <div className="flex items-center justify-between border-b border-slate-200/80 pb-4 dark:border-white/[0.08]">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl sgpi-btn-gradient text-white">

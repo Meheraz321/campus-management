@@ -1062,3 +1062,37 @@ button:active:not(:disabled) {
 ::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg, rgba(255, 149, 0, 0.72), rgba(147, 51, 234, 0.72));
 }
+
+/* ============================================================
+   ANDROID APK / CAPACITOR MOBILE WEBVIEW SAFE-AREA & TOUCH POLISH
+   ============================================================ */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+.pt-safe-header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+}
+
+.bottom-safe-bar {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+}
+
+.pb-safe-nav {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem);
+}
+
+.pb-safe-area {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Prevent unwanted text selection on app chrome buttons/tabs */
+button,
+[role="tab"],
+nav a {
+  -webkit-user-select: none;
+  user-select: none;
+}
+

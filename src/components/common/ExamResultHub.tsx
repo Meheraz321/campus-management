@@ -20,6 +20,7 @@ import {
   printTabulationSheet,
 } from '../../utils/examSheetPrintUtils';
 import { OnlineResultPortal } from './OnlineResultPortal';
+import { rawApiFetch } from '../../lib/api';
 import {
   Award,
   BookOpen,
@@ -172,14 +173,14 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
           setAssessments([]);
           return;
         }
-        const resp = await fetch(`/api/public/online-results?roll=${encodeURIComponent(myRoll)}`);
+        const resp = await rawApiFetch(`/api/public/online-results?roll=${encodeURIComponent(myRoll)}`);
         if (resp.ok) {
           const json = await resp.json();
           setAssessments(Array.isArray(json?.assessments) ? json.assessments : []);
         }
         return;
       }
-      const resp = await fetch('/api/assessments', { credentials: 'include' });
+      const resp = await rawApiFetch('/api/assessments');
       if (resp.ok) {
         const json = await resp.json();
         if (Array.isArray(json)) setAssessments(json);
@@ -290,7 +291,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
     setSaving(true);
     setFeedback(null);
     try {
-      const resp = await fetch('/api/assessments/bulk', {
+      const resp = await rawApiFetch('/api/assessments/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -362,7 +363,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
     setSaving(true);
     setFeedback(null);
     try {
-      const resp = await fetch('/api/assessments/bulk', {
+      const resp = await rawApiFetch('/api/assessments/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -531,7 +532,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
 
   const handleToggleBatchPublish = async (ids: string[], nextPublished: boolean) => {
     try {
-      const resp = await fetch('/api/assessments/batch-publish', {
+      const resp = await rawApiFetch('/api/assessments/batch-publish', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -556,7 +557,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
 
   const handleDeleteBatch = async (ids: string[]) => {
     try {
-      await Promise.all(ids.map(id => fetch(`/api/assessments/${id}`, { method: 'DELETE', credentials: 'include' })));
+      await Promise.all(ids.map(id => rawApiFetch(`/api/assessments/${id}`, { method: 'DELETE' })));
       await fetchAssessments();
       setFeedback({
         type: 'success',

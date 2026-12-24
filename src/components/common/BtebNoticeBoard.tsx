@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { rawApiFetch } from '../../lib/api';
 import {
   Bell,
   CalendarDays,
@@ -82,7 +83,7 @@ export const BtebNoticeBoard: React.FC<BtebNoticeBoardProps> = ({
     }
     try {
       const url = forceRefresh ? '/api/public/bteb-notices?refresh=1' : '/api/public/bteb-notices';
-      const resp = await fetch(url);
+      const resp = await rawApiFetch(url);
       const json = (await resp.json().catch(() => null)) as BtebNoticeResponse | null;
       if (!resp.ok || !json || !Array.isArray(json.notices)) {
         if (!silent) {

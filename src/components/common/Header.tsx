@@ -92,7 +92,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <div className="sticky top-0 z-30 w-full px-2.5 pt-2.5 sm:px-4 sm:pt-3">
+    <div className="sticky top-0 z-30 w-full px-2.5 pt-safe-header sm:px-4 sm:pt-3">
       <header className="relative flex h-14 sm:h-[60px] w-full items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/82 px-3 sm:px-4 shadow-[0_12px_32px_-16px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl transition-all duration-200 dark:border-white/[0.09] dark:bg-[#0B1222]/82 dark:shadow-[0_20px_50px_-18px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)]">
         {/* Subtle bottom orange-purple-cyan luminous hairline */}
         <div

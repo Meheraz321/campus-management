@@ -1,0 +1,28 @@
+{
+	"appId": "edu.sgpi.campusportal",
+	"appName": "SGPI Portal",
+	"webDir": "dist",
+	"android": {
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false,
+		"backgroundColor": "#070b16"
+	},
+	"server": {
+		"androidScheme": "https"
+	},
+	"plugins": {
+		"StatusBar": {
+			"overlaysWebView": false,
+			"backgroundColor": "#070b16",
+			"style": "DARK"
+		},
+		"SplashScreen": {
+			"launchShowDuration": 1500,
+			"launchAutoHide": true,
+			"backgroundColor": "#070b16",
+			"androidSplashResourceName": "splash",
+			"showSpinner": false
+		}
+	}
+}

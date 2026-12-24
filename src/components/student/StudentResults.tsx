@@ -18,6 +18,7 @@ import {
 } from '../../utils/reportPrintUtils';
 import { Award, ClipboardCheck, Download, FileSpreadsheet, FileText, Printer, RotateCcw, X } from 'lucide-react';
 import { ExamResultHub } from '../common/ExamResultHub';
+import { rawApiFetch } from '../../lib/api';
 
 export const StudentResults: React.FC = () => {
   const { currentStudent, students, results, systemSettings, language } = useApp();
@@ -81,7 +82,7 @@ export const StudentResults: React.FC = () => {
     }
     let active = true;
     setLoadingAsm(true);
-    fetch(`/api/public/online-results?roll=${encodeURIComponent(roll)}`)
+    rawApiFetch(`/api/public/online-results?roll=${encodeURIComponent(roll)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!active) return;

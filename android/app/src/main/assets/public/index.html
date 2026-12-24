@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b16" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SGPI Portal" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Campus Management System - Study Portal</title>
+    <meta name="description" content="Comprehensive Campus Management Platform & Digital Study Portal for Students, Teachers, and Faculty with Lecture Notes, Video Classes, Routine, Attendance & Results." />
+    <meta property="og:title" content="Campus Management System - Study Portal" />
+    <meta property="og:description" content="Comprehensive Campus Management Platform & Digital Study Portal for Students, Teachers, and Faculty with Lecture Notes, Video Classes, Routine, Attendance & Results." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('academia_color_mode') || 'light';
+          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var accent = localStorage.getItem('academia_accent_color') || 'indigo';
+          if (['indigo', 'emerald', 'blue', 'purple', 'amber'].indexOf(accent) === -1) accent = 'indigo';
+          root.setAttribute('data-accent', accent);
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-DwgueIHQ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-B29nocN3.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+

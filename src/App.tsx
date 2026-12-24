@@ -7,6 +7,11 @@ import { GlobalSearchModal } from './components/common/GlobalSearchModal';
 import { NotificationDrawer } from './components/common/NotificationDrawer';
 import { QRCodeModal } from './components/common/QRCodeModal';
 import { AuthScreen } from './components/auth/AuthScreen';
+import {
+  hideNativeSplashScreen,
+  registerAndroidBackButton,
+  syncNativeStatusBar,
+} from './lib/nativeAndroid';
 
 // Admin Views
 import { AdminDashboard } from './components/admin/AdminDashboard';
@@ -136,6 +141,64 @@ const PointerTiltController: React.FC = () => {
   return null;
 };
 
+const NativeAndroidController: React.FC = () => {
+  const {
+    theme,
+    isAuthenticated,
+    activeTab,
+    setActiveTab,
+    isSearchOpen,
+    setIsSearchOpen,
+    isNotifOpen,
+    setIsNotifOpen,
+    isQRModalOpen,
+    setIsQRModalOpen,
+  } = useApp();
+
+  useEffect(() => {
+    hideNativeSplashScreen();
+  }, []);
+
+  useEffect(() => {
+    syncNativeStatusBar(theme === 'dark' ? 'dark' : 'light');
+  }, [theme]);
+
+  useEffect(() => {
+    const cleanup = registerAndroidBackButton(() => {
+      if (isSearchOpen) {
+        setIsSearchOpen(false);
+        return true;
+      }
+      if (isNotifOpen) {
+        setIsNotifOpen(false);
+        return true;
+      }
+      if (isQRModalOpen) {
+        setIsQRModalOpen(false);
+        return true;
+      }
+      if (isAuthenticated && activeTab && !activeTab.startsWith('dashboard')) {
+        setActiveTab('dashboard');
+        return true;
+      }
+      return false;
+    });
+    return cleanup;
+  }, [
+    isAuthenticated,
+    activeTab,
+    setActiveTab,
+    isSearchOpen,
+    setIsSearchOpen,
+    isNotifOpen,
+    setIsNotifOpen,
+    isQRModalOpen,
+    setIsQRModalOpen,
+  ]);
+
+  return null;
+};
+
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthChecking, role, activeTab, setActiveTab, language } = useApp();
   const isBN = language === 'BN';
@@ -143,6 +206,7 @@ const MainLayout: React.FC = () => {
   if (isAuthChecking) {
     return (
       <div className="min-h-screen w-full academic-canvas flex flex-col items-center justify-center gap-3.5 text-slate-600 dark:text-slate-300">
+        <NativeAndroidController />
         <div className="h-9 w-9 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
         <p className="text-xs font-medium tracking-wide text-slate-500 dark:text-slate-400">
           সেশন যাচাই করা হচ্ছে...
@@ -152,7 +216,12 @@ const MainLayout: React.FC = () => {
   }
 
   if (!isAuthenticated) {
-    return <AuthScreen />;
+    return (
+      <>
+        <NativeAndroidController />
+        <AuthScreen />
+      </>
+    );
   }
 
   const renderContent = () => {
@@ -298,7 +367,8 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen academic-canvas font-sans text-slate-900 transition-colors duration-200 dark:text-slate-100 pb-24 md:pb-0">
+    <div className="relative min-h-screen academic-canvas font-sans text-slate-900 transition-colors duration-200 dark:text-slate-100 pb-safe-nav md:pb-0">
+      <NativeAndroidController />
       <AmbientBackdrop />
       <PointerTiltController />
       <Header />
