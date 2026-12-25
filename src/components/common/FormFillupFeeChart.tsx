@@ -732,13 +732,13 @@ export const FormFillupFeeChart: React.FC<FormFillupFeeChartProps> = ({
         <div class="card-header"><span>2016 Regulation & Special Clauses (Base Excl. Practical)</span><span>Late Fine (05–06 Jan): +৳300</span></div>
         <table class="details-table">
           <tr><th>Category / Clause</th><th>Calculation</th><th>Total</th></tr>
-          <tr><td class="label-col">2016 Reg — 6th Sem (Clause থ)</td><td class="value-col">700 + 80 + 600 + 50 (+ prac×40)</td><td class="value-col"><strong>৳1,430+</strong></td></tr>
-          <tr><td class="label-col">2016 Reg — 8th Sem Reg (Clause ধ)</td><td class="value-col">700 + 80 + 120 + 600 + 500</td><td class="value-col"><strong>৳2,000</strong></td></tr>
-          <tr><td class="label-col">2016 Reg — 8th +1P, 1 Ref (Clause ন)</td><td class="value-col">825 + 160 + 120 + 600 + 750 + 50</td><td class="value-col"><strong>৳2,505</strong></td></tr>
-          <tr><td class="label-col">2022 Reg — 8th Irreg. (Clause ত, no attach.)</td><td class="value-col">700(min) + 80 + 600(min) + 50</td><td class="value-col"><strong>৳1,430+</strong></td></tr>
-          <tr><td class="label-col">2016 Makeup (Clause ফ, Inst. Eval.)</td><td class="value-col">300 + 250 + 50 (+ prac×40)</td><td class="value-col"><strong>৳600+</strong></td></tr>
-          <tr><td class="label-col">Allied 2nd Sem Makeup (Clause ব)</td><td class="value-col">700 + 80 + 120 + 600 + 50</td><td class="value-col"><strong>৳1,550+</strong></td></tr>
-          <tr><td class="label-col">CGPA Improvement (Clause ভ)</td><td class="value-col">700(min) + 600(min) + 50</td><td class="value-col"><strong>৳1,350+</strong></td></tr>
+          <tr><td class="label-col">2016 Reg — 6th Sem (Clause Tha)</td><td class="value-col">700 + 80 + 600 + 50 (+ prac×40)</td><td class="value-col"><strong>৳1,430+</strong></td></tr>
+          <tr><td class="label-col">2016 Reg — 8th Sem Reg (Clause Dha)</td><td class="value-col">700 + 80 + 120 + 600 + 500</td><td class="value-col"><strong>৳2,000</strong></td></tr>
+          <tr><td class="label-col">2016 Reg — 8th +1P, 1 Ref (Clause Na)</td><td class="value-col">825 + 160 + 120 + 600 + 750 + 50</td><td class="value-col"><strong>৳2,505</strong></td></tr>
+          <tr><td class="label-col">2022 Reg — 8th Irreg. (Clause Ta, no attach.)</td><td class="value-col">700(min) + 80 + 600(min) + 50</td><td class="value-col"><strong>৳1,430+</strong></td></tr>
+          <tr><td class="label-col">2016 Makeup (Clause Pha, Inst. Eval.)</td><td class="value-col">300 + 250 + 50 (+ prac×40)</td><td class="value-col"><strong>৳600+</strong></td></tr>
+          <tr><td class="label-col">Allied 2nd Sem Makeup (Clause Ba)</td><td class="value-col">700 + 80 + 120 + 600 + 50</td><td class="value-col"><strong>৳1,550+</strong></td></tr>
+          <tr><td class="label-col">CGPA Improvement (Clause Bha)</td><td class="value-col">700(min) + 600(min) + 50</td><td class="value-col"><strong>৳1,350+</strong></td></tr>
         </table>
       </div>
 

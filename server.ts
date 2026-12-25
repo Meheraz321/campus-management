@@ -12,6 +12,8 @@ import {
   getSessionFromRequest,
   setSessionCookie,
   clearSessionCookie,
+  signMobileAuthTicket,
+  verifyAndConsumeMobileAuthTicket,
 } from './src/db/auth.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from './src/mockData.ts';
@@ -1233,6 +1235,146 @@ app.post('/api/auth/register', async (req: AuthenticatedRequest, res) => {
   }
 });
 
+const MOBILE_STATE_REGEX = /^[A-Za-z0-9._-]{8,256}$/;
+const MOBILE_PKCE_CHALLENGE_REGEX = /^[A-Za-z0-9_-]{43,128}$/;
+const MOBILE_PKCE_VERIFIER_REGEX = /^[A-Za-z0-9._~-]{43,128}$/;
+
+async function resolveOrCreateGoogleUser(
+  req: AuthenticatedRequest,
+  decoded: { uid: string; email?: string; name?: string; picture?: string },
+  safeRequestedRole: string
+): Promise<{ dbUser?: any; error?: { status: number; message: string } }> {
+  const email = (decoded.email || '').toLowerCase();
+  if (!email) {
+    return { error: { status: 400, message: 'Google account did not return an email address' } };
+  }
+
+  const teachersList = await getAllTeachers();
+  const matchedFaculty = teachersList.find(
+    (t: any) => t.email && String(t.email).trim().toLowerCase() === email
+  );
+
+  let dbUser = await findUserByEmailOrIdentifier(email);
+  if (!dbUser) {
+    let assignedRole = 'STUDENT';
+    if (matchedFaculty) {
+      assignedRole =
+        matchedFaculty.isPrincipal || matchedFaculty.role === 'PRINCIPAL'
+          ? 'PRINCIPAL'
+          : matchedFaculty.isHOD || matchedFaculty.role === 'HOD'
+          ? 'HOD'
+          : 'TEACHER';
+    } else if (email.includes('admin')) {
+      assignedRole = 'ADMIN';
+    } else if (safeRequestedRole) {
+      assignedRole = safeRequestedRole;
+    } else if (email.includes('teacher')) {
+      assignedRole = 'TEACHER';
+    }
+
+    const resolvedDept =
+      matchedFaculty?.department ||
+      (assignedRole === 'PRINCIPAL'
+        ? 'প্রশাসন (Administration)'
+        : assignedRole === 'ADMIN'
+        ? 'সিস্টেম প্রশাসন (IT & Control)'
+        : 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি');
+    const resolvedDesig =
+      matchedFaculty?.designation ||
+      (assignedRole === 'PRINCIPAL'
+        ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
+        : assignedRole === 'HOD'
+        ? `বিভাগীয় প্রধান (${resolvedDept})`
+        : assignedRole === 'TEACHER'
+        ? 'Lecturer / শিক্ষক'
+        : undefined);
+
+    dbUser = await upsertUser({
+      uid: decoded.uid,
+      name: decoded.name || matchedFaculty?.name || email.split('@')[0],
+      email,
+      role: assignedRole,
+      identifier: email,
+      department: resolvedDept,
+      semester: assignedRole === 'STUDENT' ? '1st Semester' : undefined,
+      designation: resolvedDesig,
+      phone: matchedFaculty?.phone || matchedFaculty?.mobilePhone || '',
+      avatar: decoded.picture || matchedFaculty?.avatar || '',
+      status: 'ACTIVE',
+    });
+
+    if (assignedRole === 'STUDENT') {
+      await upsertStudent({
+        id: `std-${Date.now()}`,
+        userId: dbUser.uid,
+        name: dbUser.name,
+        email,
+        avatar: decoded.picture || '',
+        rollNumber: email,
+        registrationNumber: `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        department: resolvedDept,
+        semester: '1st Semester',
+        section: 'A',
+        session: '2025-2026',
+        cgpa: 0,
+        attendancePercentage: 0,
+        pendingFees: 0,
+      });
+    } else if (assignedRole === 'TEACHER' || assignedRole === 'HOD' || assignedRole === 'PRINCIPAL') {
+      await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList, matchedFaculty });
+    }
+    await logAction(req, 'GOOGLE_SIGNUP', `Google account registered: ${dbUser.name} (${email})`, `${dbUser.name} (${dbUser.role})`);
+  } else {
+    if (dbUser.status === 'SUSPENDED') {
+      return { error: { status: 403, message: 'Account suspended' } };
+    }
+
+    // Recover accounts that previously signed in via Google before faculty role support
+    const isPlaceholderGoogleStudent =
+      dbUser.role === 'STUDENT' &&
+      (!dbUser.identifier || String(dbUser.identifier).toLowerCase() === email);
+    if (matchedFaculty && dbUser.role === 'STUDENT') {
+      const facultyRole =
+        matchedFaculty.isPrincipal || matchedFaculty.role === 'PRINCIPAL'
+          ? 'PRINCIPAL'
+          : matchedFaculty.isHOD || matchedFaculty.role === 'HOD'
+          ? 'HOD'
+          : 'TEACHER';
+      dbUser = await upsertUser({
+        uid: dbUser.uid,
+        role: facultyRole,
+        department: matchedFaculty.department || dbUser.department,
+        designation: matchedFaculty.designation || dbUser.designation,
+        semester: null,
+      });
+    } else if (
+      isPlaceholderGoogleStudent &&
+      (safeRequestedRole === 'TEACHER' || safeRequestedRole === 'HOD' || safeRequestedRole === 'PRINCIPAL')
+    ) {
+      dbUser = await upsertUser({
+        uid: dbUser.uid,
+        role: safeRequestedRole,
+        designation:
+          dbUser.designation ||
+          (safeRequestedRole === 'PRINCIPAL'
+            ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
+            : safeRequestedRole === 'HOD'
+            ? `বিভাগীয় প্রধান (${dbUser.department || 'Department'})`
+            : 'Lecturer / শিক্ষক'),
+        semester: null,
+      });
+    }
+
+    if (dbUser.role === 'TEACHER' || dbUser.role === 'HOD' || dbUser.role === 'PRINCIPAL') {
+      await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList, matchedFaculty });
+    }
+
+    await logAction(req, 'GOOGLE_LOGIN', `Google login: ${dbUser.name} (${email})`, `${dbUser.name} (${dbUser.role})`);
+  }
+
+  return { dbUser };
+}
+
 app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
   try {
     const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
@@ -1255,132 +1397,94 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
       });
     }
 
-    const email = (decoded.email || '').toLowerCase();
-    if (!email) {
-      return res.status(400).json({ error: 'Google account did not return an email address' });
+    const resolved = await resolveOrCreateGoogleUser(req, decoded, safeRequestedRole);
+    if (resolved.error || !resolved.dbUser) {
+      return res.status(resolved.error?.status || 400).json({ error: resolved.error?.message || 'Google Sign-In failed' });
     }
 
-    let teachersList = await getAllTeachers();
-    const matchedFaculty = teachersList.find(
-      (t: any) => t.email && String(t.email).trim().toLowerCase() === email
-    );
+    const dbUser = resolved.dbUser;
+    const token = signSessionToken(dbUser.uid, dbUser.role);
+    setSessionCookie(req, res, token);
 
-    let dbUser = await findUserByEmailOrIdentifier(email);
-    if (!dbUser) {
-      let assignedRole = 'STUDENT';
-      if (matchedFaculty) {
-        assignedRole =
-          matchedFaculty.isPrincipal || matchedFaculty.role === 'PRINCIPAL'
-            ? 'PRINCIPAL'
-            : matchedFaculty.isHOD || matchedFaculty.role === 'HOD'
-            ? 'HOD'
-            : 'TEACHER';
-      } else if (email.includes('admin')) {
-        assignedRole = 'ADMIN';
-      } else if (safeRequestedRole) {
-        assignedRole = safeRequestedRole;
-      } else if (email.includes('teacher')) {
-        assignedRole = 'TEACHER';
-      }
+    const [studentsList, refreshedTeachers] = await Promise.all([getAllStudents(), getAllTeachers()]);
+    return res.json({
+      authenticated: true,
+      token,
+      user: formatUserForFrontend(dbUser, studentsList, refreshedTeachers),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message || 'Google Sign-In failed' });
+  }
+});
 
-      const resolvedDept =
-        matchedFaculty?.department ||
-        (assignedRole === 'PRINCIPAL'
-          ? 'প্রশাসন (Administration)'
-          : assignedRole === 'ADMIN'
-          ? 'সিস্টেম প্রশাসন (IT & Control)'
-          : 'কম্পিউটার সাইন্স এণ্ড টেকনোলজি');
-      const resolvedDesig =
-        matchedFaculty?.designation ||
-        (assignedRole === 'PRINCIPAL'
-          ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
-          : assignedRole === 'HOD'
-          ? `বিভাগীয় প্রধান (${resolvedDept})`
-          : assignedRole === 'TEACHER'
-          ? 'Lecturer / শিক্ষক'
-          : undefined);
+// Chrome -> Android APK PKCE handoff: exchange verified Firebase Google ID token for a short-lived single-use ticket
+app.post('/api/auth/mobile-google-code', async (req: AuthenticatedRequest, res) => {
+  try {
+    const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    const state = typeof req.body?.state === 'string' ? req.body.state.trim() : '';
+    const codeChallenge = typeof req.body?.codeChallenge === 'string' ? req.body.codeChallenge.trim() : '';
+    const requestedRoleRaw = typeof req.body?.role === 'string' ? req.body.role.trim().toUpperCase() : '';
+    const safeRequestedRole = ALLOWED_GOOGLE_ROLES.has(requestedRoleRaw) ? requestedRoleRaw : '';
 
-      dbUser = await upsertUser({
-        uid: decoded.uid,
-        name: decoded.name || matchedFaculty?.name || email.split('@')[0],
-        email,
-        role: assignedRole,
-        identifier: email,
-        department: resolvedDept,
-        semester: assignedRole === 'STUDENT' ? '1st Semester' : undefined,
-        designation: resolvedDesig,
-        phone: matchedFaculty?.phone || matchedFaculty?.mobilePhone || '',
-        avatar: decoded.picture || matchedFaculty?.avatar || '',
-        status: 'ACTIVE',
+    if (!idToken) {
+      return res.status(400).json({ error: 'Firebase ID token is required' });
+    }
+    if (!MOBILE_STATE_REGEX.test(state) || !MOBILE_PKCE_CHALLENGE_REGEX.test(codeChallenge)) {
+      return res.status(400).json({ error: 'Invalid mobile sign-in request parameters' });
+    }
+
+    let decoded: { uid: string; email?: string; name?: string; picture?: string };
+    try {
+      decoded = await adminAuth.verifyIdToken(idToken);
+    } catch (err: any) {
+      console.error('[Auth/MobileGoogleCode] Token verification failed:', err?.message || err);
+      return res.status(401).json({
+        error: err?.message
+          ? `Invalid or expired Google sign-in token: ${err.message}`
+          : 'Invalid or expired Google sign-in token',
       });
+    }
 
-      if (assignedRole === 'STUDENT') {
-        await upsertStudent({
-          id: `std-${Date.now()}`,
-          userId: dbUser.uid,
-          name: dbUser.name,
-          email,
-          avatar: decoded.picture || '',
-          rollNumber: email,
-          registrationNumber: `REG-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-          department: resolvedDept,
-          semester: '1st Semester',
-          section: 'A',
-          session: '2025-2026',
-          cgpa: 0,
-          attendancePercentage: 0,
-          pendingFees: 0,
-        });
-      } else if (assignedRole === 'TEACHER' || assignedRole === 'HOD' || assignedRole === 'PRINCIPAL') {
-        await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList, matchedFaculty });
-      }
-      await logAction(req, 'GOOGLE_SIGNUP', `Google account registered: ${dbUser.name} (${email})`, `${dbUser.name} (${dbUser.role})`);
-    } else {
-      if (dbUser.status === 'SUSPENDED') {
-        return res.status(403).json({ error: 'Account suspended' });
-      }
+    const resolved = await resolveOrCreateGoogleUser(req, decoded, safeRequestedRole);
+    if (resolved.error || !resolved.dbUser) {
+      return res.status(resolved.error?.status || 400).json({ error: resolved.error?.message || 'Google Sign-In failed' });
+    }
 
-      // Recover accounts that previously signed in via Google before faculty role support
-      const isPlaceholderGoogleStudent =
-        dbUser.role === 'STUDENT' &&
-        (!dbUser.identifier || String(dbUser.identifier).toLowerCase() === email);
-      if (matchedFaculty && dbUser.role === 'STUDENT') {
-        const facultyRole =
-          matchedFaculty.isPrincipal || matchedFaculty.role === 'PRINCIPAL'
-            ? 'PRINCIPAL'
-            : matchedFaculty.isHOD || matchedFaculty.role === 'HOD'
-            ? 'HOD'
-            : 'TEACHER';
-        dbUser = await upsertUser({
-          uid: dbUser.uid,
-          role: facultyRole,
-          department: matchedFaculty.department || dbUser.department,
-          designation: matchedFaculty.designation || dbUser.designation,
-          semester: null,
-        });
-      } else if (
-        isPlaceholderGoogleStudent &&
-        (safeRequestedRole === 'TEACHER' || safeRequestedRole === 'HOD' || safeRequestedRole === 'PRINCIPAL')
-      ) {
-        dbUser = await upsertUser({
-          uid: dbUser.uid,
-          role: safeRequestedRole,
-          designation:
-            dbUser.designation ||
-            (safeRequestedRole === 'PRINCIPAL'
-              ? 'অধ্যক্ষ ও প্রধান নির্বাহী (Principal)'
-              : safeRequestedRole === 'HOD'
-              ? `বিভাগীয় প্রধান (${dbUser.department || 'Department'})`
-              : 'Lecturer / শিক্ষক'),
-          semester: null,
-        });
-      }
+    const code = signMobileAuthTicket({
+      uid: resolved.dbUser.uid,
+      role: resolved.dbUser.role,
+      state,
+      codeChallenge,
+    });
 
-      if (dbUser.role === 'TEACHER' || dbUser.role === 'HOD' || dbUser.role === 'PRINCIPAL') {
-        await ensureTeacherRecordForUser(dbUser, { existingTeachers: teachersList, matchedFaculty });
-      }
+    return res.json({ code, state });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message || 'Could not complete mobile Google Sign-In handoff' });
+  }
+});
 
-      await logAction(req, 'GOOGLE_LOGIN', `Google login: ${dbUser.name} (${email})`, `${dbUser.name} (${dbUser.role})`);
+// Android APK -> Server: verify PKCE verifier + state + ticket signature and issue session token
+app.post('/api/auth/mobile-google-exchange', async (req: AuthenticatedRequest, res) => {
+  try {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    const state = typeof req.body?.state === 'string' ? req.body.state.trim() : '';
+    const codeVerifier = typeof req.body?.codeVerifier === 'string' ? req.body.codeVerifier.trim() : '';
+
+    if (!code || !MOBILE_STATE_REGEX.test(state) || !MOBILE_PKCE_VERIFIER_REGEX.test(codeVerifier)) {
+      return res.status(400).json({ error: 'Invalid mobile sign-in exchange payload' });
+    }
+
+    const verified = verifyAndConsumeMobileAuthTicket({ code, state, codeVerifier });
+    if (!verified) {
+      return res.status(401).json({ error: 'Invalid, expired, or already used mobile sign-in code. Please try again.' });
+    }
+
+    const dbUser = await getUserByUid(verified.uid);
+    if (!dbUser) {
+      return res.status(404).json({ error: 'Account not found for this Google sign-in ticket' });
+    }
+    if (dbUser.status === 'SUSPENDED') {
+      return res.status(403).json({ error: 'Account suspended' });
     }
 
     const token = signSessionToken(dbUser.uid, dbUser.role);
@@ -1393,7 +1497,7 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
       user: formatUserForFrontend(dbUser, studentsList, refreshedTeachers),
     });
   } catch (error: any) {
-    return res.status(500).json({ error: error.message || 'Google Sign-In failed' });
+    return res.status(500).json({ error: error.message || 'Mobile Google Sign-In exchange failed' });
   }
 });
 

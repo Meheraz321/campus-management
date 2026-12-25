@@ -193,3 +193,126 @@ export function clearSessionCookie(req: Request, res: Response): void {
   const parts = buildCookieOptions(req, 0);
   res.setHeader('Set-Cookie', parts.join('; '));
 }
+
+// =============================================================================
+// Mobile APK OAuth PKCE Handoff Ticket (3-minute TTL, single-use per instance)
+// =============================================================================
+const MOBILE_TICKET_TTL_MS = 3 * 60 * 1000;
+const usedMobileTicketNonces = new Map<string, number>();
+
+function getMobileTicketSecret(): string {
+  return crypto
+    .createHmac('sha256', getSessionSecret())
+    .update('mobile-google-pkce-v1')
+    .digest('hex');
+}
+
+function pruneUsedNonces(now: number): void {
+  if (usedMobileTicketNonces.size < 200) return;
+  for (const [nonce, exp] of usedMobileTicketNonces.entries()) {
+    if (exp < now) usedMobileTicketNonces.delete(nonce);
+  }
+}
+
+export interface MobileAuthTicketPayload {
+  uid: string;
+  role: string;
+  state: string;
+  codeChallenge: string;
+  nonce: string;
+  exp: number;
+}
+
+export function signMobileAuthTicket(input: {
+  uid: string;
+  role: string;
+  state: string;
+  codeChallenge: string;
+}): string {
+  const payload: MobileAuthTicketPayload = {
+    uid: input.uid,
+    role: input.role,
+    state: input.state,
+    codeChallenge: input.codeChallenge,
+    nonce: crypto.randomBytes(16).toString('base64url'),
+    exp: Date.now() + MOBILE_TICKET_TTL_MS,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getMobileTicketSecret())
+    .update(encodedPayload)
+    .digest('base64url');
+  return `${encodedPayload}.${sig}`;
+}
+
+export function verifyAndConsumeMobileAuthTicket(input: {
+  code: string;
+  state: string;
+  codeVerifier: string;
+}): { uid: string; role: string } | null {
+  const { code, state, codeVerifier } = input;
+  if (!code || !state || !codeVerifier) return null;
+  const parts = code.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, sig] = parts;
+
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', getMobileTicketSecret())
+      .update(encodedPayload)
+      .digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+
+    const parsed = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8')
+    ) as MobileAuthTicketPayload;
+
+    if (
+      !parsed ||
+      typeof parsed.uid !== 'string' ||
+      typeof parsed.role !== 'string' ||
+      typeof parsed.state !== 'string' ||
+      typeof parsed.codeChallenge !== 'string' ||
+      typeof parsed.nonce !== 'string' ||
+      typeof parsed.exp !== 'number'
+    ) {
+      return null;
+    }
+
+    const now = Date.now();
+    if (parsed.exp < now) return null;
+
+    // Constant-time state match
+    const stateA = Buffer.from(state, 'utf8');
+    const stateB = Buffer.from(parsed.state, 'utf8');
+    if (stateA.length !== stateB.length || !crypto.timingSafeEqual(stateA, stateB)) {
+      return null;
+    }
+
+    // Constant-time PKCE S256 check: base64url(SHA256(codeVerifier)) === codeChallenge
+    const computedChallenge = crypto
+      .createHash('sha256')
+      .update(codeVerifier, 'utf8')
+      .digest('base64url');
+    const chalA = Buffer.from(computedChallenge, 'utf8');
+    const chalB = Buffer.from(parsed.codeChallenge, 'utf8');
+    if (chalA.length !== chalB.length || !crypto.timingSafeEqual(chalA, chalB)) {
+      return null;
+    }
+
+    // Single-use nonce protection within the active server instance
+    pruneUsedNonces(now);
+    if (usedMobileTicketNonces.has(parsed.nonce)) {
+      return null;
+    }
+    usedMobileTicketNonces.set(parsed.nonce, parsed.exp);
+
+    return { uid: parsed.uid, role: parsed.role };
+  } catch {
+    return null;
+  }
+}

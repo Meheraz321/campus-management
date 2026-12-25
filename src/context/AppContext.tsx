@@ -277,6 +277,7 @@ interface AppContextType {
   // Auth actions
   login: (selectedRole: UserRole, identifier: string, pass: string) => Promise<{ success: boolean; message: string }>;
   loginWithGoogle: (googleUser: { idToken: string; uid: string; email: string | null; displayName: string | null; photoURL: string | null; role?: UserRole }) => Promise<void>;
+  completeMobileGoogleExchange: (params: { code: string; state: string; codeVerifier: string }) => Promise<void>;
   registerStudent: (data: { name: string; rollNumber: string; email: string; department: string; semester: string; session?: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
   registerTeacher: (data: { name: string; email: string; designation: string; department: string; phone: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
   registerAdmin: (data: { name: string; email: string; adminKey: string; password: string; avatar?: string }) => Promise<{ success: boolean; message: string }>;
@@ -988,6 +989,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const completeMobileGoogleExchange = async (params: {
+    code: string;
+    state: string;
+    codeVerifier: string;
+  }) => {
+    const res = await apiFetch<{ authenticated: boolean; token?: string; user: RegisteredUser }>(
+      '/api/auth/mobile-google-exchange',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          code: params.code,
+          state: params.state,
+          codeVerifier: params.codeVerifier
+        })
+      }
+    );
+
+    if (res.authenticated && res.user) {
+      if (res.token) setStoredAuthToken(res.token);
+      currentUserUidRef.current = res.user.id;
+      setRole(res.user.role);
+      setActiveTab(getDefaultTabForRole(res.user.role));
+      syncActiveProfilesFromUser(res.user, students, teachers);
+      setIsAuthenticated(true);
+      await refreshWorkspaceData();
+    }
+  };
+
   const registerViaApi = async (
     payload: Record<string, any>,
     successMessageBn: string
@@ -1008,7 +1037,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await refreshWorkspaceData();
         return { success: true, message: successMessageBn };
       }
-      return { success: false, message: 'রেজিস্ট্রেশন সম্পন্ন করা যায়নি।' };
+      return {
+        success: false,
+        message: language === 'BN' ? 'রেজিস্ট্রেশন সম্পন্ন করা যায়নি।' : 'Registration could not be completed.'
+      };
     } catch (err: any) {
       if (err?.code === 'DUPLICATE_USER') {
         return {
@@ -1034,7 +1066,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar?: string;
   }) => {
     if (!data.name || !data.rollNumber || !data.email || !data.password) {
-      return { success: false, message: 'অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন।' };
+      return {
+        success: false,
+        message: language === 'BN' ? 'অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন।' : 'Please fill in all required fields.'
+      };
     }
     return registerViaApi(
       {
@@ -1048,7 +1083,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         password: data.password,
         avatar: data.avatar
       },
-      `শিক্ষার্থী অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! স্বাগতম ${data.name}।`
+      language === 'BN'
+        ? `শিক্ষার্থী অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! স্বাগতম ${data.name}।`
+        : `Student account created successfully! Welcome, ${data.name}.`
     );
   };
 
@@ -1062,7 +1099,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar?: string;
   }) => {
     if (!data.name || !data.email || !data.password) {
-      return { success: false, message: 'অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন।' };
+      return {
+        success: false,
+        message: language === 'BN' ? 'অনুগ্রহ করে সকল প্রয়োজনীয় তথ্য পূরণ করুন।' : 'Please fill in all required fields.'
+      };
     }
     return registerViaApi(
       {
@@ -1075,7 +1115,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         password: data.password,
         avatar: data.avatar
       },
-      `শিক্ষক অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! স্বাগতম ${data.name}।`
+      language === 'BN'
+        ? `শিক্ষক অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! স্বাগতম ${data.name}।`
+        : `Teacher account created successfully! Welcome, ${data.name}.`
     );
   };
 
@@ -1087,7 +1129,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar?: string;
   }) => {
     if (!data.name || !data.email || !data.password) {
-      return { success: false, message: 'অনুগ্রহ করে নাম, ইমেইল ও পাসওয়ার্ড প্রদান করুন।' };
+      return {
+        success: false,
+        message: language === 'BN' ? 'অনুগ্রহ করে নাম, ইমেইল ও পাসওয়ার্ড প্রদান করুন।' : 'Please provide name, email, and password.'
+      };
     }
     return registerViaApi(
       {
@@ -1098,7 +1143,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         password: data.password,
         avatar: data.avatar
       },
-      'মাস্টার অ্যাডমিন অ্যাকাউন্ট তৈরি সম্পন্ন হয়েছে!'
+      language === 'BN'
+        ? 'মাস্টার অ্যাডমিন অ্যাকাউন্ট তৈরি সম্পন্ন হয়েছে!'
+        : 'Master Admin account created successfully!'
     );
   };
 
@@ -1110,7 +1157,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar?: string;
   }) => {
     if (!data.name || !data.email || !data.password) {
-      return { success: false, message: 'অনুগ্রহ করে নাম, ইমেইল ও পাসওয়ার্ড প্রদান করুন।' };
+      return {
+        success: false,
+        message: language === 'BN' ? 'অনুগ্রহ করে নাম, ইমেইল ও পাসওয়ার্ড প্রদান করুন।' : 'Please provide name, email, and password.'
+      };
     }
     return registerViaApi(
       {
@@ -1121,7 +1171,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         password: data.password,
         avatar: data.avatar
       },
-      'অধ্যক্ষ অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!'
+      language === 'BN'
+        ? 'অধ্যক্ষ অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!'
+        : 'Principal account created successfully!'
     );
   };
 
@@ -1133,7 +1185,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar?: string;
   }) => {
     if (!data.name || !data.email || !data.password) {
-      return { success: false, message: 'অনুগ্রহ করে সকল তথ্য পূরণ করুন।' };
+      return {
+        success: false,
+        message: language === 'BN' ? 'অনুগ্রহ করে সকল তথ্য পূরণ করুন।' : 'Please fill in all required fields.'
+      };
     }
     return registerViaApi(
       {
@@ -1144,7 +1199,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         password: data.password,
         avatar: data.avatar
       },
-      `বিভাগীয় প্রধান (HOD) অ্যাকাউন্ট তৈরি হয়েছে! স্বাগতম ${data.name}।`
+      language === 'BN'
+        ? `বিভাগীয় প্রধান (HOD) অ্যাকাউন্ট তৈরি হয়েছে! স্বাগতম ${data.name}।`
+        : `Department Head (HOD) account created! Welcome, ${data.name}.`
     );
   };
 
@@ -1981,6 +2038,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registeredUsers,
         login,
         loginWithGoogle,
+        completeMobileGoogleExchange,
         registerStudent,
         registerTeacher,
         registerAdmin,

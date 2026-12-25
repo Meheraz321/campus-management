@@ -170,7 +170,7 @@ export const Header: React.FC = () => {
                   ? 'sgpi-btn-gradient text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
               }`}
-              title="বাংলা ভাষায় রূপান্তর করুন"
+              title={language === 'BN' ? 'বাংলা ভাষায় রূপান্তর করুন' : 'Switch to Bangla'}
             >
               বাংলা
             </button>

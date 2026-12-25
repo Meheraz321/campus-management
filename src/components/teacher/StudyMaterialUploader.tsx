@@ -215,7 +215,7 @@ export const StudyMaterialUploader: React.FC = () => {
 
     addMaterial({
       title: newTitle.trim(),
-      description: newDesc.trim() || 'লেটেস্ট একাডেমিক নোটস ও স্টাডি রিসোর্স।',
+      description: newDesc.trim() || (isBN ? 'লেটেস্ট একাডেমিক নোটস ও স্টাডি রিসোর্স।' : 'Latest academic notes and study resource.'),
       subjectCode: newSubjectCode,
       subjectName: newSubjectName,
       teacherName: authorName,
@@ -354,20 +354,28 @@ export const StudyMaterialUploader: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  Pomodoro Focus Companion (স্মার্ট পড়াশোনা টাইমার)
+                  {isBN ? 'Pomodoro Focus Companion (স্মার্ট পড়াশোনা টাইমার)' : 'Pomodoro Focus Companion'}
                   <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-300">
-                    {timerMode === 'focus' ? '🎯 মনোযোগ স্টাডি সেশন' : '☕ রিল্যাক্স ব্রেক'}
+                    {timerMode === 'focus'
+                      ? (isBN ? '🎯 মনোযোগ স্টাডি সেশন' : '🎯 Focus Session')
+                      : (isBN ? '☕ রিল্যাক্স ব্রেক' : '☕ Relax Break')}
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ২৫ মিনিট গভীর মনোযোগে অধ্যয়ন এবং ৫ মিনিটের বিশ্রাম আপনাকে দীর্ঘক্ষণ সতেজ রাখবে।
+                  {isBN
+                    ? '২৫ মিনিট গভীর মনোযোগে অধ্যয়ন এবং ৫ মিনিটের বিশ্রাম আপনাকে দীর্ঘক্ষণ সতেজ রাখবে।'
+                    : '25 minutes of deep focus followed by a 5-minute break keeps your mind fresh.'}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
               <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                আজকের সেশন: <span className="font-mono text-indigo-600 dark:text-indigo-400">{completedSessions} টি</span> সম্পন্ন
+                {isBN ? 'আজকের সেশন: ' : "Today's sessions: "}
+                <span className="font-mono text-indigo-600 dark:text-indigo-400">
+                  {completedSessions}{isBN ? ' টি' : ''}
+                </span>{' '}
+                {isBN ? 'সম্পন্ন' : 'completed'}
               </div>
               <button
                 onClick={() => setIsTimerOpen(false)}
@@ -385,7 +393,9 @@ export const StudyMaterialUploader: React.FC = () => {
                 {formatTime(timerSeconds)}
               </div>
               <div className="mt-1 text-xs font-semibold text-slate-500">
-                {timerRunning ? 'সেশন চলমান রয়েছে...' : 'পড়াশোনা শুরু করতে প্লে বাটনে চাপুন'}
+                {timerRunning
+                  ? (isBN ? 'সেশন চলমান রয়েছে...' : 'Session in progress...')
+                  : (isBN ? 'পড়াশোনা শুরু করতে প্লে বাটনে চাপুন' : 'Press start to begin your study session')}
               </div>
 
               <div className="mt-4 flex items-center gap-2">
@@ -397,7 +407,7 @@ export const StudyMaterialUploader: React.FC = () => {
                   }`}
                 >
                   {timerRunning ? <Play className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  <span>{timerRunning ? 'পজ করুন (Pause)' : 'শুরু করুন (Start)'}</span>
+                  <span>{timerRunning ? (isBN ? 'পজ করুন (Pause)' : 'Pause') : (isBN ? 'শুরু করুন (Start)' : 'Start')}</span>
                 </button>
 
                 <button
@@ -407,7 +417,7 @@ export const StudyMaterialUploader: React.FC = () => {
                     setTimerSeconds(timerMode === 'focus' ? 25 * 60 : 5 * 60);
                   }}
                   className="rounded-xl bg-slate-100 p-2 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
-                  title="রিসেট করুন"
+                  title={isBN ? 'রিসেট করুন' : 'Reset'}
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -422,7 +432,7 @@ export const StudyMaterialUploader: React.FC = () => {
                   }}
                   className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  {timerMode === 'focus' ? 'ব্রেক নিন (5m)' : 'স্টাডি মোড (25m)'}
+                  {timerMode === 'focus' ? (isBN ? 'ব্রেক নিন (5m)' : 'Take Break (5m)') : (isBN ? 'স্টাডি মোড (25m)' : 'Study Mode (25m)')}
                 </button>
               </div>
             </div>
@@ -432,16 +442,16 @@ export const StudyMaterialUploader: React.FC = () => {
               <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5 text-indigo-500" />
-                  কুইক স্টাডি স্ক্র্যাচপ্যাড (স্বয়ংক্রিয়ভাবে সেভ হয়)
+                  {isBN ? 'কুইক স্টাডি স্ক্র্যাচপ্যাড (স্বয়ংক্রিয়ভাবে সেভ হয়)' : 'Quick Study Scratchpad'}
                 </span>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                  ✓ অটোসেভ সক্রিয়
+                  {isBN ? '✓ অটোসেভ সক্রিয়' : '✓ Auto-save active'}
                 </span>
               </div>
               <textarea
                 value={scratchpadText}
                 onChange={e => setScratchpadText(e.target.value)}
-                placeholder="ভিডিও বা লেকচার দেখার সময় গুরুত্বপূর্ণ সমীকরণ, প্রশ্ন বা তথ্য এখানে লিখে রাখুন..."
+                placeholder={isBN ? 'ভিডিও বা লেকচার দেখার সময় গুরুত্বপূর্ণ সমীকরণ, প্রশ্ন বা তথ্য এখানে লিখে রাখুন...' : 'Jot down key formulas, questions, or notes while studying...'}
                 className="mt-2 w-full flex-1 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 resize-none h-24"
               />
             </div>
@@ -453,49 +463,49 @@ export const StudyMaterialUploader: React.FC = () => {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>সর্বমোট রিসোর্স</span>
+            <span>{isBN ? 'সর্বমোট রিসোর্স' : 'Total Resources'}</span>
             <BookOpen className="h-4 w-4 text-indigo-500" />
           </div>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{totalCount}</div>
-          <div className="mt-1 text-[11px] text-slate-400">অনলাইন ই-লাইব্রেরি</div>
+          <div className="mt-1 text-[11px] text-slate-400">{isBN ? 'অনলাইন ই-লাইব্রেরি' : 'Online E-Library'}</div>
         </div>
 
         <div className="rounded-2xl border border-rose-200/60 bg-rose-50/40 p-4 shadow-sm dark:border-rose-900/40 dark:bg-rose-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-rose-700 dark:text-rose-400">
-            <span>ভিডিও ক্লাস</span>
+            <span>{isBN ? 'ভিডিও ক্লাস' : 'Video Classes'}</span>
             <Video className="h-4 w-4 text-rose-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-rose-900 dark:text-rose-200">{videoCount}</div>
-          <div className="mt-1 text-[11px] text-rose-600/80 dark:text-rose-400">রেকর্ডেড লেকচারস</div>
+          <div className="mt-1 text-[11px] text-rose-600/80 dark:text-rose-400">{isBN ? 'রেকর্ডেড লেকচারস' : 'Recorded Lectures'}</div>
         </div>
 
         <div className="rounded-2xl border border-indigo-200/60 bg-indigo-50/40 p-4 shadow-sm dark:border-indigo-900/40 dark:bg-indigo-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-            <span>স্লাইড ও হ্যান্ডনোট</span>
+            <span>{isBN ? 'স্লাইড ও হ্যান্ডনোট' : 'Slides & Notes'}</span>
             <FileText className="h-4 w-4 text-indigo-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-indigo-900 dark:text-indigo-200">{pdfCount}</div>
-          <div className="mt-1 text-[11px] text-indigo-600/80 dark:text-indigo-400">পিডিএফ লেকচার নোট</div>
+          <div className="mt-1 text-[11px] text-indigo-600/80 dark:text-indigo-400">{isBN ? 'পিডিএফ লেকচার নোট' : 'PDF Lecture Notes'}</div>
         </div>
 
         <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/40 p-4 shadow-sm dark:border-emerald-900/40 dark:bg-emerald-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            <span>ল্যাব ম্যানুয়াল</span>
+            <span>{isBN ? 'ল্যাব ম্যানুয়াল' : 'Lab Manuals'}</span>
             <FileCode className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-emerald-900 dark:text-emerald-200">
             {materials.filter(m => m.category === 'Lab Manual').length}
           </div>
-          <div className="mt-1 text-[11px] text-emerald-600/80 dark:text-emerald-400">প্র্যাকটিক্যাল শিট</div>
+          <div className="mt-1 text-[11px] text-emerald-600/80 dark:text-emerald-400">{isBN ? 'প্র্যাকটিক্যাল শিট' : 'Practical Sheets'}</div>
         </div>
 
         <div className="rounded-2xl border border-amber-200/60 bg-amber-50/40 p-4 shadow-sm dark:border-amber-900/40 dark:bg-amber-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-400">
-            <span>প্রশ্ন সংকলন</span>
+            <span>{isBN ? 'প্রশ্ন সংকলন' : 'Question Bank'}</span>
             <Award className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-amber-900 dark:text-amber-200">{qBankCount}</div>
-          <div className="mt-1 text-[11px] text-amber-600/80 dark:text-amber-400">বোর্ড প্রশ্ন ও সাজেশন</div>
+          <div className="mt-1 text-[11px] text-amber-600/80 dark:text-amber-400">{isBN ? 'বোর্ড প্রশ্ন ও সাজেশন' : 'Board Qs & Suggestions'}</div>
         </div>
       </div>
 
@@ -623,7 +633,7 @@ export const StudyMaterialUploader: React.FC = () => {
                           ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                           : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
-                      title={isBookmarked ? 'বুকমার্ক সরান' : 'পড়ার জন্য বুকমার্ক করুন'}
+                      title={isBookmarked ? (isBN ? 'বুকমার্ক সরান' : 'Remove bookmark') : (isBN ? 'পড়ার জন্য বুকমার্ক করুন' : 'Bookmark for later')}
                     >
                       <Bookmark className={`h-4 w-4 ${isBookmarked ? 'fill-current' : ''}`} />
                     </button>
@@ -666,9 +676,9 @@ export const StudyMaterialUploader: React.FC = () => {
                     </span>
                     <span>
                       {mat.fileType === 'video'
-                        ? `ভিডিও: ${mat.videoDuration || '30m'}`
+                        ? `${isBN ? 'ভিডিও' : 'Video'}: ${mat.videoDuration || '30m'}`
                         : mat.pages
-                        ? `${mat.pages} পৃষ্ঠা • ${mat.fileSize || '3 MB'}`
+                        ? `${mat.pages} ${isBN ? 'পৃষ্ঠা' : 'pages'} • ${mat.fileSize || '3 MB'}`
                         : mat.fileSize || '3.5 MB'}
                     </span>
                   </div>
@@ -682,7 +692,7 @@ export const StudyMaterialUploader: React.FC = () => {
                         className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-rose-600/20 hover:bg-rose-500 transition active:scale-95"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        <span>ভিডিও দেখুন</span>
+                        <span>{isBN ? 'ভিডিও দেখুন' : 'Watch Video'}</span>
                       </button>
                     ) : (
                       <>
@@ -692,14 +702,14 @@ export const StudyMaterialUploader: React.FC = () => {
                           className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-500 transition active:scale-95"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>অনলাইনে পড়ুন</span>
+                          <span>{isBN ? 'অনলাইনে পড়ুন' : 'Read Online'}</span>
                         </button>
                         <a
                           href={mat.fileUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 transition"
-                          title="ডাউনলোড ফাইল"
+                          title={isBN ? 'ডাউনলোড ফাইল' : 'Download File'}
                         >
                           <Download className="h-3.5 w-3.5" />
                         </a>
@@ -711,7 +721,7 @@ export const StudyMaterialUploader: React.FC = () => {
                         type="button"
                         onClick={() => setMaterialToDelete(mat)}
                         className="rounded-xl p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                        title="রিসোর্স মুছুন"
+                        title={isBN ? 'রিসোর্স মুছুন' : 'Delete Resource'}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -738,7 +748,7 @@ export const StudyMaterialUploader: React.FC = () => {
                     {activeVideoMaterial.title}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    {activeVideoMaterial.subjectCode} • {activeVideoMaterial.subjectName} • শিক্ষক: {activeVideoMaterial.teacherName}
+                    {activeVideoMaterial.subjectCode} • {activeVideoMaterial.subjectName} • {isBN ? 'শিক্ষক:' : 'Instructor:'} {activeVideoMaterial.teacherName}
                   </p>
                 </div>
               </div>
@@ -765,7 +775,7 @@ export const StudyMaterialUploader: React.FC = () => {
             <div className="p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
                 <div className="space-y-1">
-                  <div className="text-xs font-semibold text-slate-400">ক্লাস বিবরণী:</div>
+                  <div className="text-xs font-semibold text-slate-400">{isBN ? 'ক্লাস বিবরণী:' : 'Lecture Description:'}</div>
                   <p className="text-xs text-slate-200 leading-relaxed max-w-2xl">
                     {activeVideoMaterial.description}
                   </p>
@@ -778,7 +788,7 @@ export const StudyMaterialUploader: React.FC = () => {
                     className="flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2 text-xs font-bold text-amber-400 hover:bg-slate-700"
                   >
                     <Bookmark className="h-3.5 w-3.5" />
-                    <span>বুকমার্কে রাখুন</span>
+                    <span>{isBN ? 'বুকমার্কে রাখুন' : 'Bookmark'}</span>
                   </button>
                 </div>
               </div>
@@ -787,24 +797,24 @@ export const StudyMaterialUploader: React.FC = () => {
               <div>
                 <div className="text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-indigo-400" />
-                  লেকচারের গুরুত্বপূর্ণ টপিক ও টাইমস্ট্যাম্প (Key Chapters):
+                  {isBN ? 'লেকচারের গুরুত্বপূর্ণ টপিক ও টাইমস্ট্যাম্প (Key Chapters):' : 'Key Chapters & Timestamps:'}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   <div className="rounded-xl bg-slate-800/60 p-2.5 border border-slate-800">
                     <span className="font-mono font-bold text-rose-400">00:00</span>
-                    <div className="text-[11px] text-slate-300 mt-0.5">পরিচিতি ও সিলেবাস ওভারভিউ</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">{isBN ? 'পরিচিতি ও সিলেবাস ওভারভিউ' : 'Intro & Syllabus Overview'}</div>
                   </div>
                   <div className="rounded-xl bg-slate-800/60 p-2.5 border border-slate-800">
                     <span className="font-mono font-bold text-rose-400">12:30</span>
-                    <div className="text-[11px] text-slate-300 mt-0.5">মূল থিওরি ও ভিজ্যুয়ালাইজেশন</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">{isBN ? 'মূল থিওরি ও ভিজ্যুয়ালাইজেশন' : 'Core Theory & Concepts'}</div>
                   </div>
                   <div className="rounded-xl bg-slate-800/60 p-2.5 border border-slate-800">
                     <span className="font-mono font-bold text-rose-400">26:45</span>
-                    <div className="text-[11px] text-slate-300 mt-0.5">লাইভ কোডিং ও এক্সপেরিমেন্ট</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">{isBN ? 'লাইভ কোডিং ও এক্সপেরিমেন্ট' : 'Practical Demo & Lab'}</div>
                   </div>
                   <div className="rounded-xl bg-slate-800/60 p-2.5 border border-slate-800">
                     <span className="font-mono font-bold text-rose-400">38:10</span>
-                    <div className="text-[11px] text-slate-300 mt-0.5">পরীক্ষার সম্ভাব্য প্রশ্নোত্তর</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">{isBN ? 'পরীক্ষার সম্ভাব্য প্রশ্নোত্তর' : 'Exam Q&A & Review'}</div>
                   </div>
                 </div>
               </div>
@@ -828,7 +838,7 @@ export const StudyMaterialUploader: React.FC = () => {
                     {activeDocMaterial.title}
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {activeDocMaterial.subjectCode} • {activeDocMaterial.subjectName} • {activeDocMaterial.pages || 32} পৃষ্ঠা
+                    {activeDocMaterial.subjectCode} • {activeDocMaterial.subjectName} • {activeDocMaterial.pages || 32} {isBN ? 'পৃষ্ঠা' : 'pages'}
                   </p>
                 </div>
               </div>
@@ -841,7 +851,7 @@ export const StudyMaterialUploader: React.FC = () => {
                   className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 shadow-sm"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>PDF ডাউনলোড</span>
+                  <span>{isBN ? 'PDF ডাউনলোড' : 'Download PDF'}</span>
                 </a>
 
                 <button
@@ -859,24 +869,24 @@ export const StudyMaterialUploader: React.FC = () => {
               <div className="rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm dark:border-indigo-950 dark:bg-slate-900 space-y-3">
                 <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                   <GraduationCap className="h-3.5 w-3.5" />
-                  অফিসিয়াল ডিপার্টমেন্টাল স্টাডি শিট
+                  {isBN ? 'অফিসিয়াল ডিপার্টমেন্টাল স্টাডি শিট' : 'Official Departmental Study Sheet'}
                 </div>
                 <h2 className="text-lg font-black text-slate-900 dark:text-white">
                   {activeDocMaterial.title}
                 </h2>
                 <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-3">
-                  <span>বিভাগ: {activeDocMaterial.department}</span>
+                  <span>{isBN ? 'বিভাগ:' : 'Department:'} {activeDocMaterial.department}</span>
                   <span>•</span>
-                  <span>সেমিস্টার: {activeDocMaterial.semester}</span>
+                  <span>{isBN ? 'সেমিস্টার:' : 'Semester:'} {activeDocMaterial.semester}</span>
                   <span>•</span>
-                  <span>শিক্ষক: {activeDocMaterial.teacherName}</span>
+                  <span>{isBN ? 'শিক্ষক:' : 'Instructor:'} {activeDocMaterial.teacherName}</span>
                 </div>
               </div>
 
               {/* Document Overview Section */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  লেকচার সামারি ও সারসংক্ষেপ (Executive Summary)
+                  {isBN ? 'লেকচার সামারি ও সারসংক্ষেপ (Executive Summary)' : 'Executive Summary'}
                 </h4>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                   {activeDocMaterial.description}
@@ -884,13 +894,13 @@ export const StudyMaterialUploader: React.FC = () => {
 
                 <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
                   <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
-                    🎯 এই অধ্যায় শেষে যা শিখতে পারবেন (Key Learning Outcomes):
+                    {isBN ? '🎯 এই অধ্যায় শেষে যা শিখতে পারবেন (Key Learning Outcomes):' : '🎯 Key Learning Outcomes:'}
                   </div>
                   <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400 list-disc list-inside">
-                    <li>মৌলিক আর্কিটেকচার এবং কনসেপচুয়াল ডায়াগ্রাম ব্যাখ্যা করার দক্ষতা।</li>
-                    <li>বাস্তব জীবনের অ্যালগরিদম ও বাস্তবায়ন পদ্ধতিসমূহের তুলনামূলক বিশ্লেষণ।</li>
-                    <li>বোর্ড ফাইনাল ও মিডটার্ম পরীক্ষার সংক্ষিপ্ত এবং রচনামূলক প্রশ্নের পূর্ণাঙ্গ প্রস্তুতি।</li>
-                    <li>প্র্যাকটিক্যাল ল্যাব কোড এবং ভেরিফাইড এক্সপেরিমেন্ট ডেটা অ্যানালাইসিস।</li>
+                    <li>{isBN ? 'মৌলিক আর্কিটেকচার এবং কনসেপচুয়াল ডায়াগ্রাম ব্যাখ্যা করার দক্ষতা।' : 'Ability to explain core architecture and conceptual diagrams.'}</li>
+                    <li>{isBN ? 'বাস্তব জীবনের অ্যালগরিদম ও বাস্তবায়ন পদ্ধতিসমূহের তুলনামূলক বিশ্লেষণ।' : 'Comparative analysis of real-world algorithms and implementation methods.'}</li>
+                    <li>{isBN ? 'বোর্ড ফাইনাল ও মিডটার্ম পরীক্ষার সংক্ষিপ্ত এবং রচনামূলক প্রশ্নের পূর্ণাঙ্গ প্রস্তুতি।' : 'Comprehensive preparation for midterm and board final exams.'}</li>
+                    <li>{isBN ? 'প্র্যাকটিক্যাল ল্যাব কোড এবং ভেরিফাইড এক্সপেরিমেন্ট ডেটা অ্যানালাইসিস।' : 'Practical lab exercises and verified experiment data analysis.'}</li>
                   </ul>
                 </div>
               </div>
@@ -918,7 +928,7 @@ export const StudyMaterialUploader: React.FC = () => {
             {/* Modal Bottom Actions */}
             <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-3.5 dark:border-slate-800 dark:bg-slate-950 text-xs">
               <div className="text-slate-500">
-                পুরো ডকুমেন্টটি অফলাইনে পড়তে ডাউনলোড বাটনে ক্লিক করুন।
+                {isBN ? 'পুরো ডকুমেন্টটি অফলাইনে পড়তে ডাউনলোড বাটনে ক্লিক করুন।' : 'Click download to save the full document for offline reading.'}
               </div>
               <a
                 href={activeDocMaterial.fileUrl}
@@ -927,7 +937,7 @@ export const StudyMaterialUploader: React.FC = () => {
                 className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 transition"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>সম্পূর্ণ PDF ফাইল সেভ করুন</span>
+                <span>{isBN ? 'সম্পূর্ণ PDF ফাইল সেভ করুন' : 'Save Full PDF File'}</span>
               </a>
             </div>
           </div>
@@ -945,10 +955,10 @@ export const StudyMaterialUploader: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    নতুন স্টাডি ম্যাটেরিয়াল আপলোড করুন
+                    {isBN ? 'নতুন স্টাডি ম্যাটেরিয়াল আপলোড করুন' : 'Upload New Study Material'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    শিক্ষার্থীদের জন্য লেকচার স্লাইড, ভিডিও বা প্রশ্নব্যাংক যুক্ত করুন
+                    {isBN ? 'শিক্ষার্থীদের জন্য লেকচার স্লাইড, ভিডিও বা প্রশ্নব্যাংক যুক্ত করুন' : 'Share lecture slides, videos, or question banks with students'}
                   </p>
                 </div>
               </div>
@@ -963,44 +973,44 @@ export const StudyMaterialUploader: React.FC = () => {
             <form onSubmit={handleCreateMaterial} className="mt-4 space-y-4 text-xs">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300">
-                  ম্যাটেরিয়াল শিরোনাম (Title) *
+                  {isBN ? 'ম্যাটেরিয়াল শিরোনাম (Title) *' : 'Material Title *'}
                 </label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
-                  placeholder="যেমন: Python Object-Oriented Programming Lecture 04"
+                  placeholder={isBN ? 'যেমন: Python Object-Oriented Programming Lecture 04' : 'e.g. Python Object-Oriented Programming Lecture 04'}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">রিসোর্স ধরন (Category)</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'রিসোর্স ধরন (Category)' : 'Category'}</label>
                   <select
                     value={newCategory}
                     onChange={e => setNewCategory(e.target.value as any)}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   >
-                    <option value="Lecture Notes">লেকচার স্লাইড (PDF)</option>
-                    <option value="Video Class">ভিডিও ক্লাস (Video)</option>
-                    <option value="Hand Notes">হ্যান্ড নোটস</option>
-                    <option value="Lab Manual">ল্যাব ম্যানুয়াল</option>
-                    <option value="Question Bank">প্রশ্নব্যাংক</option>
-                    <option value="Cheat Sheet">চিট শিট</option>
+                    <option value="Lecture Notes">{isBN ? 'লেকচার স্লাইড (PDF)' : 'Lecture Slides (PDF)'}</option>
+                    <option value="Video Class">{isBN ? 'ভিডিও ক্লাস (Video)' : 'Video Class'}</option>
+                    <option value="Hand Notes">{isBN ? 'হ্যান্ড নোটস' : 'Hand Notes'}</option>
+                    <option value="Lab Manual">{isBN ? 'ল্যাব ম্যানুয়াল' : 'Lab Manual'}</option>
+                    <option value="Question Bank">{isBN ? 'প্রশ্নব্যাংক' : 'Question Bank'}</option>
+                    <option value="Cheat Sheet">{isBN ? 'চিট শিট' : 'Cheat Sheet'}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">ফাইল টাইপ (File Type)</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'ফাইল টাইপ (File Type)' : 'File Type'}</label>
                   <select
                     value={newFileType}
                     onChange={e => setNewFileType(e.target.value as any)}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   >
                     <option value="pdf">PDF Document (.pdf)</option>
-                    <option value="video">ভিডিও লিংক (YouTube / Stream)</option>
+                    <option value="video">{isBN ? 'ভিডিও লিংক (YouTube / Stream)' : 'Video Link (YouTube / Stream)'}</option>
                     <option value="docx">Word Document (.docx)</option>
                   </select>
                 </div>
@@ -1008,7 +1018,7 @@ export const StudyMaterialUploader: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">ডিপার্টমেন্ট (Department)</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'ডিপার্টমেন্ট (Department)' : 'Department'}</label>
                   <select
                     value={newDepartment}
                     onChange={e => {
@@ -1031,7 +1041,7 @@ export const StudyMaterialUploader: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">সেমিস্টার (Semester)</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'সেমিস্টার (Semester)' : 'Semester'}</label>
                   <select
                     value={newSemester}
                     onChange={e => {
@@ -1083,7 +1093,7 @@ export const StudyMaterialUploader: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">বিষয় কোড (Subject Code)</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'বিষয় কোড (Subject Code)' : 'Subject Code'}</label>
                   <input
                     type="text"
                     value={newSubjectCode}
@@ -1093,18 +1103,18 @@ export const StudyMaterialUploader: React.FC = () => {
                       const found = uploadSubjectOptions.find((s) => s.code === code);
                       if (found) setNewSubjectName(found.name);
                     }}
-                    placeholder="যেমন: 28511"
+                    placeholder={isBN ? 'যেমন: 28511' : 'e.g. 28511'}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-mono font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300">বিষয়ের নাম (Subject Name)</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'বিষয়ের নাম (Subject Name)' : 'Subject Name'}</label>
                   <input
                     type="text"
                     value={newSubjectName}
                     onChange={e => setNewSubjectName(e.target.value)}
-                    placeholder="যেমন: Computer Office Application"
+                    placeholder={isBN ? 'যেমন: Computer Office Application' : 'e.g. Computer Office Application'}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
@@ -1112,7 +1122,9 @@ export const StudyMaterialUploader: React.FC = () => {
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300">
-                  {newFileType === 'video' ? 'ভিডিও এমবেড / ইউটিউব লিংক (Video URL)' : 'ডাউনলোড বা ড্রাইভ লিংক (File URL)'}
+                  {newFileType === 'video'
+                    ? (isBN ? 'ভিডিও এমবেড / ইউটিউব লিংক (Video URL)' : 'Video Embed / YouTube URL')
+                    : (isBN ? 'ডাউনলোড বা ড্রাইভ লিংক (File URL)' : 'Download or Drive URL')}
                 </label>
                 <input
                   type="text"
@@ -1128,12 +1140,12 @@ export const StudyMaterialUploader: React.FC = () => {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300">বিবরণী ও নির্দেশনা (Description)</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'বিবরণী ও নির্দেশনা (Description)' : 'Description & Notes'}</label>
                 <textarea
                   rows={2}
                   value={newDesc}
                   onChange={e => setNewDesc(e.target.value)}
-                  placeholder="লেকচারের মূল টপিক এবং শিক্ষার্থীদের জন্য প্রাসঙ্গিক নোট লিখুন..."
+                  placeholder={isBN ? 'লেকচারের মূল টপিক এবং শিক্ষার্থীদের জন্য প্রাসঙ্গিক নোট লিখুন...' : 'Summarize the key topics and instructions for students...'}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white resize-none"
                 />
               </div>
@@ -1144,13 +1156,13 @@ export const StudyMaterialUploader: React.FC = () => {
                   onClick={() => setIsUploadModalOpen(false)}
                   className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
                 >
-                  বাতিল
+                  {isBN ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500 transition"
                 >
-                  আপলোড ও প্রকাশ করুন
+                  {isBN ? 'আপলোড ও প্রকাশ করুন' : 'Upload & Publish'}
                 </button>
               </div>
             </form>
@@ -1167,10 +1179,14 @@ export const StudyMaterialUploader: React.FC = () => {
             </div>
 
             <h3 className="text-center text-lg font-bold text-slate-900 dark:text-white">
-              ম্যাটেরিয়াল মুছে ফেলতে চান?
+              {isBN ? 'ম্যাটেরিয়াল মুছে ফেলতে চান?' : 'Delete Study Material?'}
             </h3>
             <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
-              আপনি কি নিশ্চিতভাবে <span className="font-bold text-slate-800 dark:text-slate-200">"{materialToDelete.title}"</span> স্টাডি পোর্টাল থেকে অপসারণ করতে চান?
+              {isBN ? (
+                <>আপনি কি নিশ্চিতভাবে <span className="font-bold text-slate-800 dark:text-slate-200">"{materialToDelete.title}"</span> স্টাডি পোর্টাল থেকে অপসারণ করতে চান?</>
+              ) : (
+                <>Are you sure you want to remove <span className="font-bold text-slate-800 dark:text-slate-200">"{materialToDelete.title}"</span> from the study portal?</>
+              )}
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3">
@@ -1179,7 +1195,7 @@ export const StudyMaterialUploader: React.FC = () => {
                 onClick={() => setMaterialToDelete(null)}
                 className="flex-1 rounded-2xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
               >
-                বাতিল
+                {isBN ? 'বাতিল' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -1189,7 +1205,7 @@ export const StudyMaterialUploader: React.FC = () => {
                 }}
                 className="flex-1 rounded-2xl bg-rose-600 py-2.5 text-xs font-bold text-white shadow-lg shadow-rose-600/30 hover:bg-rose-700"
               >
-                মুছে ফেলুন
+                {isBN ? 'মুছে ফেলুন' : 'Delete'}
               </button>
             </div>
           </div>

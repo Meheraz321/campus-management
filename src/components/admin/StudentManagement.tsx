@@ -494,10 +494,14 @@ export const StudentManagement: React.FC = () => {
               <Trash2 className="h-6 w-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              শিক্ষার্থী রেকর্ড মুছে ফেলতে চান?
+              {isBN ? 'শিক্ষার্থী রেকর্ড মুছে ফেলতে চান?' : 'Delete Student Record?'}
             </h3>
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              আপনি কি নিশ্চিত যে শিক্ষার্থী <strong>"{studentToDelete.name}"</strong> (রোল: {studentToDelete.rollNumber}) এর প্রোফাইল ও লগইন ডাটাবেজ থেকে মুছে ফেলতে চান?
+              {isBN ? (
+                <>আপনি কি নিশ্চিত যে শিক্ষার্থী <strong>"{studentToDelete.name}"</strong> (রোল: {studentToDelete.rollNumber}) এর প্রোফাইল ও লগইন ডাটাবেজ থেকে মুছে ফেলতে চান?</>
+              ) : (
+                <>Are you sure you want to delete student <strong>"{studentToDelete.name}"</strong> (Roll: {studentToDelete.rollNumber}) and their login access from the database?</>
+              )}
             </p>
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
@@ -505,7 +509,7 @@ export const StudentManagement: React.FC = () => {
                 onClick={() => setStudentToDelete(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                বাতিল করুন
+                {isBN ? 'বাতিল করুন' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -515,7 +519,7 @@ export const StudentManagement: React.FC = () => {
                 }}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 shadow-md shadow-rose-600/20"
               >
-                হ্যাঁ, ডাটাবেজ থেকে মুছুন
+                {isBN ? 'হ্যাঁ, ডাটাবেজ থেকে মুছুন' : 'Yes, Delete Record'}
               </button>
             </div>
           </div>

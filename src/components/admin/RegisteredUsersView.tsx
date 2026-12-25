@@ -36,8 +36,10 @@ export const RegisteredUsersView: React.FC = () => {
     refreshWorkspaceData,
     exportUsersExcel,
     exportUsersPDF,
-    downloadSlipPDF
+    downloadSlipPDF,
+    language
   } = useApp();
+  const isBN = language === 'BN';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
@@ -98,35 +100,35 @@ Registered: ${user.registeredAt}`;
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
             <GraduationCap className="h-3.5 w-3.5" />
-            শিক্ষার্থী (Student)
+            {isBN ? 'শিক্ষার্থী (Student)' : 'Student'}
           </span>
         );
       case 'HOD':
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
             <Award className="h-3.5 w-3.5" />
-            বিভাগীয় প্রধান (HOD)
+            {isBN ? 'বিভাগীয় প্রধান (HOD)' : 'Head of Dept (HOD)'}
           </span>
         );
       case 'TEACHER':
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
             <UserCheck className="h-3.5 w-3.5" />
-            শিক্ষক অনুষদ (Teacher)
+            {isBN ? 'শিক্ষক অনুষদ (Teacher)' : 'Teacher'}
           </span>
         );
       case 'PRINCIPAL':
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
             <Shield className="h-3.5 w-3.5" />
-            অধ্যক্ষ (Principal)
+            {isBN ? 'অধ্যক্ষ (Principal)' : 'Principal'}
           </span>
         );
       case 'ADMIN':
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
             <Shield className="h-3.5 w-3.5" />
-            অ্যাডমিন (Admin)
+            {isBN ? 'অ্যাডমিন (Admin)' : 'Admin'}
           </span>
         );
       default:
@@ -150,13 +152,15 @@ Registered: ${user.registeredAt}`;
               Central Dynamic Database & Exports
             </div>
             <h1 className="mt-2 text-2xl font-black tracking-tight flex items-center gap-2">
-              নিবন্ধিত ইউজার ডাটাবেজ ও এক্সপোর্ট
+              {isBN ? 'নিবন্ধিত ইউজার ডাটাবেজ ও এক্সপোর্ট' : 'Registered Users Database & Exports'}
               <span className="rounded-xl bg-indigo-600/80 px-2.5 py-0.5 text-xs font-bold text-white">
-                {totalCount} টি রেকর্ড
+                {isBN ? `${totalCount} টি রেকর্ড` : `${totalCount} records`}
               </span>
             </h1>
             <p className="mt-1 text-xs text-slate-300 max-w-2xl leading-relaxed">
-              সেন্ট্রাল ডাটাবেজে সংরক্ষিত সকল শিক্ষার্থী, শিক্ষক, বিভাগীয় প্রধান (HOD) ও অধ্যক্ষের লাইভ রেকর্ড। যেকোনো ইউজারের অফিসিয়াল ভেরিফাইড রেজিস্ট্রেশন রশিদ প্রিন্ট বা সম্পূর্ণ তালিকা এক্সপোর্ট করুন।
+              {isBN
+                ? 'সেন্ট্রাল ডাটাবেজে সংরক্ষিত সকল শিক্ষার্থী, শিক্ষক, বিভাগীয় প্রধান (HOD) ও অধ্যক্ষের লাইভ রেকর্ড। যেকোনো ইউজারের অফিসিয়াল ভেরিফাইড রেজিস্ট্রেশন রশিদ প্রিন্ট বা সম্পূর্ণ তালিকা এক্সপোর্ট করুন।'
+                : 'Live database records for all registered students, teachers, department heads, and principals. Preview/print verified registration slips or export the full roster.'}
             </p>
           </div>
 
@@ -166,28 +170,28 @@ Registered: ${user.registeredAt}`;
               onClick={handleManualRefresh}
               disabled={isRefreshing}
               className="flex items-center gap-2 rounded-2xl bg-white/10 border border-white/15 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
-              title="ডাটাবেজ থেকে সর্বশেষ রেকর্ড রিফ্রেশ করুন"
+              title={isBN ? 'ডাটাবেজ থেকে সর্বশেষ রেকর্ড রিফ্রেশ করুন' : 'Refresh latest records from database'}
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-              {isRefreshing ? 'সিঙ্ক হচ্ছে...' : 'রিফ্রেশ DB'}
+              {isRefreshing ? (isBN ? 'সিঙ্ক হচ্ছে...' : 'Syncing...') : (isBN ? 'রিফ্রেশ DB' : 'Refresh DB')}
             </button>
             <button
               type="button"
               onClick={exportUsersExcel}
               className="flex items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 transition-all shadow-lg shadow-emerald-600/20 active:scale-95"
-              title="সম্পূর্ণ ডাটাবেজ এক্সেল (.xlsx) ফাইলে ডাউনলোড করুন"
+              title={isBN ? 'সম্পূর্ণ ডাটাবেজ এক্সেল (.xlsx) ফাইলে ডাউনলোড করুন' : 'Download full database as Excel (.xlsx)'}
             >
               <FileSpreadsheet className="h-4 w-4" />
-              Excel এক্সপোর্ট (.xlsx)
+              {isBN ? 'Excel এক্সপোর্ট (.xlsx)' : 'Export Excel (.xlsx)'}
             </button>
             <button
               type="button"
               onClick={exportUsersPDF}
               className="flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/20 active:scale-95"
-              title="সম্পূর্ণ ডাটাবেজ তালিকা প্রিন্ট বা PDF হিসেবে সেভ করুন"
+              title={isBN ? 'সম্পূর্ণ ডাটাবেজ তালিকা প্রিন্ট বা PDF হিসেবে সেভ করুন' : 'Print or save full database list as PDF'}
             >
               <Printer className="h-4 w-4" />
-              PDF / প্রিন্ট রিপোর্ট
+              {isBN ? 'PDF / প্রিন্ট রিপোর্ট' : 'PDF / Print Report'}
             </button>
           </div>
         </div>
@@ -197,47 +201,47 @@ Registered: ${user.registeredAt}`;
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>সর্বমোট রেকর্ড</span>
+            <span>{isBN ? 'সর্বমোট রেকর্ড' : 'Total Records'}</span>
             <Database className="h-4 w-4 text-indigo-500" />
           </div>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{totalCount}</div>
-          <div className="mt-1 text-[11px] text-slate-400">সক্রিয় অ্যাকাউন্ট</div>
+          <div className="mt-1 text-[11px] text-slate-400">{isBN ? 'সক্রিয় অ্যাকাউন্ট' : 'Active accounts'}</div>
         </div>
 
         <div className="rounded-2xl border border-indigo-200/60 bg-indigo-50/40 p-4 shadow-sm dark:border-indigo-900/40 dark:bg-indigo-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-            <span>শিক্ষার্থী</span>
+            <span>{isBN ? 'শিক্ষার্থী' : 'Students'}</span>
             <GraduationCap className="h-4 w-4 text-indigo-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-indigo-900 dark:text-indigo-200">{studentCount}</div>
-          <div className="mt-1 text-[11px] text-indigo-600/80 dark:text-indigo-400">স্টুডেন্ট রেকর্ডস</div>
+          <div className="mt-1 text-[11px] text-indigo-600/80 dark:text-indigo-400">{isBN ? 'স্টুডেন্ট রেকর্ডস' : 'Student records'}</div>
         </div>
 
         <div className="rounded-2xl border border-purple-200/60 bg-purple-50/40 p-4 shadow-sm dark:border-purple-900/40 dark:bg-purple-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-purple-700 dark:text-purple-400">
-            <span>বিভাগীয় প্রধান</span>
+            <span>{isBN ? 'বিভাগীয় প্রধান' : 'Dept. Heads'}</span>
             <Award className="h-4 w-4 text-purple-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-purple-900 dark:text-purple-200">{hodCount}</div>
-          <div className="mt-1 text-[11px] text-purple-600/80 dark:text-purple-400">HOD অনুষদ</div>
+          <div className="mt-1 text-[11px] text-purple-600/80 dark:text-purple-400">{isBN ? 'HOD অনুষদ' : 'HOD faculty'}</div>
         </div>
 
         <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/40 p-4 shadow-sm dark:border-emerald-900/40 dark:bg-emerald-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            <span>শিক্ষক অনুষদ</span>
+            <span>{isBN ? 'শিক্ষক অনুষদ' : 'Teachers'}</span>
             <UserCheck className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-emerald-900 dark:text-emerald-200">{teacherCount}</div>
-          <div className="mt-1 text-[11px] text-emerald-600/80 dark:text-emerald-400">টেক ও সাধারণ শিক্ষক</div>
+          <div className="mt-1 text-[11px] text-emerald-600/80 dark:text-emerald-400">{isBN ? 'টেক ও সাধারণ শিক্ষক' : 'Tech & general faculty'}</div>
         </div>
 
         <div className="rounded-2xl border border-amber-200/60 bg-amber-50/40 p-4 shadow-sm dark:border-amber-900/40 dark:bg-amber-950/20">
           <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-400">
-            <span>অধ্যক্ষ / অ্যাডমিন</span>
+            <span>{isBN ? 'অধ্যক্ষ / অ্যাডমিন' : 'Principal / Admin'}</span>
             <Shield className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-amber-900 dark:text-amber-200">{principalCount + adminCount}</div>
-          <div className="mt-1 text-[11px] text-amber-600/80 dark:text-amber-400">প্রশাসন অ্যাকাউন্ট</div>
+          <div className="mt-1 text-[11px] text-amber-600/80 dark:text-amber-400">{isBN ? 'প্রশাসন অ্যাকাউন্ট' : 'Admin accounts'}</div>
         </div>
       </div>
 
@@ -249,7 +253,7 @@ Registered: ${user.registeredAt}`;
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder="নাম, ইমেইল, রোল নম্বর, বিভাগ বা মোবাইল নম্বর দিয়ে খুঁজুন..."
+            placeholder={isBN ? 'নাম, ইমেইল, রোল নম্বর, বিভাগ বা মোবাইল নম্বর দিয়ে খুঁজুন...' : 'Search by name, email, roll number, department, or phone...'}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
           />
         </div>
@@ -257,12 +261,12 @@ Registered: ${user.registeredAt}`;
         <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
           <Filter className="h-4 w-4 text-slate-400 shrink-0" />
           {[
-            { id: 'ALL', label: `সকল (${totalCount})` },
-            { id: 'STUDENT', label: `শিক্ষার্থী (${studentCount})` },
-            { id: 'TEACHER', label: `শিক্ষক (${teacherCount})` },
+            { id: 'ALL', label: isBN ? `সকল (${totalCount})` : `All (${totalCount})` },
+            { id: 'STUDENT', label: isBN ? `শিক্ষার্থী (${studentCount})` : `Students (${studentCount})` },
+            { id: 'TEACHER', label: isBN ? `শিক্ষক (${teacherCount})` : `Teachers (${teacherCount})` },
             { id: 'HOD', label: `HOD (${hodCount})` },
-            { id: 'PRINCIPAL', label: `অধ্যক্ষ (${principalCount})` },
-            { id: 'ADMIN', label: `অ্যাডমিন (${adminCount})` }
+            { id: 'PRINCIPAL', label: isBN ? `অধ্যক্ষ (${principalCount})` : `Principal (${principalCount})` },
+            { id: 'ADMIN', label: isBN ? `অ্যাডমিন (${adminCount})` : `Admin (${adminCount})` }
           ].map(tab => (
             <button
               key={tab.id}
@@ -285,12 +289,12 @@ Registered: ${user.registeredAt}`;
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400 font-bold uppercase tracking-wider">
               <tr>
-                <th className="px-5 py-4">ইউজার ও প্রোফাইল</th>
-                <th className="px-5 py-4">ভূমিকা / Role</th>
-                <th className="px-5 py-4">লগইন আইডি / রোল</th>
-                <th className="px-5 py-4">বিভাগ ও পদবি / সেমিস্টার</th>
-                <th className="px-5 py-4">রেজিস্ট্রেশন তারিখ</th>
-                <th className="px-5 py-4 text-right">অ্যাকশন</th>
+                <th className="px-5 py-4">{isBN ? 'ইউজার ও প্রোফাইল' : 'User & Profile'}</th>
+                <th className="px-5 py-4">{isBN ? 'ভূমিকা / Role' : 'Role'}</th>
+                <th className="px-5 py-4">{isBN ? 'লগইন আইডি / রোল' : 'Login ID / Roll'}</th>
+                <th className="px-5 py-4">{isBN ? 'বিভাগ ও পদবি / সেমিস্টার' : 'Dept & Semester / Title'}</th>
+                <th className="px-5 py-4">{isBN ? 'রেজিস্ট্রেশন তারিখ' : 'Registered Date'}</th>
+                <th className="px-5 py-4 text-right">{isBN ? 'অ্যাকশন' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
@@ -298,7 +302,7 @@ Registered: ${user.registeredAt}`;
                 <tr>
                   <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
                     <Database className="h-10 w-10 mx-auto mb-2 text-slate-300 dark:text-slate-700 opacity-60" />
-                    কোনো নিবন্ধিত অ্যাকাউন্ট পাওয়া যায়নি।
+                    {isBN ? 'কোনো নিবন্ধিত অ্যাকাউন্ট পাওয়া যায়নি।' : 'No registered accounts found.'}
                   </td>
                 </tr>
               ) : (
@@ -345,7 +349,9 @@ Registered: ${user.registeredAt}`;
                     <td className="px-5 py-3.5 text-slate-700 dark:text-slate-300">
                       <div className="font-semibold">{user.department || 'N/A'}</div>
                       <div className="text-[11px] text-slate-400 mt-0.5">
-                        {user.semester ? `সেমিস্টার: ${user.semester}` : user.designation || 'Faculty Member'}
+                        {user.semester
+                          ? (isBN ? `সেমিস্টার: ${user.semester}` : `Semester: ${user.semester}`)
+                          : user.designation || 'Faculty Member'}
                       </div>
                     </td>
 
@@ -355,7 +361,7 @@ Registered: ${user.registeredAt}`;
                         {user.registeredAt}
                       </div>
                       <div className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                        <CheckCircle2 className="h-3 w-3" /> ডাটাবেজ ভেরিফাইড
+                        <CheckCircle2 className="h-3 w-3" /> {isBN ? 'ডাটাবেজ ভেরিফাইড' : 'Database Verified'}
                       </div>
                     </td>
 
@@ -364,16 +370,16 @@ Registered: ${user.registeredAt}`;
                         <button
                           onClick={() => setSelectedUserForSlip(user)}
                           className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 font-bold transition border border-indigo-200/60 dark:border-indigo-800"
-                          title="রেজিস্ট্রেশন স্লিপ দেখুন ও প্রিন্ট করুন"
+                          title={isBN ? 'রেজিস্ট্রেশন স্লিপ দেখুন ও প্রিন্ট করুন' : 'View & print registration slip'}
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>স্লিপ দেখুন</span>
+                          <span>{isBN ? 'স্লিপ দেখুন' : 'View Slip'}</span>
                         </button>
                         
                         <button
                           onClick={() => downloadSlipPDF(user)}
                           className="p-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 transition"
-                          title="সরাসরি প্রিন্ট / PDF স্লিপ ওপেন করুন"
+                          title={isBN ? 'সরাসরি প্রিন্ট / PDF স্লিপ ওপেন করুন' : 'Open PDF / Print Slip'}
                         >
                           <Printer className="h-4 w-4" />
                         </button>
@@ -381,7 +387,7 @@ Registered: ${user.registeredAt}`;
                         <button
                           onClick={() => handleCopyDetails(user)}
                           className="p-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 transition"
-                          title="ইউজার তথ্য কপি করুন"
+                          title={isBN ? 'ইউজার তথ্য কপি করুন' : 'Copy user details'}
                         >
                           <Copy className="h-4 w-4 text-slate-500" />
                         </button>
@@ -390,7 +396,7 @@ Registered: ${user.registeredAt}`;
                           <button
                             onClick={() => setUserToDelete(user)}
                             className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                            title="অ্যাকাউন্ট রেকর্ড মুছুন"
+                            title={isBN ? 'অ্যাকাউন্ট রেকর্ড মুছুন' : 'Delete account record'}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -409,7 +415,7 @@ Registered: ${user.registeredAt}`;
       {copiedId && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-3">
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          ইউজার রেজিস্ট্রেশন তথ্য ক্লিপবোর্ডে কপি করা হয়েছে!
+          {isBN ? 'ইউজার রেজিস্ট্রেশন তথ্য ক্লিপবোর্ডে কপি করা হয়েছে!' : 'User registration details copied to clipboard!'}
         </div>
       )}
 
@@ -425,10 +431,10 @@ Registered: ${user.registeredAt}`;
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    অফিসিয়াল রেজিস্ট্রেশন সনদ ও রশিদ (Slip Preview)
+                    {isBN ? 'অফিসিয়াল রেজিস্ট্রেশন সনদ ও রশিদ (Slip Preview)' : 'Official Registration Slip Preview'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    সেন্ট্রাল ডাটাবেজ দ্বারা সত্যায়িত অফিসিয়াল ভেরিফিকেশন রেকর্ড
+                    {isBN ? 'সেন্ট্রাল ডাটাবেজ দ্বারা সত্যায়িত অফিসিয়াল ভেরিফিকেশন রেকর্ড' : 'Officially verified record from the central database'}
                   </p>
                 </div>
               </div>
@@ -452,7 +458,7 @@ Registered: ${user.registeredAt}`;
                     OFFICIAL REGISTRATION ACKNOWLEDGMENT SLIP
                   </div>
                   <div className="text-[11px] text-indigo-200">
-                    কেন্দ্রীয় ডাটাবেজ ভেরিফাইড নিবন্ধন রশিদ
+                    {isBN ? 'কেন্দ্রীয় ডাটাবেজ ভেরিফাইড নিবন্ধন রশিদ' : 'Central Database Verified Registration Receipt'}
                   </div>
                 </div>
                 <div className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold tracking-wider text-white border border-white/30 uppercase">
@@ -494,57 +500,57 @@ Registered: ${user.registeredAt}`;
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   <div className="flex p-3">
-                    <span className="w-1/3 font-semibold text-slate-500">পূর্ণ নাম (Full Name):</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'পূর্ণ নাম (Full Name):' : 'Full Name:'}</span>
                     <span className="w-2/3 font-bold text-slate-900 dark:text-white">
                       {selectedUserForSlip.name}
                     </span>
                   </div>
                   <div className="flex p-3 bg-slate-50/50 dark:bg-slate-800/30">
-                    <span className="w-1/3 font-semibold text-slate-500">ব্যবহারকারী ভূমিকা:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'ব্যবহারকারী ভূমিকা:' : 'User Role:'}</span>
                     <span className="w-2/3 font-bold text-indigo-600 dark:text-indigo-400">
                       {selectedUserForSlip.role}
                     </span>
                   </div>
                   <div className="flex p-3">
-                    <span className="w-1/3 font-semibold text-slate-500">আইডি / রোল নম্বর:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'আইডি / রোল নম্বর:' : 'ID / Roll Number:'}</span>
                     <span className="w-2/3 font-mono font-bold text-slate-900 dark:text-white">
                       {selectedUserForSlip.identifier}
                     </span>
                   </div>
                   <div className="flex p-3 bg-slate-50/50 dark:bg-slate-800/30">
-                    <span className="w-1/3 font-semibold text-slate-500">ইমেইল এড্রেস:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'ইমেইল এড্রেস:' : 'Email Address:'}</span>
                     <span className="w-2/3 font-semibold text-slate-800 dark:text-slate-200">
                       {selectedUserForSlip.email}
                     </span>
                   </div>
                   <div className="flex p-3">
-                    <span className="w-1/3 font-semibold text-slate-500">বিভাগ (Department):</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'বিভাগ (Department):' : 'Department:'}</span>
                     <span className="w-2/3 font-semibold text-slate-800 dark:text-slate-200">
                       {selectedUserForSlip.department || 'N/A'}
                     </span>
                   </div>
                   <div className="flex p-3 bg-slate-50/50 dark:bg-slate-800/30">
-                    <span className="w-1/3 font-semibold text-slate-500">পদবি / সেমিস্টার:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'পদবি / সেমিস্টার:' : 'Designation / Semester:'}</span>
                     <span className="w-2/3 font-semibold text-slate-800 dark:text-slate-200">
                       {selectedUserForSlip.semester
-                        ? `সেমিস্টার: ${selectedUserForSlip.semester}`
+                        ? (isBN ? `সেমিস্টার: ${selectedUserForSlip.semester}` : `Semester: ${selectedUserForSlip.semester}`)
                         : selectedUserForSlip.designation || 'Staff / Faculty'}
                     </span>
                   </div>
                   <div className="flex p-3">
-                    <span className="w-1/3 font-semibold text-slate-500">মোবাইল ফোন নম্বর:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'মোবাইল ফোন নম্বর:' : 'Phone Number:'}</span>
                     <span className="w-2/3 font-mono text-slate-800 dark:text-slate-200">
                       {selectedUserForSlip.phone || 'N/A'}
                     </span>
                   </div>
                   <div className="flex p-3 bg-slate-50/50 dark:bg-slate-800/30">
-                    <span className="w-1/3 font-semibold text-slate-500">নিবন্ধনের সময়:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'নিবন্ধনের সময়:' : 'Registered At:'}</span>
                     <span className="w-2/3 text-slate-700 dark:text-slate-300">
                       {selectedUserForSlip.registeredAt}
                     </span>
                   </div>
                   <div className="flex p-3">
-                    <span className="w-1/3 font-semibold text-slate-500">ডাটাবেজ স্ট্যাটাস:</span>
+                    <span className="w-1/3 font-semibold text-slate-500">{isBN ? 'ডাটাবেজ স্ট্যাটাস:' : 'Database Status:'}</span>
                     <span className="w-2/3 font-bold text-emerald-600 dark:text-emerald-400">
                       ✓ ACTIVE & VERIFIED IN CENTRAL DATABASE
                     </span>
@@ -556,10 +562,10 @@ Registered: ${user.registeredAt}`;
               <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500">
                 <div className="flex items-center gap-2">
                   <QrCode className="h-5 w-5 text-indigo-600" />
-                  <span>ইলেক্ট্রনিকভাবে তৈরি ও সিকিউরলি ভেরিফাইড ডকুমেন্ট।</span>
+                  <span>{isBN ? 'ইলেক্ট্রনিকভাবে তৈরি ও সিকিউরলি ভেরিফাইড ডকুমেন্ট।' : 'Electronically generated and verified document.'}</span>
                 </div>
                 <div className="font-bold text-slate-800 dark:text-slate-200">
-                  অধ্যক্ষ / রেজিস্ট্রার কার্যালয়
+                  {isBN ? 'অধ্যক্ষ / রেজিস্ট্রার কার্যালয়' : 'Principal / Registrar Office'}
                 </div>
               </div>
             </div>
@@ -572,7 +578,7 @@ Registered: ${user.registeredAt}`;
                 className="flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
               >
                 <Copy className="h-4 w-4" />
-                তথ্য কপি করুন
+                {isBN ? 'তথ্য কপি করুন' : 'Copy Details'}
               </button>
 
               <button
@@ -583,7 +589,7 @@ Registered: ${user.registeredAt}`;
                 className="flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500 transition-all active:scale-95"
               >
                 <Printer className="h-4 w-4" />
-                রশিদ প্রিন্ট / PDF ডাউনলোড করুন
+                {isBN ? 'রশিদ প্রিন্ট / PDF ডাউনলোড করুন' : 'Print / Download PDF Slip'}
               </button>
             </div>
           </div>
@@ -599,10 +605,14 @@ Registered: ${user.registeredAt}`;
             </div>
 
             <h3 className="text-center text-lg font-bold text-slate-900 dark:text-white">
-              রেকর্ড মুছে ফেলতে নিশ্চিত?
+              {isBN ? 'রেকর্ড মুছে ফেলতে নিশ্চিত?' : 'Confirm Record Deletion?'}
             </h3>
             <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
-              আপনি কি নিশ্চিতভাবে <span className="font-bold text-slate-800 dark:text-slate-200">"{userToDelete.name}"</span> ({userToDelete.identifier}) এর ডাটাবেজ রেকর্ড ডিলিট করতে চান?
+              {isBN ? (
+                <>আপনি কি নিশ্চিতভাবে <span className="font-bold text-slate-800 dark:text-slate-200">"{userToDelete.name}"</span> ({userToDelete.identifier}) এর ডাটাবেজ রেকর্ড ডিলিট করতে চান?</>
+              ) : (
+                <>Are you sure you want to permanently delete the record for <span className="font-bold text-slate-800 dark:text-slate-200">"{userToDelete.name}"</span> ({userToDelete.identifier})?</>
+              )}
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3">
@@ -611,7 +621,7 @@ Registered: ${user.registeredAt}`;
                 onClick={() => setUserToDelete(null)}
                 className="flex-1 rounded-2xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
               >
-                বাতিল
+                {isBN ? 'বাতিল' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -621,7 +631,7 @@ Registered: ${user.registeredAt}`;
                 }}
                 className="flex-1 rounded-2xl bg-rose-600 py-2.5 text-xs font-bold text-white shadow-lg shadow-rose-600/30 hover:bg-rose-700"
               >
-                হ্যাঁ, মুছে ফেলুন
+                {isBN ? 'হ্যাঁ, মুছে ফেলুন' : 'Yes, Delete'}
               </button>
             </div>
           </div>

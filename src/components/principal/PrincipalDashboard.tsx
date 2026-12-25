@@ -70,7 +70,9 @@ export const PrincipalDashboard: React.FC = () => {
   const [isEditingSpeech, setIsEditingSpeech] = useState(false);
   const [speechText, setSpeechText] = useState(
     principalUser.speechText ||
-    'আমাদের লক্ষ্য প্রতিটি শিক্ষার্থীকে সৎ, নিষ্ঠাবান এবং আধুনিক প্রযুক্তি জ্ঞানসম্পন্ন দক্ষ মানবসম্পদে রূপান্তরিত করা। শিক্ষা ও শৃঙ্খলাই আমাদের মূল চালিকাশক্তি।'
+    (isBN
+      ? 'আমাদের লক্ষ্য প্রতিটি শিক্ষার্থীকে সৎ, নিষ্ঠাবান এবং আধুনিক প্রযুক্তি জ্ঞানসম্পন্ন দক্ষ মানবসম্পদে রূপান্তরিত করা। শিক্ষা ও শৃঙ্খলাই আমাদের মূল চালিকাশক্তি।'
+      : 'Our mission is to transform every student into an honest, dedicated, and technically skilled professional. Education and discipline are our core pillars.')
   );
 
   // New official circular / notice state
@@ -125,10 +127,10 @@ export const PrincipalDashboard: React.FC = () => {
     if (!newNoticeTitle || !newNoticeContent) return;
 
     addNotice({
-      title: `[অধ্যক্ষের পরিপত্র] ${newNoticeTitle}`,
+      title: isBN ? `[অধ্যক্ষের পরিপত্র] ${newNoticeTitle}` : `[Principal Circular] ${newNoticeTitle}`,
       category: mapCircularCategory(newNoticeCategory),
       content: newNoticeContent,
-      author: `${principalUser.name} (অধ্যক্ষ)`,
+      author: isBN ? `${principalUser.name} (অধ্যক্ষ)` : `${principalUser.name} (Principal)`,
       attachmentUrl: undefined,
       isPinned: true
     } as any);
@@ -143,7 +145,7 @@ export const PrincipalDashboard: React.FC = () => {
     updateLeaveStatus(
       id,
       status,
-      approvalRemark || (status === 'APPROVED' ? 'অধ্যক্ষ কর্তৃক অনুমোদিত' : 'অধ্যক্ষ কর্তৃক বাতিল')
+      approvalRemark || (status === 'APPROVED' ? (isBN ? 'অধ্যক্ষ কর্তৃক অনুমোদিত' : 'Approved by Principal') : (isBN ? 'অধ্যক্ষ কর্তৃক বাতিল' : 'Rejected by Principal'))
     );
     setSelectedLeaveId(null);
     setApprovalRemark('');
@@ -176,14 +178,14 @@ export const PrincipalDashboard: React.FC = () => {
                 {principalUser.name}
               </h1>
               <p className="mt-0.5 text-xs sm:text-sm text-indigo-200">
-                {principalUser.designation || 'Principal & Institutional Head'} • {systemSettings?.campusName || 'সরকারি পলিটেকনিক ইনস্টিটিউট'}
+                {principalUser.designation || (isBN ? 'অধ্যক্ষ ও প্রাতিষ্ঠানিক প্রধান' : 'Principal & Institutional Head')} • {systemSettings?.campusName || (isBN ? 'সরকারি পলিটেকনিক ইনস্টিটিউট' : 'Government Polytechnic Institute')}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-indigo-300">
                 <span className="flex items-center gap-1">
-                  <Building2 className="h-3.5 w-3.5 text-amber-400" /> {principalUser.officeRoom || 'অধ্যক্ষ কার্যালয় (কক্ষ ১০১)'}
+                  <Building2 className="h-3.5 w-3.5 text-amber-400" /> {principalUser.officeRoom || (isBN ? 'অধ্যক্ষ কার্যালয় (কক্ষ ১০১)' : 'Principal Office (Room 101)')}
                 </span>
                 <span className="flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-amber-400" /> {principalUser.officeHours || 'সকাল ৯:০০ - বিকাল ৪:৩০'}
+                  <Clock className="h-3.5 w-3.5 text-amber-400" /> {principalUser.officeHours || (isBN ? 'সকাল ৯:০০ - বিকাল ৪:৩০' : '9:00 AM - 4:30 PM')}
                 </span>
                 <span className="flex items-center gap-1">
                   <Phone className="h-3.5 w-3.5 text-amber-400" /> {principalUser.phone || '+880 1712-345678'}
@@ -280,10 +282,10 @@ export const PrincipalDashboard: React.FC = () => {
                 </div>
               </div>
               <div className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
-                {totalStudents} <span className="text-xs font-normal text-slate-400">জন</span>
+                {totalStudents} <span className="text-xs font-normal text-slate-400">{isBN ? 'জন' : 'students'}</span>
               </div>
               <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                <TrendingUp className="h-3 w-3" /> ৯৮.৪% সফল সেমিস্টার নিবন্ধন
+                <TrendingUp className="h-3 w-3" /> {isBN ? '৯৮.৪% সফল সেমিস্টার নিবন্ধন' : '98.4% active semester enrollment'}
               </p>
             </div>
 
@@ -297,10 +299,10 @@ export const PrincipalDashboard: React.FC = () => {
                 </div>
               </div>
               <div className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
-                {totalTeachers} <span className="text-xs font-normal text-slate-400">জন শিক্ষক</span>
+                {totalTeachers} <span className="text-xs font-normal text-slate-400">{isBN ? 'জন শিক্ষক' : 'faculty'}</span>
               </div>
               <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                {departments.length} টি টেকনোলজিতে নিয়োজিত
+                {isBN ? `${departments.length} টি টেকনোলজিতে নিয়োজিত` : `Across ${departments.length} technologies`}
               </p>
             </div>
 
@@ -317,7 +319,7 @@ export const PrincipalDashboard: React.FC = () => {
                 {avgAttendance}%
               </div>
               <p className="mt-1 text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
-                সর্বোচ্চ উপস্থিতি CST বিভাগে
+                {isBN ? 'সর্বোচ্চ উপস্থিতি CST বিভাগে' : 'Highest attendance in CST department'}
               </p>
             </div>
 
@@ -334,7 +336,7 @@ export const PrincipalDashboard: React.FC = () => {
                 {collectionPercentage}%
               </div>
               <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                আদায়ের মোট পরিমাণ: ৳{paidAmount.toLocaleString()}
+                {isBN ? 'আদায়ের মোট পরিমাণ: ' : 'Total collected: '}৳{paidAmount.toLocaleString()}
               </p>
             </div>
           </div>
@@ -349,7 +351,7 @@ export const PrincipalDashboard: React.FC = () => {
                     {isBN ? 'বিভাগভিত্তিক শিক্ষার্থী উপস্থিতি ও পারফরম্যান্স অডিট' : 'Departmental Attendance & Enrolment'}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    বিভিন্ন টেকনোলজির শিক্ষার্থীদের তুলনামূলক গ্রাফিক্যাল চিত্র
+                    {isBN ? 'বিভিন্ন টেকনোলজির শিক্ষার্থীদের তুলনামূলক গ্রাফিক্যাল চিত্র' : 'Comparative attendance overview across technologies'}
                   </p>
                 </div>
                 <button
@@ -373,7 +375,7 @@ export const PrincipalDashboard: React.FC = () => {
                         boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)'
                       }}
                     />
-                    <Bar dataKey="attendance" fill="#4f46e5" radius={[6, 6, 0, 0]} name="গড় উপস্থিতি (%)" />
+                    <Bar dataKey="attendance" fill="#4f46e5" radius={[6, 6, 0, 0]} name={isBN ? 'গড় উপস্থিতি (%)' : 'Avg Attendance (%)'} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -384,10 +386,10 @@ export const PrincipalDashboard: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 mb-3">
                   <Stamp className="h-5 w-5" />
-                  <span className="text-xs font-black uppercase tracking-wider">অধ্যক্ষ মহোদয়ের বাণী</span>
+                  <span className="text-xs font-black uppercase tracking-wider">{isBN ? 'অধ্যক্ষ মহোদয়ের বাণী' : "Principal's Message"}</span>
                 </div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
-                  "গুণগত শিক্ষা ও নৈতিকতার মেলবন্ধনে সমৃদ্ধ ভবিষ্যৎ"
+                  {isBN ? '"গুণগত শিক্ষা ও নৈতিকতার মেলবন্ধনে সমৃদ্ধ ভবিষ্যৎ"' : '"A prosperous future built on quality education and ethics"'}
                 </h3>
                 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic border-l-2 border-amber-400 pl-3">
                   "{speechText}"
@@ -397,13 +399,13 @@ export const PrincipalDashboard: React.FC = () => {
               <div className="mt-6 pt-4 border-t border-amber-200/60 dark:border-amber-900/30 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white">{principalUser.name}</div>
-                  <div className="text-[10px] text-slate-500">অধ্যক্ষ, {systemSettings?.campusName}</div>
+                  <div className="text-[10px] text-slate-500">{isBN ? 'অধ্যক্ষ' : 'Principal'}, {systemSettings?.campusName}</div>
                 </div>
                 <button
                   onClick={() => setActiveSubTab('speech')}
                   className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition"
                 >
-                  বাণী পরিবর্তন
+                  {isBN ? 'বাণী পরিবর্তন' : 'Edit Message'}
                 </button>
               </div>
             </div>
@@ -420,11 +422,11 @@ export const PrincipalDashboard: React.FC = () => {
                   <FileCheck2 className="h-5 w-5" />
                 </div>
                 <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                  {pendingLeaves.length} অপেক্ষমান
+                  {pendingLeaves.length} {isBN ? 'অপেক্ষমান' : 'pending'}
                 </span>
               </div>
-              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">ছুটির চূড়ান্ত অনুমোদন</h3>
-              <p className="mt-1 text-xs text-slate-500">শিক্ষক ও শিক্ষার্থীদের বিশেষ ছুটির আবেদন যাচাই ও অনুমোদন করুন।</p>
+              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">{isBN ? 'ছুটির চূড়ান্ত অনুমোদন' : 'Final Leave Approvals'}</h3>
+              <p className="mt-1 text-xs text-slate-500">{isBN ? 'শিক্ষক ও শিক্ষার্থীদের বিশেষ ছুটির আবেদন যাচাই ও অনুমোদন করুন।' : 'Review and approve special leave requests from faculty and students.'}</p>
             </div>
 
             <div
@@ -435,10 +437,10 @@ export const PrincipalDashboard: React.FC = () => {
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
                   <Users className="h-5 w-5" />
                 </div>
-                <span className="text-xs font-bold text-emerald-600">{totalTeachers} জন ফ্যাকাল্টি</span>
+                <span className="text-xs font-bold text-emerald-600">{totalTeachers} {isBN ? 'জন ফ্যাকাল্টি' : 'faculty'}</span>
               </div>
-              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">শিক্ষকমণ্ডলী তালিকা ও পদায়ন</h3>
-              <p className="mt-1 text-xs text-slate-500">সকল ডিপার্টমেন্টের শিক্ষকদের প্রোফাইল, বিষয় ও ক্লাস লোড পর্যবেক্ষণ করুন।</p>
+              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">{isBN ? 'শিক্ষকমণ্ডলী তালিকা ও পদায়ন' : 'Faculty Directory & Assignments'}</h3>
+              <p className="mt-1 text-xs text-slate-500">{isBN ? 'সকল ডিপার্টমেন্টের শিক্ষকদের প্রোফাইল, বিষয় ও ক্লাস লোড পর্যবেক্ষণ করুন।' : 'Monitor teacher profiles, assigned subjects, and class loads across departments.'}</p>
             </div>
 
             <div
@@ -449,10 +451,10 @@ export const PrincipalDashboard: React.FC = () => {
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
                   <Bell className="h-5 w-5" />
                 </div>
-                <span className="text-xs font-bold text-blue-600">{notices.length} টি নোটিশ</span>
+                <span className="text-xs font-bold text-blue-600">{notices.length} {isBN ? 'টি নোটিশ' : 'notices'}</span>
               </div>
-              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">ক্যাম্পাস বুলেটিন ও নোটিশ</h3>
-              <p className="mt-1 text-xs text-slate-500">জরুরি প্রাতিষ্ঠানিক প্রজ্ঞাপন, পরীক্ষা সূচি ও নোটিশ প্রকাশনা ব্যবস্থাপনা।</p>
+              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">{isBN ? 'ক্যাম্পাস বুলেটিন ও নোটিশ' : 'Campus Bulletin & Notices'}</h3>
+              <p className="mt-1 text-xs text-slate-500">{isBN ? 'জরুরি প্রাতিষ্ঠানিক প্রজ্ঞাপন, পরীক্ষা সূচি ও নোটিশ প্রকাশনা ব্যবস্থাপনা।' : 'Manage urgent institutional circulars, exam schedules, and notice publishing.'}</p>
             </div>
           </div>
         </div>
@@ -465,22 +467,22 @@ export const PrincipalDashboard: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  অপেক্ষমান ছুটির আবেদন যাচাই ও চূড়ান্ত অনুমোদন
+                  {isBN ? 'অপেক্ষমান ছুটির আবেদন যাচাই ও চূড়ান্ত অনুমোদন' : 'Pending Leave Requests & Final Approval'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  বিভাগীয় প্রধান কর্তৃক সুপারিশকৃত অথবা অধ্যক্ষের প্রত্যক্ষ অনুমোদনের জন্য প্রেরিত আবেদনসমূহ
+                  {isBN ? 'বিভাগীয় প্রধান কর্তৃক সুপারিশকৃত অথবা অধ্যক্ষের প্রত্যক্ষ অনুমোদনের জন্য প্রেরিত আবেদনসমূহ' : 'Applications recommended by Department Heads or submitted directly for Principal approval'}
                 </p>
               </div>
               <span className="rounded-xl bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                {pendingLeaves.length} টি অপেক্ষমান আবেদন
+                {pendingLeaves.length} {isBN ? 'টি অপেক্ষমান আবেদন' : 'pending requests'}
               </span>
             </div>
 
             {pendingLeaves.length === 0 ? (
               <div className="py-12 text-center text-slate-400">
                 <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto mb-3" />
-                <div className="font-bold text-slate-700 dark:text-slate-300">কোনো অপেক্ষমান ছুটির আবেদন নেই</div>
-                <p className="text-xs text-slate-500 mt-1">সকল আবেদন যথাসময়ে নিষ্পত্তি করা হয়েছে।</p>
+                <div className="font-bold text-slate-700 dark:text-slate-300">{isBN ? 'কোনো অপেক্ষমান ছুটির আবেদন নেই' : 'No pending leave requests'}</div>
+                <p className="text-xs text-slate-500 mt-1">{isBN ? 'সকল আবেদন যথাসময়ে নিষ্পত্তি করা হয়েছে।' : 'All applications have been processed on time.'}</p>
               </div>
             ) : (
               <div className="mt-4 space-y-4">
@@ -496,19 +498,19 @@ export const PrincipalDashboard: React.FC = () => {
                             {leave.applicantName}
                           </span>
                           <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                            {leave.applicantRole === 'TEACHER' ? 'শিক্ষক' : 'শিক্ষার্থী'}
+                            {leave.applicantRole === 'TEACHER' ? (isBN ? 'শিক্ষক' : 'Teacher') : (isBN ? 'শিক্ষার্থী' : 'Student')}
                           </span>
                           <span className="rounded-md bg-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-300">
                             {leave.department}
                           </span>
                         </div>
                         <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                          <span className="font-bold text-amber-600">{leave.leaveType}</span> • সময়কাল:{' '}
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{leave.startDate}</span> থেকে{' '}
+                          <span className="font-bold text-amber-600">{leave.leaveType}</span> • {isBN ? 'সময়কাল:' : 'Duration:'}{' '}
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">{leave.startDate}</span> {isBN ? 'থেকে' : 'to'}{' '}
                           <span className="font-semibold text-slate-800 dark:text-slate-200">{leave.endDate}</span>
                         </div>
                         <p className="mt-2 text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-                          <span className="font-bold text-slate-500">আবেদনের কারণ:</span> {leave.reason}
+                          <span className="font-bold text-slate-500">{isBN ? 'আবেদনের কারণ:' : 'Reason:'}</span> {leave.reason}
                         </p>
                       </div>
 
@@ -517,7 +519,7 @@ export const PrincipalDashboard: React.FC = () => {
                           <div className="space-y-2 w-full sm:w-64">
                             <input
                               type="text"
-                              placeholder="অধ্যক্ষের মন্তব্য / সুপারিশ..."
+                              placeholder={isBN ? 'অধ্যক্ষের মন্তব্য / সুপারিশ...' : "Principal's remark / note..."}
                               value={approvalRemark}
                               onChange={e => setApprovalRemark(e.target.value)}
                               className="w-full rounded-xl border border-slate-300 p-2 text-xs dark:border-slate-700 dark:bg-slate-900"
@@ -527,13 +529,13 @@ export const PrincipalDashboard: React.FC = () => {
                                 onClick={() => handleLeaveAction(leave.id, 'APPROVED')}
                                 className="flex-1 rounded-lg bg-emerald-600 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 shadow"
                               >
-                                অনুমোদন করুন
+                                {isBN ? 'অনুমোদন করুন' : 'Approve'}
                               </button>
                               <button
                                 onClick={() => handleLeaveAction(leave.id, 'REJECTED')}
                                 className="flex-1 rounded-lg bg-rose-600 py-1.5 text-xs font-bold text-white hover:bg-rose-500 shadow"
                               >
-                                বাতিল করুন
+                                {isBN ? 'বাতিল করুন' : 'Reject'}
                               </button>
                             </div>
                           </div>
@@ -542,20 +544,20 @@ export const PrincipalDashboard: React.FC = () => {
                             <button
                               onClick={() => {
                                 setSelectedLeaveId(leave.id);
-                                setApprovalRemark('অধ্যক্ষ মহোদয় কর্তৃক অনুমোদিত');
+                                setApprovalRemark(isBN ? 'অধ্যক্ষ মহোদয় কর্তৃক অনুমোদিত' : 'Approved by Principal');
                               }}
                               className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 shadow transition"
                             >
-                              অনুমোদন প্রক্রিয়া
+                              {isBN ? 'অনুমোদন প্রক্রিয়া' : 'Process Approval'}
                             </button>
                             <button
                               onClick={() => {
                                 setSelectedLeaveId(leave.id);
-                                setApprovalRemark('উপযুক্ত কারণ ও প্রমাণের অভাবে বাতিল করা হলো');
+                                setApprovalRemark(isBN ? 'উপযুক্ত কারণ ও প্রমাণের অভাবে বাতিল করা হলো' : 'Rejected due to insufficient justification or proof');
                               }}
                               className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-400 transition"
                             >
-                              বাতিল
+                              {isBN ? 'বাতিল' : 'Reject'}
                             </button>
                           </div>
                         )}
@@ -578,10 +580,10 @@ export const PrincipalDashboard: React.FC = () => {
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                অধ্যক্ষের আনুষ্ঠানিক বাণী ও প্রাতিষ্ঠানিক ভিশন
+                {isBN ? 'অধ্যক্ষের আনুষ্ঠানিক বাণী ও প্রাতিষ্ঠানিক ভিশন' : "Principal's Official Speech & Vision"}
               </h2>
               <p className="text-xs text-slate-500">
-                এই বক্তব্যটি ক্যাম্পাসের প্রধান বুলেটিন, ডিজিটাল পোর্টাল ও পরিচিতিপত্রে প্রদর্শিত হবে।
+                {isBN ? 'এই বক্তব্যটি ক্যাম্পাসের প্রধান বুলেটিন, ডিজিটাল পোর্টাল ও পরিচিতিপত্রে প্রদর্শিত হবে।' : 'This statement appears on the main campus bulletin, digital portal, and profile card.'}
               </p>
             </div>
           </div>
@@ -589,27 +591,27 @@ export const PrincipalDashboard: React.FC = () => {
           <div className="mt-6 space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                অধ্যক্ষের প্রাতিষ্ঠানিক বাণী (Speech / Vision Statement)
+                {isBN ? 'অধ্যক্ষের প্রাতিষ্ঠানিক বাণী (Speech / Vision Statement)' : "Principal's Speech / Vision Statement"}
               </label>
               <textarea
                 rows={6}
                 value={speechText}
                 onChange={e => setSpeechText(e.target.value)}
                 className="w-full rounded-2xl border border-slate-300 p-4 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                placeholder="এখানে অধ্যক্ষের প্রাতিষ্ঠানিক বাণী লিখুন..."
+                placeholder={isBN ? 'এখানে অধ্যক্ষের প্রাতিষ্ঠানিক বাণী লিখুন...' : "Write the Principal's official message here..."}
               />
             </div>
 
             <div className="flex items-center justify-between pt-4">
               <span className="text-xs text-slate-400">
-                স্বাক্ষরকারী: <strong className="text-slate-700 dark:text-slate-200">{principalUser.name}</strong>, অধ্যক্ষ
+                {isBN ? 'স্বাক্ষরকারী: ' : 'Signed by: '}<strong className="text-slate-700 dark:text-slate-200">{principalUser.name}</strong>, {isBN ? 'অধ্যক্ষ' : 'Principal'}
               </span>
               <button
                 onClick={handleSaveSpeech}
                 className="flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2.5 text-xs shadow-lg shadow-amber-500/20 transition"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                বাণী সংরক্ষণ ও প্রকাশ করুন
+                {isBN ? 'বাণী সংরক্ষণ ও প্রকাশ করুন' : 'Save & Publish Statement'}
               </button>
             </div>
           </div>
@@ -622,16 +624,16 @@ export const PrincipalDashboard: React.FC = () => {
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="border-b border-slate-100 pb-4 dark:border-slate-800">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                অধ্যক্ষ কার্যালয় হতে অফিসিয়াল পরিপত্র জারি
+                {isBN ? 'অধ্যক্ষ কার্যালয় হতে অফিসিয়াল পরিপত্র জারি' : 'Issue Official Circular from Principal Office'}
               </h2>
               <p className="text-xs text-slate-500">
-                এই নোটিশগুলো সরাসরি "অধ্যক্ষ স্বাক্ষরিত পরিপত্র" হিসেবে ক্যাম্পাসের প্রধান নোটিশ বোর্ডে পিন করা থাকবে।
+                {isBN ? 'এই নোটিশগুলো সরাসরি "অধ্যক্ষ স্বাক্ষরিত পরিপত্র" হিসেবে ক্যাম্পাসের প্রধান নোটিশ বোর্ডে পিন করা থাকবে।' : 'These notices are pinned directly to the campus notice board as official Principal circulars.'}
               </p>
             </div>
 
             {noticePublished && (
               <div className="mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4" /> পরিপত্রটি সফলভাবে ক্যাম্পাসে জারি করা হয়েছে!
+                <CheckCircle2 className="h-4 w-4" /> {isBN ? 'পরিপত্রটি সফলভাবে ক্যাম্পাসে জারি করা হয়েছে!' : 'Official circular published successfully!'}
               </div>
             )}
 
@@ -639,12 +641,12 @@ export const PrincipalDashboard: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    পরিপত্রের শিরোনাম
+                    {isBN ? 'পরিপত্রের শিরোনাম' : 'Circular Title'}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="যেমন: আসন্ন সেমিস্টার সমাপনী পরীক্ষার প্রস্তুতি ও প্রশাসনিক নির্দেশিকা"
+                    placeholder={isBN ? 'যেমন: আসন্ন সেমিস্টার সমাপনী পরীক্ষার প্রস্তুতি ও প্রশাসনিক নির্দেশিকা' : 'e.g. Semester Final Examination Preparation & Guidelines'}
                     value={newNoticeTitle}
                     onChange={e => setNewNoticeTitle(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 p-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -653,29 +655,29 @@ export const PrincipalDashboard: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    শ্রেণীবিভাগ (Category)
+                    {isBN ? 'শ্রেণীবিভাগ (Category)' : 'Category'}
                   </label>
                   <select
                     value={newNoticeCategory}
                     onChange={e => setNewNoticeCategory(e.target.value as any)}
                     className="w-full rounded-xl border border-slate-300 p-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
-                    <option value="Admin">প্রশাসনিক নির্দেশিকা (Admin)</option>
-                    <option value="Academic">একাডেমিক সার্কুলার (Academic)</option>
-                    <option value="Exam">পরীক্ষা সংক্রান্ত (Exam)</option>
-                    <option value="Urgent">জরুরি আদেশ (Urgent)</option>
+                    <option value="Admin">{isBN ? 'প্রশাসনিক নির্দেশিকা (Admin)' : 'Administrative Directive'}</option>
+                    <option value="Academic">{isBN ? 'একাডেমিক সার্কুলার (Academic)' : 'Academic Circular'}</option>
+                    <option value="Exam">{isBN ? 'পরীক্ষা সংক্রান্ত (Exam)' : 'Examination Notice'}</option>
+                    <option value="Urgent">{isBN ? 'জরুরি আদেশ (Urgent)' : 'Urgent Order'}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  পরিপত্রের বিস্তারিত বিবরণ ও নির্দেশনাবলী
+                  {isBN ? 'পরিপত্রের বিস্তারিত বিবরণ ও নির্দেশনাবলী' : 'Circular Details & Instructions'}
                 </label>
                 <textarea
                   rows={4}
                   required
-                  placeholder="পরিপত্রের বিস্তারিত বিবরণ লিখুন..."
+                  placeholder={isBN ? 'পরিপত্রের বিস্তারিত বিবরণ লিখুন...' : 'Write the full circular details...'}
                   value={newNoticeContent}
                   onChange={e => setNewNoticeContent(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 p-3 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -688,7 +690,7 @@ export const PrincipalDashboard: React.FC = () => {
                   className="flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-2.5 text-xs shadow-lg shadow-indigo-600/30 transition"
                 >
                   <Send className="h-4 w-4" />
-                  পরিপত্র প্রকাশ ও জারি করুন
+                  {isBN ? 'পরিপত্র প্রকাশ ও জারি করুন' : 'Publish & Issue Circular'}
                 </button>
               </div>
             </form>
@@ -697,7 +699,7 @@ export const PrincipalDashboard: React.FC = () => {
           {/* Published Circulars */}
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white mb-4">
-              সম্প্রতি জারিকৃত পরিপত্র ও নোটিশসমূহ
+              {isBN ? 'সম্প্রতি জারিকৃত পরিপত্র ও নোটিশসমূহ' : 'Recently Issued Circulars & Notices'}
             </h3>
             <div className="space-y-3">
               {notices.slice(0, 5).map(notice => (
@@ -718,7 +720,7 @@ export const PrincipalDashboard: React.FC = () => {
                       {notice.content}
                     </p>
                     <div className="mt-2 text-[11px] text-slate-400">
-                      প্রকাশক: {(notice as any).author || 'অধ্যক্ষ'} • তারিখ: {notice.publishDate}
+                      {isBN ? 'প্রকাশক:' : 'Published by:'} {(notice as any).author || (isBN ? 'অধ্যক্ষ' : 'Principal')} • {isBN ? 'তারিখ:' : 'Date:'} {notice.publishDate}
                     </div>
                   </div>
                 </div>
@@ -737,52 +739,52 @@ export const PrincipalDashboard: React.FC = () => {
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                অধ্যক্ষের আনুষ্ঠানিক পরিচয়পত্র ও ডিজিটাল সিলমোহর
+                {isBN ? 'অধ্যক্ষের আনুষ্ঠানিক পরিচয়পত্র ও ডিজিটাল সিলমোহর' : 'Official Principal Profile & Digital Seal'}
               </h2>
               <p className="text-xs text-slate-500">
-                সকল অফিসিয়াল ডকুমেন্ট ও সার্টিফিকেশনে এই প্রোফাইল তথ্য ও সিল ব্যবহৃত হয়।
+                {isBN ? 'সকল অফিসিয়াল ডকুমেন্ট ও সার্টিফিকেশনে এই প্রোফাইল তথ্য ও সিল ব্যবহৃত হয়।' : 'These details and seal are used across official documents and certifications.'}
               </p>
             </div>
           </div>
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/40">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">অধ্যক্ষের নাম</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase">{isBN ? 'অধ্যক্ষের নাম' : 'Principal Name'}</span>
               <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-1">
                 {principalUser.name}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/40">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">অফিসিয়াল পদবি</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase">{isBN ? 'অফিসিয়াল পদবি' : 'Official Designation'}</span>
               <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-1">
                 {principalUser.designation}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/40">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">শিক্ষাগত যোগ্যতা</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase">{isBN ? 'শিক্ষাগত যোগ্যতা' : 'Qualification'}</span>
               <div className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                 {principalUser.qualification || 'Ph.D in Engineering, M.Sc (First Class)'}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/40">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">কার্যালয় ও কক্ষ নম্বর</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase">{isBN ? 'কার্যালয় ও কক্ষ নম্বর' : 'Office & Room'}</span>
               <div className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                 {principalUser.officeRoom}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/40">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">সাক্ষাতের সময়সূচী</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase">{isBN ? 'সাক্ষাতের সময়সূচী' : 'Office Hours'}</span>
               <div className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                 {principalUser.officeHours}
               </div>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/40">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">অফিসিয়াল মোবাইল ও ইমেইল</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase">{isBN ? 'অফিসিয়াল মোবাইল ও ইমেইল' : 'Official Phone & Email'}</span>
               <div className="text-sm font-bold text-slate-900 dark:text-white mt-1">
                 {principalUser.phone} • {principalUser.email}
               </div>
@@ -801,7 +803,7 @@ export const PrincipalDashboard: React.FC = () => {
               {principalUser.name}
             </div>
             <div className="text-[11px] text-slate-500">
-              অধ্যক্ষ, {systemSettings?.campusName}
+              {isBN ? 'অধ্যক্ষ' : 'Principal'}, {systemSettings?.campusName}
             </div>
             <div className="mt-2 text-[10px] text-slate-400 font-mono">
               DIGITAL IDENTIFIER: {principalUser.id || 'PRI-VERIFIED-2026'}

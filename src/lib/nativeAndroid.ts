@@ -124,3 +124,91 @@ export function registerAndroidBackButton(onBack: () => boolean | void): () => v
     }
   };
 }
+
+interface NativeAuthBridge {
+  isAvailable?: () => boolean;
+  openExternalBrowser?: (url: string) => boolean;
+  savePkceSession?: (verifier: string, state: string, role: string) => boolean;
+  consumePkceSession?: () => string;
+  consumePendingAuthCallback?: () => string;
+}
+
+export interface NativePkceSession {
+  codeVerifier: string;
+  state: string;
+  role: string;
+}
+
+export interface NativeAuthCallbackPayload {
+  code?: string;
+  state?: string;
+  error?: string;
+}
+
+function getNativeAuthBridge(): NativeAuthBridge | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as any).NativeAndroidAuth as NativeAuthBridge | undefined;
+  return bridge && typeof bridge === 'object' ? bridge : null;
+}
+
+export function hasNativeAuthBridge(): boolean {
+  try {
+    const bridge = getNativeAuthBridge();
+    if (!bridge) return false;
+    return typeof bridge.isAvailable === 'function' ? Boolean(bridge.isAvailable()) : true;
+  } catch {
+    return false;
+  }
+}
+
+export function openExternalBrowser(url: string): boolean {
+  try {
+    const bridge = getNativeAuthBridge();
+    if (!bridge?.openExternalBrowser) return false;
+    return Boolean(bridge.openExternalBrowser(url));
+  } catch {
+    return false;
+  }
+}
+
+export function saveNativePkceSession(verifier: string, state: string, role: string): boolean {
+  try {
+    const bridge = getNativeAuthBridge();
+    if (!bridge?.savePkceSession) return false;
+    return Boolean(bridge.savePkceSession(verifier, state, role));
+  } catch {
+    return false;
+  }
+}
+
+export function consumeNativePkceSession(): NativePkceSession | null {
+  try {
+    const bridge = getNativeAuthBridge();
+    if (!bridge?.consumePkceSession) return null;
+    const raw = bridge.consumePkceSession();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<NativePkceSession>;
+    if (!parsed.codeVerifier || !parsed.state) return null;
+    return {
+      codeVerifier: parsed.codeVerifier,
+      state: parsed.state,
+      role: parsed.role || 'STUDENT',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function consumePendingNativeAuthCallback(): NativeAuthCallbackPayload | null {
+  try {
+    const bridge = getNativeAuthBridge();
+    if (!bridge?.consumePendingAuthCallback) return null;
+    const raw = bridge.consumePendingAuthCallback();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as NativeAuthCallbackPayload;
+    if (!parsed || (!parsed.code && !parsed.error)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}

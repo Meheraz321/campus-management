@@ -4,8 +4,16 @@ import { UserRole } from '../../types';
 import { PublicFacultyDirectory } from '../common/PublicFacultyDirectory';
 import { BtebNoticeBoard } from '../common/BtebNoticeBoard';
 import { OnlineResultPortal } from '../common/OnlineResultPortal';
-import { auth, googleAuthProvider } from '../../lib/firebase.ts';
-import { isNativeApp } from '../../lib/nativeAndroid';
+import { auth, googleAuthProvider, activeFirebaseProjectId } from '../../lib/firebase.ts';
+import { apiFetch } from '../../lib/api';
+import {
+  isNativeApp,
+  hasNativeAuthBridge,
+  openExternalBrowser,
+  saveNativePkceSession,
+  consumeNativePkceSession,
+  consumePendingNativeAuthCallback
+} from '../../lib/nativeAndroid';
 import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import {
   GraduationCap,
@@ -53,7 +61,8 @@ export const AuthScreen: React.FC = () => {
     setLanguage,
     isBN,
     departments,
-    loginWithGoogle
+    loginWithGoogle,
+    completeMobileGoogleExchange
   } = useApp();
 
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -75,9 +84,32 @@ export const AuthScreen: React.FC = () => {
   const [showPublicDirectory, setShowPublicDirectory] = useState(false);
   const [showPublicResults, setShowPublicResults] = useState(false);
   const [showPublicNotices, setShowPublicNotices] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string; userObj?: any; openInNewTabUrl?: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    userObj?: any;
+    openInNewTabUrl?: string;
+    unauthorizedDomain?: string;
+    firebaseConsoleUrl?: string;
+  } | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
 
-  const formatGoogleAuthError = (err: any): { message: string; openInNewTabUrl?: string } => {
+  const handleCopyDomain = async (domain: string) => {
+    try {
+      await navigator.clipboard.writeText(domain);
+      setCopiedDomain(true);
+      setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // Ignore clipboard failure in restricted browsers
+    }
+  };
+
+  const formatGoogleAuthError = (err: any): {
+    message: string;
+    openInNewTabUrl?: string;
+    unauthorizedDomain?: string;
+    firebaseConsoleUrl?: string;
+  } => {
     const code = typeof err?.code === 'string' ? err.code : '';
     const isBn = languageRef.current === 'BN';
     const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
@@ -90,10 +122,13 @@ export const AuthScreen: React.FC = () => {
       };
     }
     if (code === 'auth/unauthorized-domain') {
+      const consoleUrl = `https://console.firebase.google.com/project/${activeFirebaseProjectId}/authentication/settings`;
       return {
         message: isBn
-          ? `এই ডোমেইন (${currentHost || 'unknown'}) গুগল সাইন-ইনের জন্য Firebase-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`
-          : `This domain (${currentHost || 'unknown'}) is not authorized for Google Sign-In. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+          ? `এই ডোমেইন (${currentHost || 'unknown'}) Firebase প্রজেক্ট (${activeFirebaseProjectId})-এ Authorized domains তালিকায় নেই। নিচের বাটন থেকে ডোমেইনটি কপি করে Firebase Console-এ যোগ করুন, অথবা Vercel-এ আপনার নিজের Firebase প্রজেক্টের VITE_FIREBASE_* ভ্যারিয়েবল সেট করুন।`
+          : `This domain (${currentHost || 'unknown'}) is not in Authorized domains for Firebase project (${activeFirebaseProjectId}). Copy the domain below and add it in Firebase Console, or configure your own Firebase project via VITE_FIREBASE_* env vars on Vercel.`,
+        unauthorizedDomain: currentHost || undefined,
+        firebaseConsoleUrl: consoleUrl
       };
     }
     if (code === 'auth/operation-not-allowed') {
@@ -134,6 +169,125 @@ export const AuthScreen: React.FC = () => {
     };
   };
 
+  const MOBILE_AUTH_STORAGE_KEY = 'academia_mobile_auth_req';
+  const MOBILE_ALLOWED_ROLES = new Set(['STUDENT', 'TEACHER', 'HOD', 'PRINCIPAL']);
+  const MOBILE_STATE_REGEX = /^[A-Za-z0-9._-]{8,256}$/;
+  const MOBILE_CHALLENGE_REGEX = /^[A-Za-z0-9_-]{43,128}$/;
+
+  interface MobileAuthRequest {
+    state: string;
+    codeChallenge: string;
+    role: string;
+  }
+
+  const readMobileAuthFromUrlOrStorage = (): MobileAuthRequest | null => {
+    if (typeof window === 'undefined' || isNativeApp()) return null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mobile_auth') === 'google') {
+        const state = (params.get('state') || '').trim();
+        const codeChallenge = (params.get('code_challenge') || '').trim();
+        const rawRole = (params.get('role') || 'STUDENT').trim().toUpperCase();
+        const role = MOBILE_ALLOWED_ROLES.has(rawRole) ? rawRole : 'STUDENT';
+        if (MOBILE_STATE_REGEX.test(state) && MOBILE_CHALLENGE_REGEX.test(codeChallenge)) {
+          const reqObj: MobileAuthRequest = { state, codeChallenge, role };
+          sessionStorage.setItem(MOBILE_AUTH_STORAGE_KEY, JSON.stringify(reqObj));
+          window.history.replaceState({}, document.title, window.location.pathname);
+          return reqObj;
+        }
+      }
+      const saved = sessionStorage.getItem(MOBILE_AUTH_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<MobileAuthRequest>;
+        if (
+          parsed.state &&
+          parsed.codeChallenge &&
+          MOBILE_STATE_REGEX.test(parsed.state) &&
+          MOBILE_CHALLENGE_REGEX.test(parsed.codeChallenge)
+        ) {
+          const role = MOBILE_ALLOWED_ROLES.has((parsed.role || '').toUpperCase())
+            ? (parsed.role || 'STUDENT').toUpperCase()
+            : 'STUDENT';
+          return { state: parsed.state, codeChallenge: parsed.codeChallenge, role };
+        }
+      }
+    } catch {
+      // Ignore storage / URL parsing failures
+    }
+    return null;
+  };
+
+  const toBase64Url = (bytes: Uint8Array): string => {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+
+  const generatePkcePair = async (): Promise<{ codeVerifier: string; codeChallenge: string; state: string }> => {
+    const verifierBytes = new Uint8Array(48);
+    const stateBytes = new Uint8Array(24);
+    crypto.getRandomValues(verifierBytes);
+    crypto.getRandomValues(stateBytes);
+    const codeVerifier = toBase64Url(verifierBytes);
+    const state = toBase64Url(stateBytes);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier));
+    const codeChallenge = toBase64Url(new Uint8Array(digest));
+    return { codeVerifier, codeChallenge, state };
+  };
+
+  const [mobileAuthReq, setMobileAuthReq] = useState<MobileAuthRequest | null>(() => readMobileAuthFromUrlOrStorage());
+  const mobileAuthReqRef = useRef<MobileAuthRequest | null>(mobileAuthReq);
+  useEffect(() => {
+    mobileAuthReqRef.current = mobileAuthReq;
+  }, [mobileAuthReq]);
+
+  const [mobileDeepLinkUrl, setMobileDeepLinkUrl] = useState<string | null>(null);
+  const [waitingForBrowserAuth, setWaitingForBrowserAuth] = useState(false);
+  const isExchangingMobileAuthRef = useRef(false);
+
+  const issueMobileHandoffAndReturnToApp = async (
+    firebaseUser: { getIdToken: () => Promise<string> },
+    reqObj: MobileAuthRequest
+  ) => {
+    const idToken = await firebaseUser.getIdToken();
+    const res = await apiFetch<{ code: string; state: string }>('/api/auth/mobile-google-code', {
+      method: 'POST',
+      body: JSON.stringify({
+        idToken,
+        state: reqObj.state,
+        codeChallenge: reqObj.codeChallenge,
+        role: reqObj.role
+      })
+    });
+    if (!res?.code || !res?.state) {
+      throw new Error(
+        languageRef.current === 'BN'
+          ? 'অ্যাপে ফেরার ভেরিফিকেশন কোড তৈরি করা যায়নি।'
+          : 'Could not generate verification code to return to the app.'
+      );
+    }
+    try {
+      sessionStorage.removeItem(MOBILE_AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    const callbackUrl = `com.educampus.portal://auth-callback?${new URLSearchParams({
+      code: res.code,
+      state: res.state
+    }).toString()}`;
+    setMobileDeepLinkUrl(callbackUrl);
+    setFeedback({
+      type: 'success',
+      message:
+        languageRef.current === 'BN'
+          ? 'Google সাইন-ইন সম্পন্ন হয়েছে! আপনাকে EduCampus অ্যাপে ফিরিয়ে নেওয়া হচ্ছে...'
+          : 'Google Sign-In verified! Returning you to the EduCampus app...'
+    });
+    window.location.href = callbackUrl;
+  };
+
   const completeFirebaseUserLogin = async (firebaseUser: {
     getIdToken: () => Promise<string>;
     uid: string;
@@ -141,6 +295,11 @@ export const AuthScreen: React.FC = () => {
     displayName: string | null;
     photoURL: string | null;
   }) => {
+    const activeMobileReq = mobileAuthReqRef.current;
+    if (activeMobileReq) {
+      await issueMobileHandoffAndReturnToApp(firebaseUser, activeMobileReq);
+      return;
+    }
     const idToken = await firebaseUser.getIdToken();
     await loginWithGoogle({
       idToken,
@@ -152,7 +311,9 @@ export const AuthScreen: React.FC = () => {
     });
   };
 
+  // Handle Chrome redirect result (both regular web login & APK handoff fallback)
   useEffect(() => {
+    if (isNativeApp()) return;
     let active = true;
     getRedirectResult(auth)
       .then(async (result) => {
@@ -167,7 +328,9 @@ export const AuthScreen: React.FC = () => {
         setFeedback({
           type: 'error',
           message: formatted.message,
-          openInNewTabUrl: formatted.openInNewTabUrl
+          openInNewTabUrl: formatted.openInNewTabUrl,
+          unauthorizedDomain: formatted.unauthorizedDomain,
+          firebaseConsoleUrl: formatted.firebaseConsoleUrl
         });
       })
       .finally(() => {
@@ -178,17 +341,144 @@ export const AuthScreen: React.FC = () => {
     };
   }, []);
 
+  // Handle Android APK deep-link callback from Chrome after Google Sign-In
+  useEffect(() => {
+    if (!isNativeApp()) return;
+
+    const processPendingCallback = async () => {
+      if (isExchangingMobileAuthRef.current) return;
+      const callback = consumePendingNativeAuthCallback();
+      if (!callback) return;
+
+      isExchangingMobileAuthRef.current = true;
+      setWaitingForBrowserAuth(false);
+      setIsGoogleLoading(true);
+      setFeedback(null);
+
+      try {
+        if (callback.error) {
+          throw new Error(
+            languageRef.current === 'BN'
+              ? `গুগল সাইন-ইন বাতিল বা ব্যর্থ হয়েছে (${callback.error})।`
+              : `Google Sign-In was cancelled or failed (${callback.error}).`
+          );
+        }
+
+        const pkce = consumeNativePkceSession();
+        if (!pkce || !callback.code || !callback.state || callback.state !== pkce.state) {
+          throw new Error(
+            languageRef.current === 'BN'
+              ? 'সাইন-ইন সেশনটি মেয়াদোত্তীর্ণ বা মেলেনি। অনুগ্রহ করে আবার Google দিয়ে সাইন-ইন করুন।'
+              : 'Sign-in session expired or did not match. Please tap Sign In with Google again.'
+          );
+        }
+
+        await completeMobileGoogleExchange({
+          code: callback.code,
+          state: callback.state,
+          codeVerifier: pkce.codeVerifier
+        });
+      } catch (err: any) {
+        setFeedback({
+          type: 'error',
+          message:
+            err?.message ||
+            (languageRef.current === 'BN'
+              ? 'অ্যাপে গুগল সাইন-ইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।'
+              : 'Could not complete Google Sign-In in the app. Please try again.')
+        });
+      } finally {
+        isExchangingMobileAuthRef.current = false;
+        setIsGoogleLoading(false);
+      }
+    };
+
+    processPendingCallback();
+
+    const onNativeCallback = () => {
+      processPendingCallback();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        processPendingCallback();
+      }
+    };
+
+    window.addEventListener('nativeGoogleAuthCallback', onNativeCallback);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('nativeGoogleAuthCallback', onNativeCallback);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [completeMobileGoogleExchange]);
+
   const handleGoogleSignIn = async () => {
     setFeedback(null);
 
-    // Google blocks OAuth inside raw Android/Capacitor WebViews (403 disallowed_useragent)
+    // Inside Android APK: launch Chrome system browser with PKCE S256 + deep-link return
     if (isNativeApp()) {
+      if (hasNativeAuthBridge()) {
+        try {
+          setIsGoogleLoading(true);
+          const { codeVerifier, codeChallenge, state } = await generatePkcePair();
+          const roleToRequest = MOBILE_ALLOWED_ROLES.has(selectedRoleRef.current)
+            ? selectedRoleRef.current
+            : 'STUDENT';
+          const saved = saveNativePkceSession(codeVerifier, state, roleToRequest);
+          if (!saved) {
+            throw new Error(
+              languageRef.current === 'BN'
+                ? 'নিরাপদ সাইন-ইন সেশন সংরক্ষণ করা যায়নি।'
+                : 'Could not initialize secure sign-in session.'
+            );
+          }
+
+          const authUrl = `https://campus-management-flax.vercel.app/?${new URLSearchParams({
+            mobile_auth: 'google',
+            role: roleToRequest,
+            state,
+            code_challenge: codeChallenge
+          }).toString()}`;
+
+          const opened = openExternalBrowser(authUrl);
+          if (!opened) {
+            throw new Error(
+              languageRef.current === 'BN'
+                ? 'ফোনে Chrome বা ব্রাউজার খোলা যায়নি।'
+                : 'Could not open Chrome or your default browser on this device.'
+            );
+          }
+
+          setWaitingForBrowserAuth(true);
+          setFeedback({
+            type: 'success',
+            message:
+              languageRef.current === 'BN'
+                ? 'Chrome ব্রাউজার খোলা হয়েছে। সেখানে Google অ্যাকাউন্ট দিয়ে সাইন-ইন করলেই স্বয়ংক্রিয়ভাবে এই অ্যাপে লগইন হয়ে যাবে।'
+                : 'Chrome has been opened. Complete Google Sign-In there and you will return to this app automatically.'
+          });
+        } catch (err: any) {
+          setFeedback({
+            type: 'error',
+            message:
+              err?.message ||
+              (languageRef.current === 'BN'
+                ? 'Google সাইন-ইন শুরু করা যায়নি। আবার চেষ্টা করুন।'
+                : 'Could not start Google Sign-In. Please try again.')
+          });
+        } finally {
+          setIsGoogleLoading(false);
+        }
+        return;
+      }
+
+      // Older APK build without NativeAndroidAuth bridge
       setFeedback({
         type: 'error',
         message:
           languageRef.current === 'BN'
-            ? 'নিরাপত্তা নীতির কারণে Google সরাসরি Android APK WebView-এর ভেতরে Google Sign-In ব্লক করে। অনুগ্রহ করে ইমেইল/রোল ও পাসওয়ার্ড দিয়ে লগইন করুন, অথবা ব্রাউজারে ওয়েবসাইটটি খুলে Google Sign-In ব্যবহার করুন।'
-            : 'Google blocks OAuth sign-in inside embedded Android WebViews (disallowed_useragent). Please sign in using your email/roll and password, or open the web portal in Chrome for Google Sign-In.',
+            ? 'এই পুরনো APK ভার্সনে সরাসরি অ্যাপে ফেরার Google Sign-In ব্রিজ নেই। Android Studio থেকে নতুন APK বিল্ড করে ইনস্টল করুন, অথবা নিচের বাটন থেকে ব্রাউজারে লগইন করুন।'
+            : 'This older APK build does not include the native browser sign-in bridge yet. Rebuild and install the updated APK from Android Studio to sign in with Google seamlessly.',
         openInNewTabUrl: 'https://campus-management-flax.vercel.app'
       });
       return;
@@ -206,6 +496,9 @@ export const AuthScreen: React.FC = () => {
         const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
         if (!isInIframe) {
           try {
+            if (mobileAuthReqRef.current) {
+              sessionStorage.setItem(MOBILE_AUTH_STORAGE_KEY, JSON.stringify(mobileAuthReqRef.current));
+            }
             await signInWithRedirect(auth, googleAuthProvider);
             return;
           } catch (redirectErr: any) {
@@ -214,7 +507,9 @@ export const AuthScreen: React.FC = () => {
             setFeedback({
               type: 'error',
               message: formatted.message,
-              openInNewTabUrl: formatted.openInNewTabUrl
+              openInNewTabUrl: formatted.openInNewTabUrl,
+              unauthorizedDomain: formatted.unauthorizedDomain,
+              firebaseConsoleUrl: formatted.firebaseConsoleUrl
             });
             return;
           }
@@ -225,7 +520,9 @@ export const AuthScreen: React.FC = () => {
       setFeedback({
         type: 'error',
         message: formatted.message,
-        openInNewTabUrl: formatted.openInNewTabUrl
+        openInNewTabUrl: formatted.openInNewTabUrl,
+        unauthorizedDomain: formatted.unauthorizedDomain,
+        firebaseConsoleUrl: formatted.firebaseConsoleUrl
       });
     } finally {
       setIsGoogleLoading(false);
@@ -480,6 +777,127 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
+  if (mobileAuthReq && !isNativeApp()) {
+    const cancelAndReturn = () => {
+      try {
+        sessionStorage.removeItem(MOBILE_AUTH_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+      const errUrl = `com.educampus.portal://auth-callback?${new URLSearchParams({
+        error: 'cancelled',
+        state: mobileAuthReq.state
+      }).toString()}`;
+      setMobileAuthReq(null);
+      window.location.href = errUrl;
+    };
+
+    return (
+      <div className="relative min-h-screen w-full overflow-x-hidden academic-canvas text-slate-900 dark:text-slate-100 flex items-center justify-center p-5 font-sans">
+        <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-white/[0.12] bg-[#0B1222]/95 p-7 text-[#F8FAFC] shadow-[0_32px_72px_-20px_rgba(0,0,0,0.88)] backdrop-blur-2xl">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+            style={{ background: 'linear-gradient(90deg, #FF9500 0%, #C026D3 52%, #22D3EE 100%)' }}
+          />
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl sgpi-btn-gradient shadow-lg mb-4">
+              <School className="h-7 w-7 text-white" />
+            </div>
+            <h1 className="text-xl font-extrabold tracking-tight text-white">
+              {isBN ? 'EduCampus অ্যাপে Google সাইন-ইন' : 'EduCampus App — Google Sign-In'}
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+              {isBN
+                ? 'নিরাপদভাবে Google অ্যাকাউন্ট যাচাই করুন। সাইন-ইন সম্পন্ন হলেই আপনি স্বয়ংক্রিয়ভাবে Android অ্যাপে ফিরে যাবেন।'
+                : 'Verify your Google account securely in Chrome. Once finished, you will return to the Android app automatically.'}
+            </p>
+          </div>
+
+          {feedback && (
+            <div
+              className={`mt-5 rounded-xl border p-3.5 text-xs sm:text-sm ${
+                feedback.type === 'success'
+                  ? 'border-emerald-700/60 bg-emerald-950/50 text-emerald-200'
+                  : 'border-rose-700/60 bg-rose-950/50 text-rose-200'
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+                )}
+                <span className="font-medium leading-relaxed">{feedback.message}</span>
+              </div>
+              {feedback.type === 'error' && feedback.unauthorizedDomain && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyDomain(feedback.unauthorizedDomain!)}
+                    className="px-3 py-1.5 rounded-lg bg-rose-900/80 border border-rose-700/80 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedDomain
+                      ? isBN ? 'কপি হয়েছে!' : 'Copied!'
+                      : isBN ? `কপি: ${feedback.unauthorizedDomain}` : `Copy: ${feedback.unauthorizedDomain}`}
+                  </button>
+                  {feedback.firebaseConsoleUrl && (
+                    <a
+                      href={feedback.firebaseConsoleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold"
+                    >
+                      {isBN ? 'Firebase Console খুলুন' : 'Open Firebase Console'}
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="mt-6 space-y-3">
+            {mobileDeepLinkUrl ? (
+              <a
+                href={mobileDeepLinkUrl}
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-600 shadow-lg hover:opacity-95 transition"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{isBN ? 'EduCampus অ্যাপে ফিরে যান' : 'Return to EduCampus App'}</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isGoogleLoading}
+                className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl text-sm font-bold text-white border border-white/[0.14] bg-white/[0.08] hover:bg-white/[0.14] transition cursor-pointer disabled:opacity-60"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                </svg>
+                <span>
+                  {isGoogleLoading
+                    ? isBN ? 'যাচাই হচ্ছে...' : 'Verifying...'
+                    : isBN ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={cancelAndReturn}
+              className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer"
+            >
+              {isBN ? 'বাতিল করে অ্যাপে ফিরুন' : 'Cancel & Return to App'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden academic-canvas text-slate-900 dark:text-slate-100 flex flex-col justify-between font-sans transition-colors duration-200">
       {/* Subtle Ambient Orange, Purple & Cyan Backdrop Lighting */}
@@ -516,12 +934,12 @@ export const AuthScreen: React.FC = () => {
               setShowPublicDirectory(false);
               setShowPublicNotices(false);
             }}
-            className="flex items-center gap-3 min-w-0 cursor-pointer text-left group"
+            className="flex items-center gap-2.5 sm:gap-3 min-w-0 max-w-full cursor-pointer text-left group"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl sgpi-btn-gradient text-white shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-[0_8px_20px_-6px_rgba(255,149,0,0.45)]">
               <School className="h-5 w-5" />
             </div>
-            <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-[#F8FAFC] whitespace-nowrap shrink-0">
+            <span className="text-xs sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-[#F8FAFC] leading-tight truncate sm:whitespace-nowrap sm:shrink-0">
               {isBN ? 'শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট' : 'Shariatpur Government Polytechnic Institute'}
             </span>
           </button>
@@ -905,25 +1323,59 @@ export const AuthScreen: React.FC = () => {
                 <span className="font-semibold text-sm">{feedback.message}</span>
               </div>
 
-              {feedback.type === 'error' && feedback.openInNewTabUrl && (
-                <div className="mt-2.5">
-                  <a
-                    href={feedback.openInNewTabUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-800/80 hover:bg-rose-700 text-white text-xs font-semibold transition"
-                  >
-                    <Globe className="h-3.5 w-3.5" />
-                    <span>
-                      {isNativeApp()
-                        ? isBN
-                          ? 'Chrome ব্রাউজারে ওয়েব পোর্টাল খুলুন'
-                          : 'Open Web Portal in Chrome'
-                        : isBN
-                        ? 'নতুন ট্যাবে খুলে গুগল লগইন করুন'
-                        : 'Open in New Tab for Google Sign-In'}
-                    </span>
-                  </a>
+              {feedback.type === 'error' && (feedback.openInNewTabUrl || feedback.unauthorizedDomain) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {feedback.unauthorizedDomain && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyDomain(feedback.unauthorizedDomain!)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-900/80 border border-rose-700/80 hover:bg-rose-800 text-white text-xs font-semibold transition cursor-pointer"
+                    >
+                      <span>
+                        {copiedDomain
+                          ? isBN
+                            ? 'কপি হয়েছে!'
+                            : 'Copied!'
+                          : isBN
+                          ? `ডোমেইন কপি করুন: ${feedback.unauthorizedDomain}`
+                          : `Copy Domain: ${feedback.unauthorizedDomain}`}
+                      </span>
+                    </button>
+                  )}
+                  {feedback.firebaseConsoleUrl && (
+                    <a
+                      href={feedback.firebaseConsoleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold transition"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      <span>
+                        {isBN
+                          ? 'Firebase Authorized Domains খুলুন'
+                          : 'Open Firebase Authorized Domains'}
+                      </span>
+                    </a>
+                  )}
+                  {feedback.openInNewTabUrl && (
+                    <a
+                      href={feedback.openInNewTabUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-800/80 hover:bg-rose-700 text-white text-xs font-semibold transition"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      <span>
+                        {isNativeApp()
+                          ? isBN
+                            ? 'Chrome ব্রাউজারে ওয়েব পোর্টাল খুলুন'
+                            : 'Open Web Portal in Chrome'
+                          : isBN
+                          ? 'নতুন ট্যাবে খুলে গুগল লগইন করুন'
+                          : 'Open in New Tab for Google Sign-In'}
+                      </span>
+                    </a>
+                  )}
                 </div>
               )}
 
@@ -1131,6 +1583,8 @@ export const AuthScreen: React.FC = () => {
                 <span>
                   {isGoogleLoading
                     ? (language === 'BN' ? 'সাইন-ইন হচ্ছে...' : 'Signing in...')
+                    : waitingForBrowserAuth
+                    ? (language === 'BN' ? 'Chrome-এ আবার খুলুন' : 'Re-open Google Sign-In in Chrome')
                     : (language === 'BN' ? 'Google দিয়ে সাইন-ইন করুন' : 'Sign In with Google')}
                 </span>
               </button>
@@ -1151,7 +1605,7 @@ export const AuthScreen: React.FC = () => {
                           required
                           value={regStudentName}
                           onChange={e => setRegStudentName(e.target.value)}
-                          placeholder="শিক্ষার্থীর পুরো নাম লিখুন"
+                          placeholder={isBN ? 'শিক্ষার্থীর পুরো নাম লিখুন' : 'Enter student full name'}
                           className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
@@ -1166,7 +1620,7 @@ export const AuthScreen: React.FC = () => {
                           required
                           value={regRollNumber}
                           onChange={e => setRegRollNumber(e.target.value)}
-                          placeholder="রোল বা আইডি নম্বর"
+                          placeholder={isBN ? 'রোল বা আইডি নম্বর' : 'Roll or student ID number'}
                           className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
@@ -1304,7 +1758,7 @@ export const AuthScreen: React.FC = () => {
                           required
                           value={regTeacherName}
                           onChange={e => setRegTeacherName(e.target.value)}
-                          placeholder="শিক্ষকের পুরো নাম লিখুন"
+                          placeholder={isBN ? 'শিক্ষকের পুরো নাম লিখুন' : 'Enter faculty full name'}
                           className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
@@ -1351,7 +1805,7 @@ export const AuthScreen: React.FC = () => {
                           type="text"
                           value={regTeacherPhone}
                           onChange={e => setRegTeacherPhone(e.target.value)}
-                          placeholder="মোবাইল নম্বর লিখুন"
+                          placeholder={isBN ? 'মোবাইল নম্বর লিখুন' : 'Enter mobile number'}
                           className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
@@ -1367,7 +1821,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regTeacherEmail}
                         onChange={e => setRegTeacherEmail(e.target.value)}
-                        placeholder="শিক্ষকের ইমেইল এড্রেস লিখুন"
+                        placeholder={isBN ? 'শিক্ষকের ইমেইল এড্রেস লিখুন' : 'Enter faculty email address'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1381,7 +1835,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regTeacherPass}
                         onChange={e => setRegTeacherPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড দিন"
+                        placeholder={isBN ? 'পাসওয়ার্ড দিন' : 'Create password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1392,7 +1846,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regTeacherConfirmPass}
                         onChange={e => setRegTeacherConfirmPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                        placeholder={isBN ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1412,7 +1866,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regHodName}
                         onChange={e => setRegHodName(e.target.value)}
-                        placeholder="বিভাগীয় প্রধানের নাম লিখুন"
+                        placeholder={isBN ? 'বিভাগীয় প্রধানের নাম লিখুন' : 'Enter Head of Department name'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1441,7 +1895,7 @@ export const AuthScreen: React.FC = () => {
                           required
                           value={regHodEmail}
                           onChange={e => setRegHodEmail(e.target.value)}
-                          placeholder="ইমেইল এড্রেস লিখুন"
+                          placeholder={isBN ? 'ইমেইল এড্রেস লিখুন' : 'Enter email address'}
                           className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                         />
                       </div>
@@ -1456,7 +1910,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regHodPass}
                         onChange={e => setRegHodPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড দিন"
+                        placeholder={isBN ? 'পাসওয়ার্ড দিন' : 'Create password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1467,7 +1921,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regHodConfirmPass}
                         onChange={e => setRegHodConfirmPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                        placeholder={isBN ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1536,7 +1990,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regPrincipalPass}
                         onChange={e => setRegPrincipalPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড দিন"
+                        placeholder={isBN ? 'পাসওয়ার্ড দিন' : 'Create password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1547,7 +2001,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regPrincipalConfirmPass}
                         onChange={e => setRegPrincipalConfirmPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                        placeholder={isBN ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1617,7 +2071,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regAdminPass}
                         onChange={e => setRegAdminPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড দিন"
+                        placeholder={isBN ? 'পাসওয়ার্ড দিন' : 'Create password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>
@@ -1628,7 +2082,7 @@ export const AuthScreen: React.FC = () => {
                         required
                         value={regAdminConfirmPass}
                         onChange={e => setRegAdminConfirmPass(e.target.value)}
-                        placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                        placeholder={isBN ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
                         className="w-full rounded-xl border border-white/[0.10] bg-[#070B16]/78 px-3 py-2 text-xs text-white transition-all duration-200 focus:border-[#FF9500]/70 focus:bg-[#070B16]/95 focus:outline-none focus:ring-2 focus:ring-[#9333EA]/20"
                       />
                     </div>

@@ -72,13 +72,13 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
     // Verify it's an image
     if (!file.type.startsWith('image/')) {
-      alert('অনুগ্রহ করে শুধুমাত্র ছবি ফাইল (JPG, PNG, WebP) নির্বাচন করুন।');
+      alert('Please select an image file (JPG, PNG, or WebP).');
       return;
     }
 
     // Limit to reasonable size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert('ছবির আকার সর্বোচ্চ ৫ মেগাবাইট হতে পারবে। অনুগ্রহ করে ছোট ছবি নির্বাচন করুন।');
+      alert('Image size cannot exceed 5 MB. Please choose a smaller image.');
       return;
     }
 
@@ -140,7 +140,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="p-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white shadow-lg transition-transform duration-150 border-2 border-white dark:border-slate-900 cursor-pointer"
-              title={hasCustomPhoto ? 'ছবি পরিবর্তন করুন (Change Photo)' : 'ছবি যোগ করুন (Add Photo)'}
+              title={hasCustomPhoto ? 'Change Photo' : 'Add Photo'}
             >
               <Camera className="h-3.5 w-3.5" />
             </button>
@@ -149,7 +149,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
                 type="button"
                 onClick={onPhotoRemove}
                 className="p-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-lg transition-transform duration-150 border-2 border-white dark:border-slate-900 cursor-pointer"
-                title="ছবি মুছে ফেলুন (Remove Photo)"
+                title="Remove Photo"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

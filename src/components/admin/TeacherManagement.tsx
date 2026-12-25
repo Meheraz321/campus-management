@@ -92,9 +92,21 @@ const DESIGNATION_PRESETS = [
   'ক্রাফট ইনস্ট্রাক্টর (টেক/ল্যাব)'
 ];
 
+const FACULTY_LABELS_EN: Record<string, string> = {
+  'প্রশাসন': 'Administration',
+  'কম্পিউটার সাইন্স এণ্ড টেকনোলজি': 'Computer Science & Technology (CST)',
+  'ইলেকট্রিক্যাল টেকনোলজি': 'Electrical Technology (ET)',
+  'ইলেকট্রনিক্স টেকনোলজি': 'Electronics Technology (ENT)',
+  'টেলিকমিউনিকেশন টেকনোলজি': 'Telecommunication Technology (TCT)',
+  'সিভিল টেকনোলজি': 'Civil Technology (CIVIL)',
+  'মেকানিক্যাল টেকনোলজি': 'Mechanical Technology (MECH)',
+  'নন-টেক': 'Non-Tech'
+};
+
 export const TeacherManagement: React.FC = () => {
   const { teachers, addTeacher, updateTeacher, deleteTeacher, language } = useApp();
   const isBN = language === 'BN';
+  const getFacultyLabel = (f: string) => (isBN ? f : FACULTY_LABELS_EN[f] || f);
 
   // Search and Filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -514,11 +526,11 @@ export const TeacherManagement: React.FC = () => {
       {/* Role Category Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {[
-          { id: 'ALL', label: `সকল শিক্ষক ও কর্মকর্তা (${totalCount})`, icon: Users },
-          { id: 'PRINCIPAL', label: `অধ্যক্ষ ও উপাধ্যক্ষ (${principalCount})`, icon: ShieldCheck },
-          { id: 'HOD', label: `বিভাগীয় প্রধান (${hodCount})`, icon: Building },
-          { id: 'TECH', label: `টেক শিক্ষক / TECH (${techCount})`, icon: Layers },
-          { id: 'NONTECH', label: `নন-টেক অনুষদ (${nonTechCount})`, icon: BookOpen }
+          { id: 'ALL', label: isBN ? `সকল শিক্ষক ও কর্মকর্তা (${totalCount})` : `All Faculty & Staff (${totalCount})`, icon: Users },
+          { id: 'PRINCIPAL', label: isBN ? `অধ্যক্ষ ও উপাধ্যক্ষ (${principalCount})` : `Principal & VP (${principalCount})`, icon: ShieldCheck },
+          { id: 'HOD', label: isBN ? `বিভাগীয় প্রধান (${hodCount})` : `Dept Heads (${hodCount})`, icon: Building },
+          { id: 'TECH', label: isBN ? `টেক শিক্ষক / TECH (${techCount})` : `Tech Faculty (${techCount})`, icon: Layers },
+          { id: 'NONTECH', label: isBN ? `নন-টেক অনুষদ (${nonTechCount})` : `Non-Tech (${nonTechCount})`, icon: BookOpen }
         ].map(tab => {
           const Icon = tab.icon;
           return (
@@ -544,7 +556,7 @@ export const TeacherManagement: React.FC = () => {
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="নাম, ইমেইল, মোবাইল, বিসিএস ব্যাচ বা বিষয় দিয়ে খুঁজুন..."
+            placeholder={isBN ? 'নাম, ইমেইল, মোবাইল, বিসিএস ব্যাচ বা বিষয় দিয়ে খুঁজুন...' : 'Search by name, email, phone, BCS batch, or subject...'}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-4 text-xs font-medium outline-none transition-all focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800/60 dark:text-white"
@@ -566,15 +578,15 @@ export const TeacherManagement: React.FC = () => {
             onChange={e => setFilterDepartment(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <option value="ALL">সকল বিভাগ ও অনুষদ</option>
-            <option value="প্রশাসন">প্রশাসন</option>
-            <option value="কম্পিউটার">কম্পিউটার সাইন্স</option>
-            <option value="ইলেকট্রিক্যাল">ইলেকট্রিক্যাল</option>
-            <option value="ইলেকট্রনিক্স">ইলেকট্রনিক্স</option>
-            <option value="টেলিকমিউনিকেশন">টেলিকমিউনিকেশন</option>
-            <option value="সিভিল">সিভিল</option>
-            <option value="মেকানিক্যাল">মেকানিক্যাল</option>
-            <option value="নন-টেক">নন-টেক</option>
+            <option value="ALL">{isBN ? 'সকল বিভাগ ও অনুষদ' : 'All Departments & Faculties'}</option>
+            <option value="প্রশাসন">{isBN ? 'প্রশাসন' : 'Administration'}</option>
+            <option value="কম্পিউটার">{isBN ? 'কম্পিউটার সাইন্স' : 'Computer Science (CST)'}</option>
+            <option value="ইলেকট্রিক্যাল">{isBN ? 'ইলেকট্রিক্যাল' : 'Electrical (ET)'}</option>
+            <option value="ইলেকট্রনিক্স">{isBN ? 'ইলেকট্রনিক্স' : 'Electronics (ENT)'}</option>
+            <option value="টেলিকমিউনিকেশন">{isBN ? 'টেলিকমিউনিকেশন' : 'Telecommunication (TCT)'}</option>
+            <option value="সিভিল">{isBN ? 'সিভিল' : 'Civil (CIVIL)'}</option>
+            <option value="মেকানিক্যাল">{isBN ? 'মেকানিক্যাল' : 'Mechanical (MECH)'}</option>
+            <option value="নন-টেক">{isBN ? 'নন-টেক' : 'Non-Tech'}</option>
           </select>
 
           {/* Shift Filter */}
@@ -583,9 +595,9 @@ export const TeacherManagement: React.FC = () => {
             onChange={e => setFilterShift(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <option value="ALL">সকল শিফট</option>
-            <option value="১ম শিফট">১ম শিফট</option>
-            <option value="২য় শিফট">২য় শিফট</option>
+            <option value="ALL">{isBN ? 'সকল শিফট' : 'All Shifts'}</option>
+            <option value="১ম শিফট">{isBN ? '১ম শিফট' : '1st Shift'}</option>
+            <option value="২য় শিফট">{isBN ? '২য় শিফট' : '2nd Shift'}</option>
           </select>
         </div>
       </div>
@@ -595,16 +607,16 @@ export const TeacherManagement: React.FC = () => {
         <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900">
           <Users className="h-12 w-12 text-slate-300" />
           <h3 className="mt-3 text-base font-bold text-slate-700 dark:text-slate-200">
-            কোন শিক্ষকের তথ্য পাওয়া যায়নি
+            {isBN ? 'কোন শিক্ষকের তথ্য পাওয়া যায়নি' : 'No Faculty Records Found'}
           </h3>
           <p className="mt-1 text-xs text-slate-400">
-            অনুসন্ধান শর্ত পরিবর্তন করুন অথবা নতুন শিক্ষকের বিবরণ যুক্ত করুন।
+            {isBN ? 'অনুসন্ধান শর্ত পরিবর্তন করুন অথবা নতুন শিক্ষকের বিবরণ যুক্ত করুন।' : 'Try adjusting your filters or add a new faculty member.'}
           </p>
           <button
             onClick={() => handleOpenAddModal('TEACHER')}
             className="mt-4 flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-emerald-700"
           >
-            <Plus className="h-4 w-4" /> নতুন শিক্ষক যোগ করুন
+            <Plus className="h-4 w-4" /> {isBN ? 'নতুন শিক্ষক যোগ করুন' : 'Add New Teacher'}
           </button>
         </div>
       ) : (
@@ -637,25 +649,25 @@ export const TeacherManagement: React.FC = () => {
                     {isPrincipal && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                         <ShieldCheck className="h-3 w-3 text-amber-500" />
-                        অধ্যক্ষ / প্রশাসন
+                        {isBN ? 'অধ্যক্ষ / প্রশাসন' : 'Principal / Admin'}
                       </span>
                     )}
                     {isHOD && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
                         <Building className="h-3 w-3 text-indigo-500" />
-                        বিভাগীয় প্রধান (HOD)
+                        {isBN ? 'বিভাগীয় প্রধান (HOD)' : 'Dept Head (HOD)'}
                       </span>
                     )}
                     {isNonTech && !isPrincipal && !isHOD && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-purple-500/10 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
                         <BookOpen className="h-3 w-3 text-purple-500" />
-                        নন-টেক অনুষদ
+                        {isBN ? 'নন-টেক অনুষদ' : 'Non-Tech Faculty'}
                       </span>
                     )}
                     {t.bcsBatch && (
                       <span className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                         <Award className="h-3 w-3 text-emerald-500" />
-                        {t.bcsBatch}তম বিসিএস
+                        {isBN ? `${t.bcsBatch}তম বিসিএস` : `BCS Batch ${t.bcsBatch}`}
                       </span>
                     )}
                     {t.shift && (
@@ -696,12 +708,12 @@ export const TeacherManagement: React.FC = () => {
                       <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       <span className="text-[11px] font-semibold">
                         {t.mobilePhone || t.phone || 'N/A'}
-                        {t.officePhone ? ` (অফিস: ${t.officePhone})` : ''}
+                        {t.officePhone ? (isBN ? ` (অফিস: ${t.officePhone})` : ` (Office: ${t.officePhone})`) : ''}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate text-[11px]">{t.officeRoom || 'অফিস কক্ষ নির্ধারিত নয়'}</span>
+                      <span className="truncate text-[11px]">{t.officeRoom || (isBN ? 'অফিস কক্ষ নির্ধারিত নয়' : 'Room not assigned')}</span>
                     </div>
                   </div>
 
@@ -709,7 +721,7 @@ export const TeacherManagement: React.FC = () => {
                   {t.subjects && t.subjects.length > 0 && (
                     <div className="mt-3">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        নিযুক্ত বিষয়সমূহ
+                        {isBN ? 'নিযুক্ত বিষয়সমূহ' : 'Assigned Subjects'}
                       </span>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {t.subjects.slice(0, 3).map((sub, i) => (
@@ -733,7 +745,9 @@ export const TeacherManagement: React.FC = () => {
                 {/* Card Footer Actions */}
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                   <span className="text-[10px] font-semibold text-slate-400">
-                    {t.experienceYears ? `${t.experienceYears} বছরের অভিজ্ঞতা` : 'অভিজ্ঞতা আপডেট নয়'}
+                    {t.experienceYears
+                      ? (isBN ? `${t.experienceYears} বছরের অভিজ্ঞতা` : `${t.experienceYears} yrs experience`)
+                      : (isBN ? 'অভিজ্ঞতা আপডেট নয়' : 'Experience not listed')}
                   </span>
 
                   <div className="flex items-center gap-1.5">
@@ -741,27 +755,27 @@ export const TeacherManagement: React.FC = () => {
                     <button
                       onClick={() => setViewingTeacher(t)}
                       className="flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                      title="বিস্তারিত দেখুন"
+                      title={isBN ? 'বিস্তারিত দেখুন' : 'View Details'}
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      দেখুন
+                      {isBN ? 'দেখুন' : 'View'}
                     </button>
 
                     {/* Edit Profile */}
                     <button
                       onClick={() => handleOpenEditModal(t)}
                       className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
-                      title="সম্পাদনা করুন"
+                      title={isBN ? 'সম্পাদনা করুন' : 'Edit Profile'}
                     >
                       <Edit className="h-3.5 w-3.5" />
-                      এডিট
+                      {isBN ? 'এডিট' : 'Edit'}
                     </button>
 
                     {/* Delete */}
                     <button
                       onClick={() => setTeacherToDelete(t)}
                       className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-                      title="মুছে ফেলুন"
+                      title={isBN ? 'মুছে ফেলুন' : 'Delete'}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -795,17 +809,17 @@ export const TeacherManagement: React.FC = () => {
                 <div className="flex flex-wrap gap-1 mb-1">
                   {viewingTeacher.isPrincipal && (
                     <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                      অধ্যক্ষ / উপাধ্যক্ষ
+                      {isBN ? 'অধ্যক্ষ / উপাধ্যক্ষ' : 'Principal / VP'}
                     </span>
                   )}
                   {viewingTeacher.isHOD && !viewingTeacher.isPrincipal && (
                     <span className="rounded bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">
-                      বিভাগীয় প্রধান (HOD)
+                      {isBN ? 'বিভাগীয় প্রধান (HOD)' : 'Dept Head (HOD)'}
                     </span>
                   )}
                   {viewingTeacher.bcsBatch && (
                     <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                      {viewingTeacher.bcsBatch}তম বিসিএস
+                      {isBN ? `${viewingTeacher.bcsBatch}তম বিসিএস` : `BCS Batch ${viewingTeacher.bcsBatch}`}
                     </span>
                   )}
                 </div>
@@ -824,7 +838,7 @@ export const TeacherManagement: React.FC = () => {
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-1.5 font-bold text-slate-500">
-                    <Mail className="h-3.5 w-3.5 text-indigo-500" /> ইমেইল ঠিকানা
+                    <Mail className="h-3.5 w-3.5 text-indigo-500" /> {isBN ? 'ইমেইল ঠিকানা' : 'Email Address'}
                   </div>
                   <div className="mt-1 font-mono font-semibold text-slate-900 dark:text-white">
                     {viewingTeacher.email || 'N/A'}
@@ -833,17 +847,17 @@ export const TeacherManagement: React.FC = () => {
 
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-1.5 font-bold text-slate-500">
-                    <Phone className="h-3.5 w-3.5 text-emerald-500" /> মোবাইল ও ফোন
+                    <Phone className="h-3.5 w-3.5 text-emerald-500" /> {isBN ? 'মোবাইল ও ফোন' : 'Phone Numbers'}
                   </div>
                   <div className="mt-1 font-semibold text-slate-900 dark:text-white">
                     {viewingTeacher.mobilePhone || viewingTeacher.phone || 'N/A'}
-                    {viewingTeacher.officePhone && ` (অফিস: ${viewingTeacher.officePhone})`}
+                    {viewingTeacher.officePhone && (isBN ? ` (অফিস: ${viewingTeacher.officePhone})` : ` (Office: ${viewingTeacher.officePhone})`)}
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-1.5 font-bold text-slate-500">
-                    <MapPin className="h-3.5 w-3.5 text-rose-500" /> অফিস চেম্বার / কক্ষ
+                    <MapPin className="h-3.5 w-3.5 text-rose-500" /> {isBN ? 'অফিস চেম্বার / কক্ষ' : 'Office / Room'}
                   </div>
                   <div className="mt-1 font-semibold text-slate-900 dark:text-white">
                     {viewingTeacher.officeRoom || 'N/A'}
@@ -852,7 +866,7 @@ export const TeacherManagement: React.FC = () => {
 
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-1.5 font-bold text-slate-500">
-                    <Clock className="h-3.5 w-3.5 text-amber-500" /> সাক্ষাতের সময় (Office Hours)
+                    <Clock className="h-3.5 w-3.5 text-amber-500" /> {isBN ? 'সাক্ষাতের সময় (Office Hours)' : 'Office Hours'}
                   </div>
                   <div className="mt-1 font-semibold text-slate-900 dark:text-white">
                     {viewingTeacher.officeHours || 'N/A'}
@@ -863,7 +877,7 @@ export const TeacherManagement: React.FC = () => {
               {viewingTeacher.qualification && (
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-1.5 font-bold text-slate-500">
-                    <GraduationCap className="h-3.5 w-3.5 text-purple-500" /> শিক্ষাগত যোগ্যতা
+                    <GraduationCap className="h-3.5 w-3.5 text-purple-500" /> {isBN ? 'শিক্ষাগত যোগ্যতা' : 'Qualification'}
                   </div>
                   <div className="mt-1 font-medium text-slate-900 dark:text-white">
                     {viewingTeacher.qualification}
@@ -874,7 +888,7 @@ export const TeacherManagement: React.FC = () => {
               {viewingTeacher.subjects && viewingTeacher.subjects.length > 0 && (
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-1.5 font-bold text-slate-500">
-                    <BookOpen className="h-3.5 w-3.5 text-blue-500" /> নিযুক্ত বিষয়সমূহ
+                    <BookOpen className="h-3.5 w-3.5 text-blue-500" /> {isBN ? 'নিযুক্ত বিষয়সমূহ' : 'Assigned Subjects'}
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {viewingTeacher.subjects.map((sub, idx) => (
@@ -891,7 +905,7 @@ export const TeacherManagement: React.FC = () => {
 
               {viewingTeacher.biography && (
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                  <div className="font-bold text-slate-500">জীবনবৃত্তান্ত ও দায়িত্বসমূহ</div>
+                  <div className="font-bold text-slate-500">{isBN ? 'জীবনবৃত্তান্ত ও দায়িত্বসমূহ' : 'Biography & Responsibilities'}</div>
                   <p className="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">
                     {viewingTeacher.biography}
                   </p>
@@ -910,14 +924,14 @@ export const TeacherManagement: React.FC = () => {
                 }}
                 className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
               >
-                <Edit className="h-4 w-4" /> এই প্রোফাইল এডিট করুন
+                <Edit className="h-4 w-4" /> {isBN ? 'এই প্রোফাইল এডিট করুন' : 'Edit This Profile'}
               </button>
               <button
                 type="button"
                 onClick={() => setViewingTeacher(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                বন্ধ করুন
+                {isBN ? 'বন্ধ করুন' : 'Close'}
               </button>
             </div>
           </div>
@@ -937,17 +951,21 @@ export const TeacherManagement: React.FC = () => {
 
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               <Sparkles className="h-4 w-4" />
-              {editingTeacher ? 'শিক্ষকের তথ্য সম্পাদনা' : 'নতুন শিক্ষক / কর্মকর্তা অন্তর্ভুক্তি'}
+              {editingTeacher
+                ? (isBN ? 'শিক্ষকের তথ্য সম্পাদনা' : 'Edit Faculty Profile')
+                : (isBN ? 'নতুন শিক্ষক / কর্মকর্তা অন্তর্ভুক্তি' : 'Add New Faculty / Staff')}
             </div>
             <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
-              {editingTeacher ? `সম্পাদনা: ${editingTeacher.name}` : 'নতুন শিক্ষক / বিভাগীয় প্রধান / অধ্যক্ষ যোগ করুন'}
+              {editingTeacher
+                ? (isBN ? `সম্পাদনা: ${editingTeacher.name}` : `Edit: ${editingTeacher.name}`)
+                : (isBN ? 'নতুন শিক্ষক / বিভাগীয় প্রধান / অধ্যক্ষ যোগ করুন' : 'Add New Teacher / HOD / Principal')}
             </h3>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs">
               {/* Role Badges / Category Switches */}
               <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5 dark:border-indigo-950 dark:bg-indigo-950/20">
                 <span className="font-bold text-indigo-900 dark:text-indigo-300">
-                  বিশেষ পদমর্যাদা নির্ধারণ (Special Role Tagging):
+                  {isBN ? 'বিশেষ পদমর্যাদা নির্ধারণ (Special Role Tagging):' : 'Special Role Tagging:'}
                 </span>
                 <div className="mt-2.5 flex flex-wrap gap-4">
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -968,7 +986,7 @@ export const TeacherManagement: React.FC = () => {
                     />
                     <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                       <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
-                      🏛️ অধ্যক্ষ / উপাধ্যক্ষ (Principal / Vice Principal)
+                      {isBN ? '🏛️ অধ্যক্ষ / উপাধ্যক্ষ (Principal / Vice Principal)' : '🏛️ Principal / Vice Principal'}
                     </span>
                   </label>
 
@@ -981,7 +999,7 @@ export const TeacherManagement: React.FC = () => {
                     />
                     <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                       <Building className="h-3.5 w-3.5 text-indigo-500" />
-                      🏢 বিভাগীয় প্রধান (Head of Department / HOD)
+                      {isBN ? '🏢 বিভাগীয় প্রধান (Head of Department / HOD)' : '🏢 Head of Department (HOD)'}
                     </span>
                   </label>
                 </div>
@@ -990,7 +1008,7 @@ export const TeacherManagement: React.FC = () => {
               {/* 1. Profile Picture URL */}
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300">
-                  শিক্ষকের প্রোফাইল ছবির লিংক (Photo URL)
+                  {isBN ? 'শিক্ষকের প্রোফাইল ছবির লিংক (Photo URL)' : 'Profile Photo URL'}
                 </label>
                 <input
                   type="url"
@@ -1004,18 +1022,18 @@ export const TeacherManagement: React.FC = () => {
               {/* 2. Basic Info */}
               <div className="space-y-3">
                 <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  ১. প্রাথমিক পরিচিতি ও যোগাযোগ (Basic Identity)
+                  {isBN ? '১. প্রাথমিক পরিচিতি ও যোগাযোগ (Basic Identity)' : '1. Basic Identity & Contact'}
                 </h4>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      শিক্ষক/কর্মকর্তার পুরো নাম *
+                      {isBN ? 'শিক্ষক/কর্মকর্তার পুরো নাম *' : 'Full Name *'}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="যেমন: সঞ্জিত কুমার মিস্ত্রী / বাবুল কুমার ভট্টাচার্য্য"
+                      placeholder={isBN ? 'যেমন: সঞ্জিত কুমার মিস্ত্রী / বাবুল কুমার ভট্টাচার্য্য' : 'e.g. Dr. Rahman / John Doe'}
                       value={formData.name}
                       onChange={e => setFormData({ ...formData, name: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1024,12 +1042,12 @@ export const TeacherManagement: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      ইমেইল ঠিকানা (Email Address) *
+                      {isBN ? 'ইমেইল ঠিকানা (Email Address) *' : 'Email Address *'}
                     </label>
                     <input
                       type="email"
                       required
-                      placeholder="যেমন: b.babul1984@gmail.com"
+                      placeholder={isBN ? 'যেমন: b.babul1984@gmail.com' : 'e.g. teacher@campus.edu'}
                       value={formData.email}
                       onChange={e => setFormData({ ...formData, email: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1040,12 +1058,12 @@ export const TeacherManagement: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      মোবাইল নম্বর (Mobile Phone) *
+                      {isBN ? 'মোবাইল নম্বর (Mobile Phone) *' : 'Mobile Phone *'}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="যেমন: ০১৯১১২৮৩৪৪৪"
+                      placeholder={isBN ? 'যেমন: ০১৯১১২৮৩৪৪৪' : 'e.g. 017XXXXXXXX'}
                       value={formData.mobilePhone}
                       onChange={e => setFormData({ ...formData, mobilePhone: e.target.value, phone: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1054,14 +1072,14 @@ export const TeacherManagement: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      লগইন পাসওয়ার্ড (Portal Password)
+                      {isBN ? 'লগইন পাসওয়ার্ড (Portal Password)' : 'Portal Password'}
                     </label>
                     <input
                       type="password"
                       placeholder={
                         editingTeacher
-                          ? 'নতুন পাসওয়ার্ড দিতে চাইলে লিখুন (অপরিবর্তিত রাখতে খালি রাখুন)'
-                          : 'পাসওয়ার্ড লিখুন (ফাঁকা রাখলে ডিফল্ট teacher123 হবে)'
+                          ? (isBN ? 'নতুন পাসওয়ার্ড দিতে চাইলে লিখুন (অপরিবর্তিত রাখতে খালি রাখুন)' : 'Leave blank to keep existing password')
+                          : (isBN ? 'পাসওয়ার্ড লিখুন (ফাঁকা রাখলে ডিফল্ট teacher123 হবে)' : 'Leave blank for default: teacher123')
                       }
                       value={formData.password}
                       onChange={e => setFormData({ ...formData, password: e.target.value })}
@@ -1072,11 +1090,11 @@ export const TeacherManagement: React.FC = () => {
 
                 <div>
                   <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    অফিস ফোন (Telephone / Office Phone)
+                    {isBN ? 'অফিস ফোন (Telephone / Office Phone)' : 'Office Phone (Optional)'}
                   </label>
                   <input
                     type="text"
-                    placeholder="যেমন: ০২৪৭৯৯৫৪০৩৩"
+                    placeholder={isBN ? 'যেমন: ০২৪৭৯৯৫৪০৩৩' : 'e.g. 02479954033'}
                     value={formData.officePhone}
                     onChange={e => setFormData({ ...formData, officePhone: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1087,20 +1105,20 @@ export const TeacherManagement: React.FC = () => {
               {/* 3. Designation, Department, Faculty & Shift */}
               <div className="space-y-3 pt-2">
                 <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  ২. পদবি, বিভাগ ও শিফট (Designation & Department)
+                  {isBN ? '২. পদবি, বিভাগ ও শিফট (Designation & Department)' : '2. Designation, Department & Shift'}
                 </h4>
 
                 <div>
                   <div className="flex items-center justify-between">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      পদবি (Designation) *
+                      {isBN ? 'পদবি (Designation) *' : 'Designation *'}
                     </label>
-                    <span className="text-[10px] text-slate-400">নিচের পিল থেকে ক্লিক বা কাস্টম টাইপ করুন</span>
+                    <span className="text-[10px] text-slate-400">{isBN ? 'নিচের পিল থেকে ক্লিক বা কাস্টম টাইপ করুন' : 'Select a preset or type custom'}</span>
                   </div>
                   <input
                     type="text"
                     required
-                    placeholder="যেমন: চিফ ইনস্ট্রাক্টর ও বিভাগীয় প্রধান, নন-টেক (২য় শিফট) ও একাডেমিক ইনচার্জ"
+                    placeholder={isBN ? 'যেমন: চিফ ইনস্ট্রাক্টর ও বিভাগীয় প্রধান, নন-টেক (২য় শিফট) ও একাডেমিক ইনচার্জ' : 'e.g. Chief Instructor & Head of Department'}
                     value={formData.designation}
                     onChange={e => setFormData({ ...formData, designation: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1123,7 +1141,7 @@ export const TeacherManagement: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      অনুষদ (Faculty)
+                      {isBN ? 'অনুষদ (Faculty)' : 'Faculty'}
                     </label>
                     <select
                       value={formData.faculty}
@@ -1131,19 +1149,19 @@ export const TeacherManagement: React.FC = () => {
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
                       {FACULTY_LIST.map((f, i) => (
-                        <option key={i} value={f}>{f}</option>
+                        <option key={i} value={f}>{getFacultyLabel(f)}</option>
                       ))}
                     </select>
                   </div>
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      বিভাগ (Department / Section) *
+                      {isBN ? 'বিভাগ (Department / Section) *' : 'Department / Section *'}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="যেমন: নন-টেক (২য় শিফট) / কম্পিউটার সাইন্স"
+                      placeholder={isBN ? 'যেমন: নন-টেক (২য় শিফট) / কম্পিউটার সাইন্স' : 'e.g. Computer Science & Technology (1st Shift)'}
                       value={formData.department}
                       onChange={e => setFormData({ ...formData, department: e.target.value })}
                       list="departments-datalist"
@@ -1160,27 +1178,27 @@ export const TeacherManagement: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      একাডেমিক শিফট (Academic Shift)
+                      {isBN ? 'একাডেমিক শিফট (Academic Shift)' : 'Academic Shift'}
                     </label>
                     <select
                       value={formData.shift}
                       onChange={e => setFormData({ ...formData, shift: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
-                      <option value="">কোনটি নয় / সাধারণ</option>
-                      <option value="১ম শিফট">১ম শিফট</option>
-                      <option value="২য় শিফট">২য় শিফট</option>
-                      <option value="উভয় শিফট">উভয় শিফট</option>
+                      <option value="">{isBN ? 'কোনটি নয় / সাধারণ' : 'None / General'}</option>
+                      <option value="১ম শিফট">{isBN ? '১ম শিফট' : '1st Shift'}</option>
+                      <option value="২য় শিফট">{isBN ? '২য় শিফট' : '2nd Shift'}</option>
+                      <option value="উভয় শিফট">{isBN ? 'উভয় শিফট' : 'Both Shifts'}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      বিসিএস ব্যাচ (BCS Batch - if applicable)
+                      {isBN ? 'বিসিএস ব্যাচ (BCS Batch - if applicable)' : 'BCS Batch (Optional)'}
                     </label>
                     <input
                       type="text"
-                      placeholder="যেমন: ৩৮, ৪০, ৪১, ৪৩ (যদি থাকে)"
+                      placeholder={isBN ? 'যেমন: ৩৮, ৪০, ৪১, ৪৩ (যদি থাকে)' : 'e.g. 38, 40, 41, 43'}
                       value={formData.bcsBatch}
                       onChange={e => setFormData({ ...formData, bcsBatch: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1192,17 +1210,17 @@ export const TeacherManagement: React.FC = () => {
               {/* 4. Academic & Office Room Details */}
               <div className="space-y-3 pt-2">
                 <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  ৩. অফিস চেম্বার ও শিক্ষাগত তথ্য (Academic & Chamber)
+                  {isBN ? '৩. অফিস চেম্বার ও শিক্ষাগত তথ্য (Academic & Chamber)' : '3. Office & Academic Details'}
                 </h4>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      কক্ষ নম্বর / চেম্বার (Office Room)
+                      {isBN ? 'কক্ষ নম্বর / চেম্বার (Office Room)' : 'Office Room'}
                     </label>
                     <input
                       type="text"
-                      placeholder="যেমন: কক্ষ নং ২০৪ (একাডেমিক ভবন) / বিভাগীয় প্রধান কার্যালয়"
+                      placeholder={isBN ? 'যেমন: কক্ষ নং ২০৪ (একাডেমিক ভবন) / বিভাগীয় প্রধান কার্যালয়' : 'e.g. Room 204, Academic Building'}
                       value={formData.officeRoom}
                       onChange={e => setFormData({ ...formData, officeRoom: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1211,11 +1229,11 @@ export const TeacherManagement: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      অফিস সময় / সাক্ষাতের সময় (Office Hours)
+                      {isBN ? 'অফিস সময় / সাক্ষাতের সময় (Office Hours)' : 'Office Hours'}
                     </label>
                     <input
                       type="text"
-                      placeholder="রবিবার - বৃহস্পতিবার: ০৯:০০ AM - ০৩:০০ PM"
+                      placeholder={isBN ? 'রবিবার - বৃহস্পতিবার: ০৯:০০ AM - ০৩:০০ PM' : 'Sun - Thu: 09:00 AM - 03:00 PM'}
                       value={formData.officeHours}
                       onChange={e => setFormData({ ...formData, officeHours: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1226,11 +1244,11 @@ export const TeacherManagement: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      শিক্ষাগত যোগ্যতা (Qualification)
+                      {isBN ? 'শিক্ষাগত যোগ্যতা (Qualification)' : 'Qualification'}
                     </label>
                     <input
                       type="text"
-                      placeholder="যেমন: B.Sc. in Engineering / M.Sc. / B.A. (Honours), M.A. in English"
+                      placeholder={isBN ? 'যেমন: B.Sc. in Engineering / M.Sc. / B.A. (Honours), M.A. in English' : 'e.g. B.Sc. in Engineering / M.Sc.'}
                       value={formData.qualification}
                       onChange={e => setFormData({ ...formData, qualification: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1239,7 +1257,7 @@ export const TeacherManagement: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      অভিজ্ঞতা বছর (Experience in Years)
+                      {isBN ? 'অভিজ্ঞতা বছর (Experience in Years)' : 'Experience (Years)'}
                     </label>
                     <input
                       type="number"
@@ -1254,11 +1272,11 @@ export const TeacherManagement: React.FC = () => {
 
                 <div>
                   <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    পাঠদানকৃত বিষয়সমূহ (Assigned Courses / Subjects - কমা দিয়ে লিখুন)
+                    {isBN ? 'পাঠদানকৃত বিষয়সমূহ (Assigned Courses / Subjects - কমা দিয়ে লিখুন)' : 'Assigned Subjects (comma separated)'}
                   </label>
                   <input
                     type="text"
-                    placeholder="যেমন: Communicative English, Database Management, Technical English"
+                    placeholder={isBN ? 'যেমন: Communicative English, Database Management, Technical English' : 'e.g. Communicative English, Database Management'}
                     value={formData.subjectsStr}
                     onChange={e => setFormData({ ...formData, subjectsStr: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1267,11 +1285,11 @@ export const TeacherManagement: React.FC = () => {
 
                 <div>
                   <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    জীবনবৃত্তান্ত ও দায়িত্বসমূহ (Biography & Remarks)
+                    {isBN ? 'জীবনবৃত্তান্ত ও দায়িত্বসমূহ (Biography & Remarks)' : 'Biography & Remarks'}
                   </label>
                   <textarea
                     rows={3}
-                    placeholder="শিক্ষকের অ্যাকাডেমিক দায়িত্ব, দায়িত্বপ্রাপ্ত শিফট ও অন্যান্য বর্ণনা..."
+                    placeholder={isBN ? 'শিক্ষকের অ্যাকাডেমিক দায়িত্ব, দায়িত্বপ্রাপ্ত শিফট ও অন্যান্য বর্ণনা...' : 'Describe academic responsibilities, assigned shift, and remarks...'}
                     value={formData.biography}
                     onChange={e => setFormData({ ...formData, biography: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1286,14 +1304,16 @@ export const TeacherManagement: React.FC = () => {
                   onClick={() => setIsModalOpen(false)}
                   className="w-1/3 rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  বাতিল
+                  {isBN ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   className="w-2/3 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-700 transition-all flex items-center justify-center gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {editingTeacher ? 'তথ্য সংরক্ষণ করুন (Save Updates)' : 'শিক্ষক সংরক্ষণ করুন (Add Faculty)'}
+                  {editingTeacher
+                    ? (isBN ? 'তথ্য সংরক্ষণ করুন (Save Updates)' : 'Save Updates')
+                    : (isBN ? 'শিক্ষক সংরক্ষণ করুন (Add Faculty)' : 'Add Faculty')}
                 </button>
               </div>
             </form>
@@ -1308,10 +1328,14 @@ export const TeacherManagement: React.FC = () => {
               <Trash2 className="h-6 w-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              শিক্ষক প্রোফাইল মুছে ফেলতে চান?
+              {isBN ? 'শিক্ষক প্রোফাইল মুছে ফেলতে চান?' : 'Delete Faculty Profile?'}
             </h3>
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              আপনি কি নিশ্চিত যে <strong>"{teacherToDelete.name}"</strong> ({teacherToDelete.designation}) এর শিক্ষক প্রোফাইল ও লগইন অ্যাক্সেস সেন্ট্রাল ডাটাবেজ থেকে মুছে ফেলতে চান?
+              {isBN ? (
+                <>আপনি কি নিশ্চিত যে <strong>"{teacherToDelete.name}"</strong> ({teacherToDelete.designation}) এর শিক্ষক প্রোফাইল ও লগইন অ্যাক্সেস সেন্ট্রাল ডাটাবেজ থেকে মুছে ফেলতে চান?</>
+              ) : (
+                <>Are you sure you want to permanently remove <strong>"{teacherToDelete.name}"</strong> ({teacherToDelete.designation}) and revoke login access from the central database?</>
+              )}
             </p>
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
@@ -1319,7 +1343,7 @@ export const TeacherManagement: React.FC = () => {
                 onClick={() => setTeacherToDelete(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                বাতিল করুন
+                {isBN ? 'বাতিল করুন' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -1329,7 +1353,7 @@ export const TeacherManagement: React.FC = () => {
                 }}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 shadow-md shadow-rose-600/20"
               >
-                হ্যাঁ, ডাটাবেজ থেকে মুছে ফেলুন
+                {isBN ? 'হ্যাঁ, ডাটাবেজ থেকে মুছে ফেলুন' : 'Yes, Delete Profile'}
               </button>
             </div>
           </div>

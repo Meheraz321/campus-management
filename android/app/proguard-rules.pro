@@ -19,3 +19,10 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+-keepclassmembers class com.educampus.portal.MainActivity$NativeAuthBridge {
+   @android.webkit.JavascriptInterface <methods>;
+   public *;
+}
+-keepattributes *Annotation*,JavascriptInterface
+
