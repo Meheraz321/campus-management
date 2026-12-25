@@ -5,6 +5,7 @@ import { PublicFacultyDirectory } from '../common/PublicFacultyDirectory';
 import { BtebNoticeBoard } from '../common/BtebNoticeBoard';
 import { OnlineResultPortal } from '../common/OnlineResultPortal';
 import { auth, googleAuthProvider } from '../../lib/firebase.ts';
+import { isNativeApp } from '../../lib/nativeAndroid';
 import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import {
   GraduationCap,
@@ -64,12 +65,74 @@ export const AuthScreen: React.FC = () => {
     selectedRoleRef.current = selectedRole;
   }, [selectedRole]);
 
+  const languageRef = useRef(language);
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
   const [authMode, setAuthMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [showPassword, setShowPassword] = useState(false);
   const [showPublicDirectory, setShowPublicDirectory] = useState(false);
   const [showPublicResults, setShowPublicResults] = useState(false);
   const [showPublicNotices, setShowPublicNotices] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string; userObj?: any; openInNewTabUrl?: string } | null>(null);
+
+  const formatGoogleAuthError = (err: any): { message: string; openInNewTabUrl?: string } => {
+    const code = typeof err?.code === 'string' ? err.code : '';
+    const isBn = languageRef.current === 'BN';
+    const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return {
+        message: isBn
+          ? 'গুগল সাইন-ইন উইন্ডোটি বন্ধ করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Google Sign-In popup was closed before completing sign-in. Please try again.'
+      };
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return {
+        message: isBn
+          ? `এই ডোমেইন (${currentHost || 'unknown'}) গুগল সাইন-ইনের জন্য Firebase-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ এই ডোমেইনটি যোগ করুন।`
+          : `This domain (${currentHost || 'unknown'}) is not authorized for Google Sign-In. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+      };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        message: isBn
+          ? 'Firebase Console-এ Google Sign-In চালু (Enable) করা নেই। Authentication → Sign-in method থেকে Google চালু করুন।'
+          : 'Google Sign-In is disabled in Firebase Console. Enable Google under Authentication → Sign-in method.'
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return {
+        message: isBn
+          ? 'ইন্টারনেট বা Firebase সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+          : 'Network error while connecting to Google/Firebase. Please check your internet connection and try again.'
+      };
+    }
+    if (code === 'auth/web-storage-unsupported') {
+      return {
+        message: isBn
+          ? 'আপনার ব্রাউজার বা অ্যাপ স্টোরেজ সাপোর্ট করছে না, তাই গুগল রিডাইরেক্ট সাইন-ইন সম্ভব নয়। ইমেইল/রোল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+          : 'Browser storage is blocked or unsupported for Google redirect sign-in. Please sign in with your email/roll and password.'
+      };
+    }
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      return {
+        message: isBn
+          ? 'ব্রাউজার গুগল সাইন-ইন পপ-আপ ব্লক করেছে। অনুগ্রহ করে অ্যাড্রেস বার থেকে এই সাইটের জন্য পপ-আপ অনুমতি দিন, নতুন ট্যাবে খুলুন, অথবা ইমেইল/রোল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+          : 'Your browser blocked the Google Sign-In popup. Allow pop-ups for this site, open in a new tab, or sign in with your email and password.',
+        openInNewTabUrl: typeof window !== 'undefined' ? window.location.href : undefined
+      };
+    }
+
+    const detail = err?.message || code || '';
+    return {
+      message: isBn
+        ? `গুগল সাইন-ইন সম্পন্ন করা যায়নি${detail ? `: ${detail}` : '।'}`
+        : detail || 'Google Sign-In could not be completed.'
+    };
+  };
 
   const completeFirebaseUserLogin = async (firebaseUser: {
     getIdToken: () => Promise<string>;
@@ -100,12 +163,11 @@ export const AuthScreen: React.FC = () => {
       .catch((err: any) => {
         if (!active) return;
         console.warn('Google redirect sign-in notice:', err?.code || err?.message);
+        const formatted = formatGoogleAuthError(err);
         setFeedback({
           type: 'error',
-          message:
-            language === 'BN'
-              ? 'গুগল সাইন-ইন সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
-              : 'Google Sign-In could not be completed. Please try again.'
+          message: formatted.message,
+          openInNewTabUrl: formatted.openInNewTabUrl
         });
       })
       .finally(() => {
@@ -118,6 +180,20 @@ export const AuthScreen: React.FC = () => {
 
   const handleGoogleSignIn = async () => {
     setFeedback(null);
+
+    // Google blocks OAuth inside raw Android/Capacitor WebViews (403 disallowed_useragent)
+    if (isNativeApp()) {
+      setFeedback({
+        type: 'error',
+        message:
+          languageRef.current === 'BN'
+            ? 'নিরাপত্তা নীতির কারণে Google সরাসরি Android APK WebView-এর ভেতরে Google Sign-In ব্লক করে। অনুগ্রহ করে ইমেইল/রোল ও পাসওয়ার্ড দিয়ে লগইন করুন, অথবা ব্রাউজারে ওয়েবসাইটটি খুলে Google Sign-In ব্যবহার করুন।'
+            : 'Google blocks OAuth sign-in inside embedded Android WebViews (disallowed_useragent). Please sign in using your email/roll and password, or open the web portal in Chrome for Google Sign-In.',
+        openInNewTabUrl: 'https://campus-management-flax.vercel.app'
+      });
+      return;
+    }
+
     try {
       setIsGoogleLoading(true);
       const result = await signInWithPopup(auth, googleAuthProvider);
@@ -126,7 +202,7 @@ export const AuthScreen: React.FC = () => {
       }
     } catch (err: any) {
       const code = err?.code || '';
-      if (code === 'auth/popup-blocked') {
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
         if (!isInIframe) {
           try {
@@ -134,42 +210,23 @@ export const AuthScreen: React.FC = () => {
             return;
           } catch (redirectErr: any) {
             console.warn('Google redirect fallback failed:', redirectErr?.code || redirectErr?.message);
+            const formatted = formatGoogleAuthError(redirectErr);
+            setFeedback({
+              type: 'error',
+              message: formatted.message,
+              openInNewTabUrl: formatted.openInNewTabUrl
+            });
+            return;
           }
         }
-        setFeedback({
-          type: 'error',
-          message:
-            language === 'BN'
-              ? 'ব্রাউজার গুগল সাইন-ইন পপ-আপ ব্লক করেছে। অনুগ্রহ করে অ্যাড্রেস বার থেকে এই সাইটের জন্য পপ-আপ অনুমতি দিন, নতুন ট্যাবে খুলুন, অথবা ইমেইল/রোল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
-              : 'Your browser blocked the Google Sign-In popup. Allow pop-ups for this site in your browser bar, open in a new tab, or sign in with your email and password.',
-          openInNewTabUrl: typeof window !== 'undefined' ? window.location.href : undefined
-        });
-      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setFeedback({
-          type: 'error',
-          message:
-            language === 'BN'
-              ? 'গুগল সাইন-ইন উইন্ডোটি বন্ধ করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
-              : 'Google Sign-In popup was closed before completing sign-in. Please try again.'
-        });
-      } else if (code === 'auth/unauthorized-domain') {
-        setFeedback({
-          type: 'error',
-          message:
-            language === 'BN'
-              ? 'এই ডোমেইনটি গুগল সাইন-ইনের জন্য অনুমোদিত নয়।'
-              : 'This domain is not authorized for Google Sign-In.'
-        });
-      } else {
-        console.warn('Google sign-in failed:', code || err?.message || err);
-        setFeedback({
-          type: 'error',
-          message:
-            language === 'BN'
-              ? 'গুগল সাইন-ইন সম্পন্ন করা যায়নি।'
-              : err?.message || 'Google Sign-In could not be completed.'
-        });
       }
+      console.warn('Google sign-in failed:', code || err?.message || err);
+      const formatted = formatGoogleAuthError(err);
+      setFeedback({
+        type: 'error',
+        message: formatted.message,
+        openInNewTabUrl: formatted.openInNewTabUrl
+      });
     } finally {
       setIsGoogleLoading(false);
     }
@@ -857,7 +914,15 @@ export const AuthScreen: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-800/80 hover:bg-rose-700 text-white text-xs font-semibold transition"
                   >
                     <Globe className="h-3.5 w-3.5" />
-                    <span>{isBN ? 'নতুন ট্যাবে খুলে গুগল লগইন করুন' : 'Open in New Tab for Google Sign-In'}</span>
+                    <span>
+                      {isNativeApp()
+                        ? isBN
+                          ? 'Chrome ব্রাউজারে ওয়েব পোর্টাল খুলুন'
+                          : 'Open Web Portal in Chrome'
+                        : isBN
+                        ? 'নতুন ট্যাবে খুলে গুগল লগইন করুন'
+                        : 'Open in New Tab for Google Sign-In'}
+                    </span>
                   </a>
                 </div>
               )}

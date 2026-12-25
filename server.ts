@@ -1247,7 +1247,12 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
     try {
       decoded = await adminAuth.verifyIdToken(idToken);
     } catch (err: any) {
-      return res.status(401).json({ error: 'Invalid or expired Google sign-in token' });
+      console.error('[Auth/Google] Token verification failed:', err?.message || err);
+      return res.status(401).json({
+        error: err?.message
+          ? `Invalid or expired Google sign-in token: ${err.message}`
+          : 'Invalid or expired Google sign-in token',
+      });
     }
 
     const email = (decoded.email || '').toLowerCase();

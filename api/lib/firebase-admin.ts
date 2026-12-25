@@ -11,9 +11,12 @@ function base64UrlDecode(input: string): Buffer {
   return Buffer.from(padded, 'base64');
 }
 
-async function getGoogleCerts(): Promise<Record<string, string>> {
+const DEFAULT_FIREBASE_PROJECT_ID = 'calcium-star-96shk';
+const CLOCK_SKEW_TOLERANCE_SECONDS = 60;
+
+async function getGoogleCerts(forceRefresh = false): Promise<Record<string, string>> {
   const now = Date.now();
-  if (cachedCerts && cachedCerts.expiresAt > now) {
+  if (!forceRefresh && cachedCerts && cachedCerts.expiresAt > now) {
     return cachedCerts.certs;
   }
 
@@ -67,28 +70,33 @@ export async function verifyGoogleIdToken(idToken: string): Promise<{
   }
 
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (typeof payload.exp === 'number' && payload.exp <= nowSeconds) {
+  if (typeof payload.exp === 'number' && payload.exp + CLOCK_SKEW_TOLERANCE_SECONDS <= nowSeconds) {
     throw new Error('Token expired');
   }
 
   const expectedProjectId =
     process.env.FIREBASE_PROJECT_ID ||
     process.env.GOOGLE_CLOUD_PROJECT ||
-    process.env.VITE_FIREBASE_PROJECT_ID;
+    process.env.VITE_FIREBASE_PROJECT_ID ||
+    DEFAULT_FIREBASE_PROJECT_ID;
 
-  if (expectedProjectId) {
-    if (payload.aud !== expectedProjectId) {
-      throw new Error('Invalid audience');
-    }
-    if (payload.iss !== `https://securetoken.google.com/${expectedProjectId}`) {
-      throw new Error('Invalid issuer');
-    }
+  if (payload.aud !== expectedProjectId) {
+    throw new Error(`Invalid audience (expected ${expectedProjectId}, got ${payload.aud || 'none'})`);
+  }
+  const expectedIssuer = `https://securetoken.google.com/${expectedProjectId}`;
+  if (payload.iss !== expectedIssuer) {
+    throw new Error(`Invalid issuer (expected ${expectedIssuer}, got ${payload.iss || 'none'})`);
   }
 
-  const certs = await getGoogleCerts();
-  const cert = certs[header.kid];
+  let certs = await getGoogleCerts(false);
+  let cert = certs[header.kid];
   if (!cert) {
-    throw new Error('Matching public key not found');
+    // Key rotation may have occurred; force-refresh Google certs once and retry.
+    certs = await getGoogleCerts(true);
+    cert = certs[header.kid];
+  }
+  if (!cert) {
+    throw new Error(`Matching public key not found for kid ${header.kid}`);
   }
 
   const signingInput = `${headerB64}.${payloadB64}`;

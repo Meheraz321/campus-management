@@ -10,7 +10,7 @@ import {
     setSessionCookie,
     clearSessionCookie,
 } from './db/auth.js';
-// import { adminAuth } from './lib/firebase-admin.js';
+import { verifyGoogleIdToken } from './lib/firebase-admin.js';
 import { STATIC_FACULTY_MEMBERS, STATIC_FACULTY_TEACHERS, StaticFacultyEntry } from './staticFaculty.js';
 import {
     getAllUsers,
@@ -184,11 +184,6 @@ export async function syncStaticFacultyToDatabase(force = false): Promise<number
         console.log(`[Faculty Sync] Synced/repaired ${syncedCount} static faculty members.`);
     }
     return syncedCount;
-}
-
-async function getGoogleTokenVerifier() {
-    const mod = await import('./lib/firebase-admin.js');
-    return mod.verifyGoogleIdToken;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -1318,10 +1313,14 @@ app.post('/api/auth/google', async (req: AuthenticatedRequest, res) => {
 
         let decoded: { uid: string; email?: string; name?: string; picture?: string };
         try {
-            const verifyGoogleIdToken = await getGoogleTokenVerifier();
             decoded = await verifyGoogleIdToken(idToken);
-        } catch {
-            return res.status(401).json({ error: 'Invalid or expired Google sign-in token' });
+        } catch (err: any) {
+            console.error('[Auth/Google] Token verification failed:', err?.message || err);
+            return res.status(401).json({
+                error: err?.message
+                    ? `Invalid or expired Google sign-in token: ${err.message}`
+                    : 'Invalid or expired Google sign-in token',
+            });
         }
 
         const email = (decoded.email || '').toLowerCase();
