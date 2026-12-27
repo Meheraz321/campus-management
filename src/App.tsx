@@ -33,6 +33,7 @@ import { PrincipalDashboard } from './components/principal/PrincipalDashboard';
 // Teacher Views
 import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { AttendanceMarker } from './components/teacher/AttendanceMarker';
+import { TeacherClassAllocation } from './components/teacher/TeacherClassAllocation';
 import { AssignmentManager } from './components/teacher/AssignmentManager';
 import { StudyMaterialUploader } from './components/teacher/StudyMaterialUploader';
 import { ResultPublisher } from './components/teacher/ResultPublisher';
@@ -164,6 +165,31 @@ const NativeAndroidController: React.FC = () => {
   }, [theme]);
 
   useEffect(() => {
+    const DEFAULT_TITLE = 'SGPI Portal – Shariatpur Government Polytechnic Institute';
+    if (!isAuthenticated) {
+      document.title = DEFAULT_TITLE;
+      return;
+    }
+    const TAB_TITLES: Record<string, string> = {
+      notices: 'Notices & Events',
+      notices_admin: 'Notices & Events',
+      bteb_notices: 'BTEB Live Notice Board',
+      results: 'Exam & Result Suite',
+      results_student: 'My Results',
+      online_results: 'Online Result Check',
+      class_allocations: 'Teacher Class Allocation',
+      attendance_admin: 'Date-wise Attendance',
+      attendance_teacher: 'Date-wise Attendance',
+      attendance_student: 'My Attendance',
+      faculty_directory: 'Faculty Directory',
+      syllabus_bteb: 'BTEB Syllabus & Subjects',
+      profile: 'Profile',
+    };
+    const section = TAB_TITLES[activeTab];
+    document.title = section ? `${section} – SGPI Portal` : DEFAULT_TITLE;
+  }, [isAuthenticated, activeTab]);
+
+  useEffect(() => {
     const cleanup = registerAndroidBackButton(() => {
       if (isSearchOpen) {
         setIsSearchOpen(false);
@@ -292,7 +318,28 @@ const MainLayout: React.FC = () => {
       case 'academics_admin':
         return <AcademicManagement />;
       case 'attendance_admin':
-        return <AttendanceMarker />;
+        return role === 'STUDENT' ? <StudentAttendance /> : <AttendanceMarker />;
+      case 'class_allocations':
+      case 'class_allocation':
+      case 'teacher_assignments':
+        if (role === 'STUDENT') {
+          return (
+            <div className="mx-auto max-w-xl p-8 text-center space-y-4 rounded-3xl border border-rose-200 bg-rose-50/50 dark:border-rose-900/50 dark:bg-rose-950/20 my-12 shadow-xl">
+              <Shield className="h-12 w-12 text-rose-500 mx-auto" />
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Faculty & Admin Access Only</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Teacher Class Allocation is available to Admin, Principal, HOD, and Teacher accounts.
+              </p>
+              <button
+                onClick={() => setActiveTab('dashboard')}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/30"
+              >
+                Return to Dashboard
+              </button>
+            </div>
+          );
+        }
+        return <TeacherClassAllocation />;
       case 'notices':
       case 'notices_admin':
         return <NoticeEventManagement />;
@@ -311,7 +358,7 @@ const MainLayout: React.FC = () => {
       case 'dashboard_teacher':
         return <TeacherDashboard />;
       case 'attendance_teacher':
-        return <AttendanceMarker />;
+        return role === 'STUDENT' ? <StudentAttendance /> : <AttendanceMarker />;
       case 'assignments_teacher':
         return <AssignmentManager />;
       case 'materials_teacher':

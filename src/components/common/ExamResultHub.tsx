@@ -653,7 +653,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
   ];
 
   const handleExportTabulationCsv = () => {
-    const headers = ['Merit', 'Roll', 'Student Name', ...tabulationData.subjectCols.map(c => `${c.code} (${c.name})`), 'Total Marks', 'SGPA', 'Status'];
+    const headers = ['Merit', 'Roll', 'Student Name', ...tabulationData.subjectCols.map(c => `${c.code} (${c.name})`), 'Total Marks', 'CGPA', 'Status'];
     const rows = tabulationData.rows.map(r => [
       r.rank,
       r.roll,
@@ -670,7 +670,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
   };
 
   const handleExportMeritCsv = () => {
-    const headers = ['Rank', 'Roll', 'Student Name', 'Department', 'Total Marks', 'SGPA', 'Status'];
+    const headers = ['Rank', 'Roll', 'Student Name', 'Department', 'Total Marks', 'CGPA', 'Status'];
     const rows = tabulationData.rows.map(r => [r.rank, r.roll, r.name, r.dept, r.totalMarks.toFixed(0), r.gpa.toFixed(2), r.status]);
     exportCsvFile(`MeritList_${selectedSemester.replace(/\s+/g, '')}.csv`, headers, rows);
   };
@@ -706,7 +706,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
             </div>
             <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5">
               <div className="text-lg font-extrabold text-amber-300">{meritStats.highestGpa}</div>
-              <div className="text-[10px] text-slate-300/80">{isBN ? 'সর্বোচ্চ GPA' : 'Top SGPA'}</div>
+              <div className="text-[10px] text-slate-300/80">{isBN ? 'সর্বোচ্চ CGPA' : 'Top CGPA'}</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5">
               <div className="text-lg font-extrabold text-indigo-300">{assessmentBatches.length}</div>
@@ -1173,7 +1173,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
 
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="rounded-2xl bg-gradient-to-br from-teal-600 to-indigo-700 px-5 py-2.5 text-center text-white shadow-lg">
-                    <div className="text-[9px] uppercase font-bold opacity-80">SGPA</div>
+                    <div className="text-[9px] uppercase font-bold opacity-80">CGPA</div>
                     <div className="text-2xl font-extrabold leading-none">{selectedGradeRow.gpa.toFixed(2)}</div>
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -1336,7 +1336,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
                     </th>
                   ))}
                   <th className="px-2.5 py-2.5 text-center">Total</th>
-                  <th className="px-2.5 py-2.5 text-center">SGPA</th>
+                  <th className="px-2.5 py-2.5 text-center">CGPA</th>
                   <th className="px-3 py-2.5 text-center">Status</th>
                 </tr>
               </thead>
@@ -1419,7 +1419,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
                     <p className="text-xs text-slate-500 font-mono">Roll: {r.roll}</p>
                     <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 dark:border-slate-700/70 pt-3">
                       <div>
-                        <span className="text-[10px] text-slate-500 block">SGPA</span>
+                        <span className="text-[10px] text-slate-500 block">CGPA</span>
                         <span className="text-xl font-extrabold text-teal-600 dark:text-teal-400">{r.gpa.toFixed(2)}</span>
                       </div>
                       <div className="text-right">
@@ -1477,7 +1477,7 @@ export const ExamResultHub: React.FC<ExamResultHubProps> = ({
                     <th className="px-3 py-2.5 text-left">Roll</th>
                     <th className="px-3 py-2.5 text-left">Student Name</th>
                     <th className="px-3 py-2.5 text-center">Total Marks</th>
-                    <th className="px-3 py-2.5 text-center">SGPA</th>
+                    <th className="px-3 py-2.5 text-center">CGPA</th>
                     <th className="px-3 py-2.5 text-center rounded-r-xl">Status</th>
                   </tr>
                 </thead>

@@ -967,21 +967,35 @@ export async function saveAttendanceRecords(records: any[]) {
   if (!Array.isArray(records) || records.length === 0) return [];
   const normalized = records.map((r) => ({
     id: asString(r.id),
+    ...(r.attendanceKey ? { attendanceKey: asString(r.attendanceKey) } : {}),
     studentId: asString(r.studentId),
     studentName: asString(r.studentName),
     rollNumber: asString(r.rollNumber),
     subjectCode: asString(r.subjectCode),
+    ...(r.subjectKey ? { subjectKey: asString(r.subjectKey) } : {}),
+    subjectName: r.subjectName ? asString(r.subjectName) : '',
+    department: r.department ? asString(r.department) : '',
+    departmentCode: r.departmentCode ? asString(r.departmentCode) : '',
+    semester: r.semester ? asString(r.semester) : '',
+    ...(typeof r.semesterNumber === 'number' ? { semesterNumber: r.semesterNumber } : {}),
+    section: r.section ? asString(r.section) : '',
+    ...(r.shift ? { shift: asString(r.shift) } : {}),
+    ...(r.allocationId ? { allocationId: asString(r.allocationId) } : {}),
     date: asString(r.date),
     status: asString(r.status || 'PRESENT'),
     markedByTeacherId: r.markedByTeacherId ?? '',
+    markedByTeacherName: r.markedByTeacherName ? asString(r.markedByTeacherName) : '',
+    ...(r.createdAt ? { createdAt: asString(r.createdAt) } : {}),
+    ...(r.updatedAt ? { updatedAt: asString(r.updatedAt) } : {}),
   }));
 
   const mongo = await getMongoDb();
   if (mongo) {
     for (const rec of normalized) {
+      const filter = rec.attendanceKey ? { attendanceKey: rec.attendanceKey } : { id: rec.id };
       await mongo
         .collection('attendance_records')
-        .updateOne({ id: rec.id }, { $set: rec }, { upsert: true });
+        .updateOne(filter, { $set: rec }, { upsert: true });
     }
     return normalized;
   }
@@ -989,12 +1003,22 @@ export async function saveAttendanceRecords(records: any[]) {
   return withTransientRetry(async () => {
     const saved: any[] = [];
     for (const rec of normalized) {
+      const sqlRec = {
+        id: rec.id,
+        studentId: rec.studentId,
+        studentName: rec.studentName,
+        rollNumber: rec.rollNumber,
+        subjectCode: rec.subjectCode,
+        date: rec.date,
+        status: rec.status,
+        markedByTeacherId: rec.markedByTeacherId,
+      };
       const inserted = await db
         .insert(attendanceRecords)
-        .values(rec)
-        .onConflictDoUpdate({ target: attendanceRecords.id, set: rec })
+        .values(sqlRec)
+        .onConflictDoUpdate({ target: attendanceRecords.id, set: sqlRec })
         .returning();
-      if (inserted[0]) saved.push(inserted[0]);
+      if (inserted[0]) saved.push({ ...rec, ...inserted[0] });
     }
     return saved;
   });

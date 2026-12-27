@@ -302,7 +302,7 @@ export const OnlineResultPortal: React.FC<OnlineResultPortalProps> = ({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
                       <div className="flex items-center gap-3.5">
                         <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-teal-600 to-indigo-600 text-white shadow-lg shrink-0">
-                          <span className="text-[9px] font-bold uppercase opacity-80">SGPA</span>
+                          <span className="text-[9px] font-bold uppercase opacity-80">CGPA</span>
                           <span className="text-lg font-extrabold leading-none">{Number(res.gpa || 0).toFixed(2)}</span>
                         </div>
                         <div>

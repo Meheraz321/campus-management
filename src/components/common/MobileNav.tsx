@@ -62,6 +62,15 @@ export const MobileNav: React.FC = () => {
 
   const fullDrawerNav = [
     { id: 'dashboard', label: isBN ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview' },
+    ...(role !== 'STUDENT'
+      ? [
+          { id: 'class_allocations', label: isBN ? 'শিক্ষক ক্লাস বণ্টন' : 'Class Allocation' },
+          {
+            id: role === 'TEACHER' ? 'attendance_teacher' : 'attendance_admin',
+            label: isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance',
+          },
+        ]
+      : []),
     { id: 'profile', label: isBN ? 'আমার প্রোফাইল' : 'My Registered Profile' },
     { id: 'directory', label: isBN ? 'ক্যাম্পাস ডিরেক্টরি' : 'Campus Directory' },
     { id: 'chat', label: isBN ? 'চ্যাট ও বার্তা' : 'Chat & Messages' },

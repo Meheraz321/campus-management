@@ -7,14 +7,14 @@ import {
   BookOpen,
   CheckCircle2,
   DollarSign,
-  Bell,
   FileCheck2,
   ArrowUpRight,
   TrendingUp,
   ShieldCheck,
   ShieldAlert,
   Clock,
-  Database
+  Database,
+  ClipboardCheck
 } from 'lucide-react';
 import {
   BarChart,
@@ -37,6 +37,7 @@ export const AdminDashboard: React.FC = () => {
     subjects,
     fees,
     leaveRequests,
+    attendanceRecords,
     systemLogs,
     principalUser,
     setActiveTab,
@@ -46,11 +47,23 @@ export const AdminDashboard: React.FC = () => {
 
   const isBN = language === 'BN';
   const pendingLeaves = leaveRequests.filter(l => l.status === 'PENDING').length;
-  const paidFeesCount = fees.filter(f => f.status === 'PAID').length;
   const totalFeesAmount = fees.reduce((sum, f) => sum + f.amount, 0);
   const paidAmount = fees
     .filter(f => f.status === 'PAID')
     .reduce((sum, f) => sum + f.amount, 0);
+
+  const hasAttendanceData = (attendanceRecords || []).length > 0;
+  const campusAttendanceAvg = hasAttendanceData
+    ? Number(
+        (
+          ((attendanceRecords || []).filter(
+            (r) => r.status === 'PRESENT' || r.status === 'LATE'
+          ).length /
+            attendanceRecords.length) *
+          100
+        ).toFixed(1)
+      )
+    : null;
 
   // Dynamic Chart Data based on current registered departments & students
   const departmentAttendanceData = departments.map(d => {
@@ -105,11 +118,20 @@ export const AdminDashboard: React.FC = () => {
               {isBN ? 'নিবন্ধিত ডাটাবেস ও এক্সপোর্ট' : 'Registered DB & Exports'}
             </button>
             <button
-              onClick={() => setActiveTab('push_notif')}
+              type="button"
+              onClick={() => setActiveTab('class_allocations')}
+              className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white font-semibold px-3.5 py-2 text-xs backdrop-blur-md transition-colors cursor-pointer"
+            >
+              <ClipboardCheck className="h-4 w-4 text-cyan-300" />
+              {isBN ? 'ক্লাস বণ্টন' : 'Class Allocation'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('attendance_admin')}
               className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
-              <Bell className="h-4 w-4 text-indigo-600" />
-              {isBN ? 'জরুরি নোটিফিকেশন পাঠান' : 'Broadcast Alert'}
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              {isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance'}
             </button>
             <button
               onClick={() => setActiveTab('students')}
@@ -171,7 +193,10 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Attendance Avg */}
-        <div className="edu-card-hover rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div
+          onClick={() => setActiveTab('attendance_admin')}
+          className="edu-card-hover cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm hover:border-amber-400/60 dark:border-slate-800 dark:bg-slate-900"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {isBN ? 'গড় উপস্থিতি' : 'Campus Attendance'}
@@ -181,13 +206,21 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900 dark:text-white">92.8%</span>
+            <span className="text-2xl font-bold text-slate-900 dark:text-white">
+              {campusAttendanceAvg !== null ? `${campusAttendanceAvg}%` : '—'}
+            </span>
             <span className="text-[10px] font-semibold text-amber-600">
-              {isBN ? 'সন্তোষজনক' : 'Optimal'}
+              {campusAttendanceAvg !== null
+                ? isBN
+                  ? `${attendanceRecords.length}টি রেকর্ড`
+                  : `${attendanceRecords.length} Logs`
+                : isBN
+                  ? 'হাজিরা নেই'
+                  : 'No Logs Yet'}
             </span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">
-            {isBN ? 'দৈনিক গড় হাজিরার হার' : 'Average daily log rate'}
+          <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+            {isBN ? 'তারিখভিত্তিক হাজিরা দেখুন →' : 'Open attendance register →'}
           </div>
         </div>
 

@@ -58,7 +58,13 @@ export const StudentDashboard: React.FC = () => {
     asg => !(submissions || []).some(s => s.assignmentId === asg.id && matchesStudent(s, currentStudent))
   ).length;
 
-  const myAttendanceLogs = (attendanceRecords || []).filter(rec => matchesStudent(rec, currentStudent));
+  const myAttendanceLogs = (attendanceRecords || []).filter(rec => {
+    if (!matchesStudent(rec, currentStudent)) return false;
+    const recDept = rec.departmentCode || rec.department;
+    if (recDept && !matchesDepartment(recDept, currentStudent.department)) return false;
+    if (rec.semester && !matchesSemester(rec.semester, currentStudent.semester)) return false;
+    return true;
+  });
   const hasAttendanceMarked = myAttendanceLogs.length > 0;
   const liveAttendancePct = hasAttendanceMarked
     ? computeAttendancePercentage(myAttendanceLogs)

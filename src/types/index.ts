@@ -162,13 +162,80 @@ export interface ExamScheduleItem {
 
 export interface AttendanceRecord {
   id: string;
+  attendanceKey?: string;
   studentId: string;
   studentName: string;
   rollNumber: string;
   subjectCode: string;
+  subjectKey?: string;
+  subjectName?: string;
+  department?: string;
+  departmentCode?: string;
+  semester?: string;
+  semesterNumber?: number | null;
+  section?: string;
+  shift?: string;
+  allocationId?: string;
   date: string;
   status: 'PRESENT' | 'ABSENT' | 'LATE';
   markedByTeacherId: string;
+  markedByTeacherName?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AttendanceDateSummary {
+  date: string;
+  present: number;
+  absent: number;
+  late: number;
+  total: number;
+  percentage: number;
+  markedByTeacherName: string;
+  updatedAt: string;
+}
+
+export interface AttendanceSaveResult {
+  records: AttendanceRecord[];
+  total: number;
+  createdCount: number;
+  updatedCount: number;
+}
+
+export interface TeacherClassAssignment {
+  id: string;
+  allocationKey?: string;
+  teacherId: string;
+  teacherName: string;
+  teacherEmail?: string;
+  department: string;
+  departmentCode: string;
+  semester: string;
+  semesterNumber?: number;
+  subjectCode: string;
+  subjectName: string;
+  subjectNameBn?: string;
+  section: string;
+  group?: string;
+  shift: string;
+  classType: 'THEORY' | 'PRACTICAL' | 'BOTH';
+  session?: string;
+  confirmedBy?: string;
+  confirmedRole?: string;
+  isConfirmed: boolean;
+  createdAt?: string;
+  updatedAt: string;
+}
+
+export interface AttendanceTarget {
+  allocationId?: string;
+  department: string;
+  semester: string;
+  subjectCode: string;
+  subjectName?: string;
+  section?: string;
+  shift?: string;
+  date?: string;
 }
 
 export interface Assignment {

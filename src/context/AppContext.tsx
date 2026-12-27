@@ -13,6 +13,10 @@ import {
   RoutineItem,
   ExamScheduleItem,
   AttendanceRecord,
+  AttendanceDateSummary,
+  AttendanceSaveResult,
+  TeacherClassAssignment,
+  AttendanceTarget,
   Assignment,
   AssignmentSubmission,
   StudyMaterial,
@@ -26,6 +30,7 @@ import {
   SystemLog
 } from '../types';
 import { getTranslation } from '../utils/translations';
+import { extractDepartmentKey, extractSemesterNumber } from '../utils/academicUtils';
 import { INITIAL_DEPARTMENTS, INITIAL_TEACHERS } from '../mockData';
 import { getAllBtebSubjectsAsCampusSubjects } from '../utils/btebCurriculum';
 import { apiFetch, setStoredAuthToken } from '../lib/api';
@@ -308,6 +313,7 @@ interface AppContextType {
   teachers: TeacherProfile[];
   students: StudentProfile[];
   subjects: Subject[];
+  teacherAssignments: TeacherClassAssignment[];
   routines: RoutineItem[];
   examSchedules: ExamScheduleItem[];
   notices: Notice[];
@@ -350,7 +356,44 @@ interface AppContextType {
   addMaterial: (material: Omit<StudyMaterial, 'id' | 'uploadedAt'>) => void;
   deleteMaterial: (id: string) => void;
 
-  addAttendance: (records: Omit<AttendanceRecord, 'id'>[]) => Promise<void>;
+  addAttendance: (records: Omit<AttendanceRecord, 'id'>[]) => Promise<AttendanceSaveResult>;
+  fetchAttendanceRecords: (filters?: {
+    department?: string;
+    semester?: string;
+    subjectCode?: string;
+    subjectName?: string;
+    subjectKey?: string;
+    section?: string;
+    date?: string;
+    fromDate?: string;
+    toDate?: string;
+    teacherId?: string;
+  }) => Promise<AttendanceRecord[]>;
+  fetchAttendanceDates: (filters: {
+    department?: string;
+    semester?: string;
+    subjectCode?: string;
+    subjectName?: string;
+    subjectKey?: string;
+    section?: string;
+  }) => Promise<AttendanceDateSummary[]>;
+  pendingAttendanceTarget: AttendanceTarget | null;
+  openAttendanceForClass: (target: AttendanceTarget) => void;
+  clearPendingAttendanceTarget: () => void;
+  fetchTeacherAllocations: (filters?: {
+    department?: string;
+    semester?: string;
+    teacherId?: string;
+    shift?: string;
+    section?: string;
+    group?: string;
+    isConfirmed?: string;
+    search?: string;
+  }) => Promise<TeacherClassAssignment[]>;
+  saveTeacherAssignment: (payload: Omit<TeacherClassAssignment, 'id' | 'updatedAt'>) => Promise<TeacherClassAssignment>;
+  updateTeacherAssignment: (id: string, payload: Partial<Omit<TeacherClassAssignment, 'id' | 'updatedAt'>>) => Promise<TeacherClassAssignment>;
+  toggleConfirmTeacherAssignment: (id: string, isConfirmed: boolean) => Promise<TeacherClassAssignment>;
+  deleteTeacherAssignment: (id: string) => Promise<void>;
   addLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'status' | 'appliedDate'>) => void;
   updateLeaveStatus: (id: string, status: 'APPROVED' | 'REJECTED', remark?: string) => void;
 
@@ -545,6 +588,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [subjects, setSubjects] = useState<Subject[]>(() =>
     getAllBtebSubjectsAsCampusSubjects(INITIAL_DEPARTMENTS)
   );
+  const [teacherAssignments, setTeacherAssignments] = useState<TeacherClassAssignment[]>([]);
+  const [pendingAttendanceTarget, setPendingAttendanceTarget] = useState<AttendanceTarget | null>(null);
   const [routines, setRoutines] = useState<RoutineItem[]>([]);
   const [examSchedules, setExamSchedules] = useState<ExamScheduleItem[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -761,6 +806,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         setSubjects(getAllBtebSubjectsAsCampusSubjects(data.departments || INITIAL_DEPARTMENTS));
       }
+      if (Array.isArray(data.teacherAssignments)) setTeacherAssignments(data.teacherAssignments);
       if (Array.isArray(data.routines)) setRoutines(data.routines);
       if (Array.isArray(data.examSchedules)) setExamSchedules(data.examSchedules);
       if (Array.isArray(data.notices)) setNotices(data.notices);
@@ -1593,31 +1639,180 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     apiFetch(`/api/materials/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => console.warn(e));
   };
 
-  // ==================== ATTENDANCE ====================
-  const addAttendance = async (records: Omit<AttendanceRecord, 'id'>[]) => {
-    const newRecords: AttendanceRecord[] = records.map((r) => {
-      const cleanSub = String(r.subjectCode || 'GENERAL').trim().replace(/\s+/g, '-');
-      const cleanDate = String(r.date || new Date().toISOString().split('T')[0]).trim();
-      return {
-        ...r,
-        subjectCode: cleanSub,
-        date: cleanDate,
-        id: `att_${String(r.studentId)}_${cleanSub}_${cleanDate}`
-      };
-    });
-    const newIds = new Set(newRecords.map(r => r.id));
-    setAttendanceRecords(prev => [...newRecords, ...prev.filter(item => !newIds.has(item.id))]);
-    try {
-      await apiFetch('/api/attendance', {
-        method: 'POST',
-        body: JSON.stringify(newRecords)
-      });
-      await refreshWorkspaceData();
-    } catch (e) {
-      console.warn('DB attendance save error:', e);
-      throw e;
-    }
+  // ==================== TEACHER CLASS ASSIGNMENTS ====================
+  const openAttendanceForClass = (target: AttendanceTarget) => {
+    setPendingAttendanceTarget(target);
+    const nextTab = role === 'ADMIN' ? 'attendance_admin' : 'attendance_teacher';
+    setActiveTab(nextTab);
   };
+
+  const clearPendingAttendanceTarget = () => {
+    setPendingAttendanceTarget(null);
+  };
+
+  const fetchTeacherAllocations = async (filters?: {
+    department?: string;
+    semester?: string;
+    teacherId?: string;
+    shift?: string;
+    section?: string;
+    group?: string;
+    isConfirmed?: string;
+    search?: string;
+  }): Promise<TeacherClassAssignment[]> => {
+    const params = new URLSearchParams();
+    if (filters?.department && filters.department !== 'ALL') params.set('department', filters.department);
+    if (filters?.semester && filters.semester !== 'ALL') params.set('semester', filters.semester);
+    if (filters?.teacherId) params.set('teacherId', filters.teacherId);
+    if (filters?.shift && filters.shift !== 'ALL') params.set('shift', filters.shift);
+    if (filters?.section && filters.section !== 'ALL') params.set('section', filters.section);
+    if (filters?.group && filters.group !== 'ALL') params.set('group', filters.group);
+    if (filters?.isConfirmed) params.set('isConfirmed', filters.isConfirmed);
+    if (filters?.search?.trim()) params.set('search', filters.search.trim());
+    const qs = params.toString();
+    const list = await apiFetch<TeacherClassAssignment[]>(
+      `/api/teacher-assignments${qs ? `?${qs}` : ''}`
+    );
+    if (!qs) {
+      setTeacherAssignments(Array.isArray(list) ? list : []);
+    }
+    return Array.isArray(list) ? list : [];
+  };
+
+  const saveTeacherAssignment = async (
+    payload: Omit<TeacherClassAssignment, 'id' | 'updatedAt'>
+  ): Promise<TeacherClassAssignment> => {
+    const saved = await apiFetch<TeacherClassAssignment>('/api/teacher-assignments', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    setTeacherAssignments(prev => {
+      const rest = prev.filter(item => item.id !== saved.id);
+      return [saved, ...rest];
+    });
+    return saved;
+  };
+
+  const updateTeacherAssignment = async (
+    id: string,
+    payload: Partial<Omit<TeacherClassAssignment, 'id' | 'updatedAt'>>
+  ): Promise<TeacherClassAssignment> => {
+    const saved = await apiFetch<TeacherClassAssignment>(
+      `/api/teacher-assignments/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      }
+    );
+    setTeacherAssignments(prev => prev.map(item => (item.id === id ? saved : item)));
+    return saved;
+  };
+
+  const toggleConfirmTeacherAssignment = async (
+    id: string,
+    isConfirmed: boolean
+  ): Promise<TeacherClassAssignment> => {
+    const saved = await apiFetch<TeacherClassAssignment>(
+      `/api/teacher-assignments/${encodeURIComponent(id)}/confirm`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ isConfirmed })
+      }
+    );
+    setTeacherAssignments(prev => prev.map(item => (item.id === id ? saved : item)));
+    return saved;
+  };
+
+  const deleteTeacherAssignment = async (id: string): Promise<void> => {
+    await apiFetch(`/api/teacher-assignments/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    setTeacherAssignments(prev => prev.filter(item => item.id !== id));
+  };
+
+  // ==================== ATTENDANCE ====================
+  const fetchAttendanceRecords = useCallback(async (filters?: {
+    department?: string;
+    semester?: string;
+    subjectCode?: string;
+    subjectName?: string;
+    subjectKey?: string;
+    section?: string;
+    date?: string;
+    fromDate?: string;
+    toDate?: string;
+    teacherId?: string;
+  }): Promise<AttendanceRecord[]> => {
+    const params = new URLSearchParams();
+    if (filters?.department && filters.department !== 'ALL') params.set('department', filters.department);
+    if (filters?.semester && filters.semester !== 'ALL') params.set('semester', filters.semester);
+    if (filters?.subjectCode) params.set('subjectCode', filters.subjectCode);
+    if (filters?.subjectName) params.set('subjectName', filters.subjectName);
+    if (filters?.subjectKey) params.set('subjectKey', filters.subjectKey);
+    if (filters?.section && filters.section !== 'ALL') params.set('section', filters.section);
+    if (filters?.date) params.set('date', filters.date);
+    if (filters?.fromDate) params.set('fromDate', filters.fromDate);
+    if (filters?.toDate) params.set('toDate', filters.toDate);
+    if (filters?.teacherId) params.set('teacherId', filters.teacherId);
+    const qs = params.toString();
+    const list = await apiFetch<AttendanceRecord[]>(`/api/attendance${qs ? `?${qs}` : ''}`);
+    const safeList = Array.isArray(list) ? list : [];
+    if (!qs) {
+      setAttendanceRecords(safeList);
+    }
+    return safeList;
+  }, []);
+
+  const fetchAttendanceDates = useCallback(async (filters: {
+    department?: string;
+    semester?: string;
+    subjectCode?: string;
+    subjectName?: string;
+    subjectKey?: string;
+    section?: string;
+  }): Promise<AttendanceDateSummary[]> => {
+    const params = new URLSearchParams();
+    if (filters.department && filters.department !== 'ALL') params.set('department', filters.department);
+    if (filters.semester && filters.semester !== 'ALL') params.set('semester', filters.semester);
+    if (filters.subjectCode) params.set('subjectCode', filters.subjectCode);
+    if (filters.subjectName) params.set('subjectName', filters.subjectName);
+    if (filters.subjectKey) params.set('subjectKey', filters.subjectKey);
+    if (filters.section && filters.section !== 'ALL') params.set('section', filters.section);
+    const qs = params.toString();
+    const list = await apiFetch<AttendanceDateSummary[]>(`/api/attendance/dates${qs ? `?${qs}` : ''}`);
+    return Array.isArray(list) ? list : [];
+  }, []);
+
+  const addAttendance = useCallback(async (records: Omit<AttendanceRecord, 'id'>[]): Promise<AttendanceSaveResult> => {
+    const res = await apiFetch<AttendanceSaveResult | AttendanceRecord[]>('/api/attendance', {
+      method: 'POST',
+      body: JSON.stringify(records)
+    });
+
+    const savedRecords: AttendanceRecord[] = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.records)
+        ? res.records
+        : [];
+    const createdCount = Array.isArray(res) ? savedRecords.length : Number(res?.createdCount ?? 0);
+    const updatedCount = Array.isArray(res) ? 0 : Number(res?.updatedCount ?? 0);
+
+    const savedKeys = new Set(savedRecords.map(r => r.attendanceKey || r.id));
+    const savedIds = new Set(savedRecords.map(r => r.id));
+    setAttendanceRecords(prev => [
+      ...savedRecords,
+      ...prev.filter(item => !savedIds.has(item.id) && !(item.attendanceKey && savedKeys.has(item.attendanceKey)))
+    ]);
+
+    refreshWorkspaceData().catch(e => console.warn('Workspace refresh after attendance error:', e));
+
+    return {
+      records: savedRecords,
+      total: savedRecords.length,
+      createdCount,
+      updatedCount,
+    };
+  }, [refreshWorkspaceData]);
 
   // ==================== LEAVE REQUESTS ====================
   const addLeaveRequest = (req: Omit<LeaveRequest, 'id' | 'status' | 'appliedDate'>) => {
@@ -2065,6 +2260,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         teachers,
         students,
         subjects,
+        teacherAssignments,
         routines,
         examSchedules,
         notices,
@@ -2099,6 +2295,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMaterial,
         deleteMaterial,
         addAttendance,
+        fetchAttendanceRecords,
+        fetchAttendanceDates,
+        pendingAttendanceTarget,
+        openAttendanceForClass,
+        clearPendingAttendanceTarget,
+        fetchTeacherAllocations,
+        saveTeacherAssignment,
+        updateTeacherAssignment,
+        toggleConfirmTeacherAssignment,
+        deleteTeacherAssignment,
         addLeaveRequest,
         updateLeaveStatus,
         sendChatMessage,

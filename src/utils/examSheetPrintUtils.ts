@@ -261,7 +261,7 @@ export function printTabulationSheet(opts: {
   <table>
     <thead>
       <tr>
-        <th>Merit</th><th>Roll</th><th style="text-align:left">Student Name</th>${thCols}<th>Total</th><th>SGPA</th><th>Status</th>
+        <th>Merit</th><th>Roll</th><th style="text-align:left">Student Name</th>${thCols}<th>Total</th><th>CGPA</th><th>Status</th>
       </tr>
     </thead>
     <tbody>${bodyRows}</tbody>

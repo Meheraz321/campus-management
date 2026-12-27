@@ -26,7 +26,8 @@ import {
   Mail,
   MapPin,
   HelpCircle,
-  AlertCircle
+  AlertCircle,
+  ClipboardCheck
 } from 'lucide-react';
 import {
   BarChart,
@@ -412,7 +413,51 @@ export const PrincipalDashboard: React.FC = () => {
           </div>
 
           {/* Quick Academic Governance Links */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div
+              onClick={() => setActiveTab('class_allocations')}
+              className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 hover:border-cyan-400 transition shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-950 dark:text-cyan-400">
+                  <ClipboardCheck className="h-5 w-5" />
+                </div>
+                <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                  {isBN ? 'বণ্টন' : 'Allocate'}
+                </span>
+              </div>
+              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">
+                {isBN ? 'শিক্ষক ক্লাস বণ্টন' : 'Class Allocation'}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                {isBN
+                  ? 'বিভাগ, সেমিস্টার ও বিষয় অনুযায়ী শিক্ষক বণ্টন তদারকি ও পরিচালনা করুন।'
+                  : 'Assign and review teachers across departments, semesters, and subjects.'}
+              </p>
+            </div>
+
+            <div
+              onClick={() => setActiveTab('attendance_admin')}
+              className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 hover:border-emerald-400 transition shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                  {avgAttendance}%
+                </span>
+              </div>
+              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">
+                {isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance'}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                {isBN
+                  ? 'তারিখ অনুযায়ী সংরক্ষিত ক্লাস হাজিরা দেখুন, যাচাই ও সম্পাদনা করুন।'
+                  : 'Inspect, record, and edit date-wise class attendance across campus.'}
+              </p>
+            </div>
+
             <div
               onClick={() => setActiveSubTab('approvals')}
               className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 hover:border-indigo-400 transition shadow-sm dark:border-slate-800 dark:bg-slate-900"
@@ -427,20 +472,6 @@ export const PrincipalDashboard: React.FC = () => {
               </div>
               <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">{isBN ? 'ছুটির চূড়ান্ত অনুমোদন' : 'Final Leave Approvals'}</h3>
               <p className="mt-1 text-xs text-slate-500">{isBN ? 'শিক্ষক ও শিক্ষার্থীদের বিশেষ ছুটির আবেদন যাচাই ও অনুমোদন করুন।' : 'Review and approve special leave requests from faculty and students.'}</p>
-            </div>
-
-            <div
-              onClick={() => setActiveTab('teachers')}
-              className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 hover:border-emerald-400 transition shadow-sm dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-                  <Users className="h-5 w-5" />
-                </div>
-                <span className="text-xs font-bold text-emerald-600">{totalTeachers} {isBN ? 'জন ফ্যাকাল্টি' : 'faculty'}</span>
-              </div>
-              <h3 className="mt-3 font-bold text-sm text-slate-900 dark:text-white">{isBN ? 'শিক্ষকমণ্ডলী তালিকা ও পদায়ন' : 'Faculty Directory & Assignments'}</h3>
-              <p className="mt-1 text-xs text-slate-500">{isBN ? 'সকল ডিপার্টমেন্টের শিক্ষকদের প্রোফাইল, বিষয় ও ক্লাস লোড পর্যবেক্ষণ করুন।' : 'Monitor teacher profiles, assigned subjects, and class loads across departments.'}</p>
             </div>
 
             <div

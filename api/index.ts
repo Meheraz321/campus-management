@@ -13,6 +13,30 @@ import {
     verifyAndConsumeMobileAuthTicket,
 } from './db/auth.js';
 import { verifyGoogleIdToken } from './lib/firebase-admin.js';
+import {
+    listTeacherAllocations,
+    getTeacherAllocationById,
+    createTeacherAllocation,
+    updateTeacherAllocation,
+    deleteTeacherAllocationById,
+    buildValidatedAllocation,
+    normalizeDepartmentCode,
+    AllocationValidationError,
+    DuplicateAllocationError,
+} from './db/teacherAllocations.js';
+import {
+    AttendanceValidationError,
+    validateAndNormalizeAttendanceBatch,
+    upsertAttendanceInMongo,
+    queryAttendanceFromMongo,
+    filterAttendanceRecords,
+    summarizeAttendanceByDate,
+    isValidIsoDate,
+} from './db/attendance.js';
+import {
+    SGPI_ORIGIN,
+    getSgpiPortalPayload,
+} from './db/sgpiPortal.js';
 import { STATIC_FACULTY_MEMBERS, STATIC_FACULTY_TEACHERS, StaticFacultyEntry } from './staticFaculty.js';
 import {
     getAllUsers,
@@ -1058,6 +1082,90 @@ app.get('/api/public/bteb-notices', async (req, res) => {
     }
 });
 
+app.get('/api/public/sgpi-portal', async (req, res) => {
+    try {
+        const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+        const payload = await getSgpiPortalPayload(forceRefresh);
+        return res.json(payload);
+    } catch (error: any) {
+        res.status(502).json({
+            error:
+                error?.message ||
+                'Failed to connect to official Shariatpur Polytechnic website (shariatpur.polytech.gov.bd).',
+            source: SGPI_ORIGIN,
+        });
+    }
+});
+
+// ==================== SEO: ROBOTS.TXT & SITEMAP.XML ====================
+function resolveSafePublicOrigin(req: express.Request): string {
+    const envUrl = String(process.env.APP_URL || '').trim();
+    if (envUrl) {
+        try {
+            const parsed = new URL(envUrl);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                return parsed.origin;
+            }
+        } catch {
+            // Fall back to sanitized request host header
+        }
+    }
+    const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+    const rawHost = forwardedHost || String(req.headers.host || '').trim();
+    if (!/^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
+        return '';
+    }
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const proto = forwardedProto === 'http' || forwardedProto === 'https'
+        ? forwardedProto
+        : rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1')
+        ? 'http'
+        : 'https';
+    return `${proto}://${rawHost}`;
+}
+
+function escapeXml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+app.get(['/robots.txt', '/api/robots.txt'], (req, res) => {
+    const origin = resolveSafePublicOrigin(req);
+    const lines = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /api/',
+        ...(origin ? ['', `Sitemap: ${origin}/sitemap.xml`] : []),
+        '',
+    ];
+    res.type('text/plain').send(lines.join('\n'));
+});
+
+app.get(['/sitemap.xml', '/api/sitemap.xml'], (req, res) => {
+    const origin = resolveSafePublicOrigin(req);
+    if (!origin) {
+        return res.status(400).type('text/plain').send('Unable to determine site origin.');
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url>',
+        `    <loc>${escapeXml(`${origin}/`)}</loc>`,
+        `    <lastmod>${today}</lastmod>`,
+        '    <changefreq>daily</changefreq>',
+        '    <priority>1.0</priority>',
+        '  </url>',
+        '</urlset>',
+        '',
+    ].join('\n');
+    res.type('application/xml').send(xml);
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -1601,6 +1709,7 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
             notificationsList,
             logsList,
             settingsRecord,
+            teacherAssignmentsList,
         ] = await Promise.all([
             getAllUsers(false),
             getAllTeachers(),
@@ -1622,6 +1731,7 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
             getAllNotifications(),
             getAllSystemLogs(),
             getSystemSettingsRecord(),
+            getAllTeacherAssignments(),
         ]);
 
         const resolvedTeachers =
@@ -1640,6 +1750,7 @@ app.get('/api/bootstrap', requireAuth, async (req: AuthenticatedRequest, res) =>
             students: studentsList,
             departments: departmentsList,
             subjects: subjectsList,
+            teacherAssignments: teacherAssignmentsList,
             routines: routinesList,
             examSchedules: examSchedulesList,
             notices: noticesList,
@@ -2022,6 +2133,204 @@ app.delete('/api/subjects/:id', requireAuth, requireRole(LEADERSHIP_ROLES), asyn
     }
 });
 
+// ==================== TEACHER CLASS ALLOCATIONS / ASSIGNMENTS API ====================
+function normalizeDeptCodeServer(dept?: string | null): string {
+    return normalizeDepartmentCode(dept);
+}
+
+function extractSemNumberServer(sem?: string | null): string {
+    const match = normalizeDigits(sem || '').match(/(\d)/);
+    return match ? match[1] : '1';
+}
+
+async function getAllTeacherAssignments(): Promise<any[]> {
+    return listTeacherAllocations();
+}
+
+async function isAssignmentOwnerOrLeader(authUser: any, targetTeacherId?: string, targetTeacherEmail?: string): Promise<boolean> {
+    if (!authUser) return false;
+    const roleUpper = String(authUser.role || '').toUpperCase();
+    if (roleUpper === 'ADMIN' || roleUpper === 'PRINCIPAL' || roleUpper === 'HOD') return true;
+    if (roleUpper !== 'TEACHER') return false;
+
+    const userEmail = String(authUser.email || '').trim().toLowerCase();
+    const userUid = String(authUser.uid || '').trim();
+    const tgtId = String(targetTeacherId || '').trim();
+    const tgtEmail = String(targetTeacherEmail || '').trim().toLowerCase();
+
+    if (tgtEmail && userEmail && tgtEmail === userEmail) return true;
+    if (tgtId && userUid && tgtId === userUid) return true;
+
+    const allTeachers = await getAllTeachers();
+    const matched = allTeachers.find(
+        (t: any) =>
+            (t.userId && String(t.userId) === userUid) ||
+            (t.email && userEmail && String(t.email).trim().toLowerCase() === userEmail)
+    );
+    if (matched && tgtId && String(matched.id) === tgtId) return true;
+    return false;
+}
+
+function handleAllocationRouteError(res: Response, error: any, fallbackMessage: string) {
+    if (error instanceof AllocationValidationError) {
+        return res.status(error.status).json({ error: error.message });
+    }
+    if (error instanceof DuplicateAllocationError) {
+        return res.status(409).json({
+            error: error.message,
+            existingAllocation: error.existing || undefined,
+        });
+    }
+    return res.status(500).json({ error: error?.message || fallbackMessage });
+}
+
+// List allocations (supports department, semester, teacherId, subjectCode, shift, section/group, classType, isConfirmed, search)
+app.get('/api/teacher-assignments', requireAuth, async (req, res) => {
+    try {
+        const filtered = await listTeacherAllocations({
+            department: typeof req.query.department === 'string' ? req.query.department : undefined,
+            semester: typeof req.query.semester === 'string' ? req.query.semester : undefined,
+            teacherId: typeof req.query.teacherId === 'string' ? req.query.teacherId : undefined,
+            subjectCode: typeof req.query.subjectCode === 'string' ? req.query.subjectCode : undefined,
+            shift: typeof req.query.shift === 'string' ? req.query.shift : undefined,
+            section: typeof req.query.section === 'string' ? req.query.section : undefined,
+            group: typeof req.query.group === 'string' ? req.query.group : undefined,
+            classType: typeof req.query.classType === 'string' ? req.query.classType : undefined,
+            isConfirmed: typeof req.query.isConfirmed === 'string' ? req.query.isConfirmed : undefined,
+            search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        });
+        return res.json(filtered);
+    } catch (error: any) {
+        return handleAllocationRouteError(res, error, 'Failed to fetch teacher class allocations');
+    }
+});
+
+// Get single allocation by ID
+app.get('/api/teacher-assignments/:id', requireAuth, async (req, res) => {
+    try {
+        const id = String(req.params.id || '').trim();
+        const allocation = await getTeacherAllocationById(id);
+        if (!allocation) {
+            return res.status(404).json({ error: 'Teacher class allocation not found.' });
+        }
+        return res.json(allocation);
+    } catch (error: any) {
+        return handleAllocationRouteError(res, error, 'Failed to fetch teacher class allocation');
+    }
+});
+
+// Create a new allocation (rejects duplicates with 409 Conflict)
+app.post('/api/teacher-assignments', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const doc = buildValidatedAllocation(req.body, req.authUser);
+
+        const allowed = await isAssignmentOwnerOrLeader(req.authUser, doc.teacherId, doc.teacherEmail);
+        if (!allowed) {
+            return res.status(403).json({ error: 'Teachers can only create class allocations for themselves.' });
+        }
+
+        const saved = await createTeacherAllocation(doc);
+        await logAction(
+            req,
+            'ASSIGN_TEACHER_CLASS',
+            `Allocated ${saved.teacherName} to ${saved.departmentCode} ${saved.semester} • ${saved.subjectCode ? `${saved.subjectCode} ` : ''}(${saved.subjectName}) [Shift: ${saved.shift}, Group: ${saved.section}]`
+        );
+        return res.status(201).json(saved);
+    } catch (error: any) {
+        return handleAllocationRouteError(res, error, 'Failed to create teacher class allocation');
+    }
+});
+
+// Update an existing allocation (PUT = full update semantics, PATCH = partial update; both prevent duplicates excluding self)
+const handleUpdateTeacherAllocation = async (req: AuthenticatedRequest, res: Response) => {
+    try {
+        const id = String(req.params.id || '').trim();
+        const existing = await getTeacherAllocationById(id);
+        if (!existing) {
+            return res.status(404).json({ error: 'Teacher class allocation not found.' });
+        }
+
+        const canEditExisting = await isAssignmentOwnerOrLeader(req.authUser, existing.teacherId, existing.teacherEmail);
+        if (!canEditExisting) {
+            return res.status(403).json({ error: 'Not authorized to update this class allocation.' });
+        }
+
+        const updatedDoc = buildValidatedAllocation(req.body, req.authUser, existing);
+
+        const canAssignTarget = await isAssignmentOwnerOrLeader(req.authUser, updatedDoc.teacherId, updatedDoc.teacherEmail);
+        if (!canAssignTarget) {
+            return res.status(403).json({ error: 'Teachers cannot reassign a class allocation to another teacher.' });
+        }
+
+        const saved = await updateTeacherAllocation(id, updatedDoc);
+        await logAction(
+            req,
+            'UPDATE_TEACHER_CLASS',
+            `Updated allocation ${saved.teacherName} — ${saved.departmentCode} ${saved.semester} • ${saved.subjectCode ? `${saved.subjectCode} ` : ''}(${saved.subjectName}) [Shift: ${saved.shift}, Group: ${saved.section}]`
+        );
+        return res.json(saved);
+    } catch (error: any) {
+        return handleAllocationRouteError(res, error, 'Failed to update teacher class allocation');
+    }
+};
+
+app.put('/api/teacher-assignments/:id', requireAuth, requireRole(STAFF_ROLES), handleUpdateTeacherAllocation);
+app.patch('/api/teacher-assignments/:id', requireAuth, requireRole(STAFF_ROLES), handleUpdateTeacherAllocation);
+
+// Toggle confirmation status (kept for existing frontend workflow)
+app.patch('/api/teacher-assignments/:id/confirm', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const id = String(req.params.id || '').trim();
+        const existing = await getTeacherAllocationById(id);
+        if (!existing) {
+            return res.status(404).json({ error: 'Teacher class allocation not found.' });
+        }
+
+        const allowed = await isAssignmentOwnerOrLeader(req.authUser, existing.teacherId, existing.teacherEmail);
+        if (!allowed) {
+            return res.status(403).json({ error: 'Not authorized to update this class allocation.' });
+        }
+
+        const updated = {
+            ...existing,
+            isConfirmed: Boolean(req.body?.isConfirmed),
+            confirmedBy: req.authUser?.name || existing.confirmedBy,
+            confirmedRole: String(req.authUser?.role || existing.confirmedRole || 'TEACHER').toUpperCase(),
+            updatedAt: new Date().toISOString(),
+        };
+        const saved = await updateTeacherAllocation(id, updated);
+        return res.json(saved);
+    } catch (error: any) {
+        return handleAllocationRouteError(res, error, 'Failed to update confirmation status');
+    }
+});
+
+// Delete an allocation
+app.delete('/api/teacher-assignments/:id', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+    try {
+        const id = String(req.params.id || '').trim();
+        const existing = await getTeacherAllocationById(id);
+        if (!existing) {
+            return res.status(404).json({ error: 'Teacher class allocation not found.' });
+        }
+
+        const allowed = await isAssignmentOwnerOrLeader(req.authUser, existing.teacherId, existing.teacherEmail);
+        if (!allowed) {
+            return res.status(403).json({ error: 'Not authorized to delete this class allocation.' });
+        }
+
+        await deleteTeacherAllocationById(id);
+        await logAction(
+            req,
+            'DELETE_TEACHER_CLASS',
+            `Removed class allocation ${existing.teacherName} — ${existing.departmentCode} ${existing.semester} ${existing.subjectCode || existing.subjectName}`
+        );
+        return res.json({ success: true, id });
+    } catch (error: any) {
+        return handleAllocationRouteError(res, error, 'Failed to delete teacher class allocation');
+    }
+});
+
 // ==================== ROUTINES & EXAMS API ====================
 app.get('/api/routines', requireAuth, async (req, res) => {
     try {
@@ -2281,33 +2590,89 @@ app.delete('/api/materials/:id', requireAuth, requireRole(STAFF_ROLES), async (r
 });
 
 // ==================== ATTENDANCE API ====================
+function parseAttendanceQueryParams(query: Record<string, any>) {
+    return {
+        department: typeof query.department === 'string' ? query.department.trim() : '',
+        semester: typeof query.semester === 'string' ? query.semester.trim() : '',
+        subjectCode: typeof query.subjectCode === 'string' ? query.subjectCode.trim() : '',
+        subjectName: typeof query.subjectName === 'string' ? query.subjectName.trim() : '',
+        subjectKey: typeof query.subjectKey === 'string' ? query.subjectKey.trim() : '',
+        section: typeof query.section === 'string' ? query.section.trim() : '',
+        date: typeof query.date === 'string' ? query.date.trim() : '',
+        fromDate: typeof query.fromDate === 'string' ? query.fromDate.trim() : '',
+        toDate: typeof query.toDate === 'string' ? query.toDate.trim() : '',
+        teacherId: typeof query.teacherId === 'string' ? query.teacherId.trim() : '',
+        allocationId: typeof query.allocationId === 'string' ? query.allocationId.trim() : '',
+    };
+}
+
 app.get('/api/attendance', requireAuth, async (req, res) => {
     try {
-        res.json(await getAllAttendance());
+        const filters = parseAttendanceQueryParams(req.query as Record<string, any>);
+        if (filters.date && !isValidIsoDate(filters.date)) {
+            return res.status(400).json({ error: 'Invalid date filter. Use YYYY-MM-DD format.' });
+        }
+        if (filters.fromDate && !isValidIsoDate(filters.fromDate)) {
+            return res.status(400).json({ error: 'Invalid fromDate filter. Use YYYY-MM-DD format.' });
+        }
+        if (filters.toDate && !isValidIsoDate(filters.toDate)) {
+            return res.status(400).json({ error: 'Invalid toDate filter. Use YYYY-MM-DD format.' });
+        }
+
+        const mongoResult = await queryAttendanceFromMongo(filters);
+        if (mongoResult !== null) {
+            return res.json(mongoResult);
+        }
+
+        const list = await getAllAttendance();
+        return res.json(filterAttendanceRecords(list, filters));
     } catch (error: any) {
         res.status(500).json({ error: error.message || 'Failed to fetch attendance' });
     }
 });
 
-app.post('/api/attendance', requireAuth, requireRole(STAFF_ROLES), async (req: AuthenticatedRequest, res) => {
+app.get('/api/attendance/dates', requireAuth, async (req, res) => {
     try {
-        const rawRecords = Array.isArray(req.body) ? req.body : [req.body];
-        const records = rawRecords.map((r: any) => {
-            const cleanSub = String(r.subjectCode || 'GENERAL').trim().replace(/\s+/g, '-');
-            const cleanDate = String(r.date || new Date().toISOString().split('T')[0]).trim();
-            const deterministicId = r.id && String(r.id).startsWith('att_')
-                ? String(r.id)
-                : `att_${String(r.studentId)}_${cleanSub}_${cleanDate}`;
-            return {
-                ...r,
-                id: deterministicId,
-                subjectCode: cleanSub,
-                date: cleanDate,
-                rollNumber: normalizeDigits(r.rollNumber || ''),
-            };
+        const filters = parseAttendanceQueryParams(req.query as Record<string, any>);
+        const mongoResult = await queryAttendanceFromMongo(filters);
+        const list = mongoResult !== null ? mongoResult : filterAttendanceRecords(await getAllAttendance(), filters);
+        return res.json(summarizeAttendanceByDate(list));
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || 'Failed to fetch saved attendance dates' });
+    }
+});
+
+const handleSaveAttendance = async (req: AuthenticatedRequest, res: any) => {
+    try {
+        const normalized = validateAndNormalizeAttendanceBatch(req.body, {
+            uid: req.authUser?.uid,
+            name: req.authUser?.name,
+            role: req.authUser?.role,
         });
 
-        const saved = await saveAttendanceRecords(records);
+        const mongoOutcome = await upsertAttendanceInMongo(normalized);
+        let saved: any[];
+        let createdCount = 0;
+        let updatedCount = 0;
+
+        if (mongoOutcome) {
+            saved = mongoOutcome.records;
+            createdCount = mongoOutcome.createdCount;
+            updatedCount = mongoOutcome.updatedCount;
+        } else {
+            const existingAll = await getAllAttendance();
+            const existingKeySet = new Set(
+                existingAll.map((r: any) => String(r.attendanceKey || r.id || ''))
+            );
+            for (const rec of normalized) {
+                if (existingKeySet.has(rec.attendanceKey) || existingKeySet.has(rec.id)) {
+                    updatedCount += 1;
+                } else {
+                    createdCount += 1;
+                }
+            }
+            saved = await saveAttendanceRecords(normalized);
+        }
 
         const affected = new Set<string>();
         for (const r of saved) {
@@ -2316,11 +2681,21 @@ app.post('/api/attendance', requireAuth, requireRole(STAFF_ROLES), async (req: A
         }
         await syncStudentMetricsInDb(affected);
 
-        if (saved.length > 0) {
+        if (saved.length > 0 && createdCount > 0) {
+            const sample = saved[0];
+            const subDisplay = sample.subjectCode
+                ? sample.subjectName && sample.subjectName !== sample.subjectCode
+                    ? `${sample.subjectCode} (${sample.subjectName})`
+                    : sample.subjectCode
+                : sample.subjectName;
+            const classLabel = [sample.departmentCode || sample.department, sample.semester, subDisplay]
+                .filter(Boolean)
+                .join(' • ');
+            const teacherNote = sample.markedByTeacherName ? ` — শিক্ষক: ${sample.markedByTeacherName}` : '';
             await upsertNotification({
                 id: `notif-${Date.now()}`,
-                title: `হাজিরা আপডেট: ${saved[0].subjectCode}`,
-                message: `${saved[0].date} তারিখের ${saved[0].subjectCode} ক্লাসের উপস্থিতি (${saved.length} জন) সংরক্ষণ করা হয়েছে।`,
+                title: `হাজিরা আপডেট: ${sample.subjectCode || sample.subjectName} (${sample.date})`,
+                message: `${classLabel} ক্লাসের ${sample.date} তারিখের উপস্থিতি (${saved.length} জন) সংরক্ষণ করা হয়েছে${teacherNote}।`,
                 type: 'attendance',
                 timestamp: 'Just now',
                 read: false,
@@ -2329,12 +2704,34 @@ app.post('/api/attendance', requireAuth, requireRole(STAFF_ROLES), async (req: A
             });
         }
 
-        await logAction(req, 'MARK_ATTENDANCE', `Marked attendance for ${saved.length} students`);
-        res.json(saved);
+        const sample = saved[0];
+        await logAction(
+            req,
+            updatedCount > 0 && createdCount === 0 ? 'UPDATE_ATTENDANCE' : 'MARK_ATTENDANCE',
+            `${updatedCount > 0 && createdCount === 0 ? 'Updated' : 'Saved'} attendance for ${saved.length} students (${sample?.departmentCode || 'ALL'} ${sample?.semester || ''} ${sample?.subjectCode || sample?.subjectName || ''} on ${sample?.date || ''}; ${createdCount} created, ${updatedCount} updated)`
+        );
+
+        res.json({
+            records: saved,
+            total: saved.length,
+            createdCount,
+            updatedCount,
+            date: sample?.date || '',
+            departmentCode: sample?.departmentCode || '',
+            semester: sample?.semester || '',
+            subjectCode: sample?.subjectCode || '',
+            subjectName: sample?.subjectName || '',
+        });
     } catch (error: any) {
+        if (error instanceof AttendanceValidationError) {
+            return res.status(error.status).json({ error: error.message });
+        }
         res.status(500).json({ error: error.message || 'Failed to save attendance' });
     }
-});
+};
+
+app.post('/api/attendance', requireAuth, requireRole(STAFF_ROLES), handleSaveAttendance);
+app.put('/api/attendance', requireAuth, requireRole(STAFF_ROLES), handleSaveAttendance);
 
 // ==================== RESULTS & BOARD RESULTS API ====================
 app.get('/api/results', requireAuth, async (req, res) => {

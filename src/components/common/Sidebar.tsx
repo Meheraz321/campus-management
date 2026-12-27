@@ -26,7 +26,8 @@ import {
   Quote,
   Globe,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  ClipboardCheck
 } from 'lucide-react';
 
 interface NavItem {
@@ -75,8 +76,9 @@ export const Sidebar: React.FC = () => {
     { id: 'students', label: isBN ? 'শিক্ষার্থী ডাটাবেজ' : 'Student Database', icon: GraduationCap },
     { id: 'teachers', label: isBN ? 'শিক্ষক ও স্টাফ তালিকা' : 'Faculty & Staff', icon: Users, badge: 'Audit' },
     { id: 'academic', label: isBN ? 'বিভাগ ও সেমিস্টার' : 'Depts & Semesters', icon: BookOpen },
+    { id: 'class_allocations', label: isBN ? 'শিক্ষক ক্লাস বণ্টন' : 'Class Allocation', icon: ClipboardCheck },
     { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়' : 'BTEB Syllabus & Subjects', icon: BookOpen, badge: '2022' },
-    { id: 'attendance_admin', label: isBN ? 'উপস্থিতি অডিট' : 'Attendance Audit', icon: CheckCircle2 },
+    { id: 'attendance_admin', label: isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance', icon: CheckCircle2 },
     { id: 'results_teacher', label: isBN ? 'পরীক্ষা ও ফলাফল হাব' : 'Exam & Result Suite', icon: Award, badge: 'BTEB' },
     { id: 'notices_admin', label: isBN ? 'নোটিশ ও ইভেন্টস' : 'Notices & Events', icon: Bell },
     { id: 'bteb_notices', label: isBN ? 'BTEB নোটিশ বোর্ড' : 'BTEB Notice Board', icon: Globe, badge: 'Live' },
@@ -92,6 +94,8 @@ export const Sidebar: React.FC = () => {
     { id: 'dashboard', label: isBN ? 'অধ্যক্ষ এক্সিকিউটিভ ড্যাশবোর্ড' : 'Principal Overview', icon: LayoutDashboard },
     { id: 'registered_users_db', label: isBN ? 'নিবন্ধিত ইউজার ডাটাবেজ' : 'Registered Users DB', icon: Database, badge: 'Live' },
     { id: 'teachers', label: isBN ? 'শিক্ষক ও কর্মকর্তা তালিকা' : 'Faculty & Staff List', icon: Users },
+    { id: 'class_allocations', label: isBN ? 'শিক্ষক ক্লাস বণ্টন' : 'Class Allocation', icon: ClipboardCheck },
+    { id: 'attendance_admin', label: isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance', icon: CheckCircle2 },
     { id: 'approvals_principal', label: isBN ? 'ছুটি ও অনুমোদন বোর্ড' : 'Executive Approvals', icon: FileCheck2, badge: 'Action' },
     { id: 'circulars_principal', label: isBN ? 'অফিসিয়াল সার্কুলার' : 'Official Circulars', icon: Stamp, badge: 'Official' },
     { id: 'speech_principal', label: isBN ? 'অধ্যক্ষের বাণী ও ভিশন' : "Principal's Speech & Vision", icon: Quote },
@@ -112,6 +116,8 @@ export const Sidebar: React.FC = () => {
     { id: 'faculty_hod', label: isBN ? 'বিভাগীয় শিক্ষকবৃন্দ' : 'Department Faculty', icon: Users, badge: '24' },
     { id: 'students_hod', label: isBN ? 'বিভাগীয় শিক্ষার্থী' : 'Dept Students Audit', icon: GraduationCap, badge: '480' },
     { id: 'routine_hod', label: isBN ? 'রুটিন ও বিষয়সমূহ' : 'Routine & Subjects', icon: Clock },
+    { id: 'class_allocations', label: isBN ? 'শিক্ষক ক্লাস বণ্টন' : 'Class Allocation', icon: ClipboardCheck },
+    { id: 'attendance_admin', label: isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance', icon: CheckCircle2 },
     { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়' : 'BTEB Syllabus & Subjects', icon: BookOpen, badge: '2022' },
     { id: 'leaves_hod', label: isBN ? 'ছুটির আবেদন অনুমোদন' : 'Dept Leave Approvals', icon: FileCheck2 },
     { id: 'results_hod', label: isBN ? 'ফলাফল যাচাই' : 'Results Verification', icon: Award },
@@ -125,7 +131,8 @@ export const Sidebar: React.FC = () => {
     { id: 'dashboard', label: isBN ? 'শিক্ষক ড্যাশবোর্ড' : 'Teacher Dashboard', icon: LayoutDashboard },
     { id: 'materials_teacher', label: isBN ? 'স্টাডি পোর্টাল হাব' : 'Study Portal Hub', icon: BookOpen, badge: 'E-Study' },
     { id: 'profile', label: isBN ? 'আমার প্রোফাইল' : 'My Registered Profile', icon: UserCheck },
-    { id: 'attendance_teacher', label: isBN ? 'ক্লাস হাজিরা নিন' : 'Mark Class Attendance', icon: CheckCircle2 },
+    { id: 'attendance_teacher', label: isBN ? 'তারিখভিত্তিক হাজিরা' : 'Date-wise Attendance', icon: CheckCircle2 },
+    { id: 'class_allocations', label: isBN ? 'শিক্ষক ক্লাস বণ্টন' : 'Class Allocation', icon: ClipboardCheck },
     { id: 'assignments_teacher', label: isBN ? 'অ্যাসাইনমেন্ট ও মার্কস' : 'Assignments & Marking', icon: FileText },
     { id: 'routine_teacher', label: isBN ? 'ক্লাস রুটিন' : 'Class Timetable', icon: Clock },
     { id: 'syllabus_bteb', label: isBN ? 'বিটিইবি সিলেবাস ও বিষয়' : 'BTEB Syllabus & Subjects', icon: BookOpen, badge: '2022' },

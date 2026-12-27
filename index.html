@@ -9,11 +9,126 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SGPI Portal" />
+    <meta name="application-name" content="SGPI Portal" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>Campus Management System - Study Portal</title>
-    <meta name="description" content="Comprehensive Campus Management Platform & Digital Study Portal for Students, Teachers, and Faculty with Lecture Notes, Video Classes, Routine, Attendance & Results." />
-    <meta property="og:title" content="Campus Management System - Study Portal" />
-    <meta property="og:description" content="Comprehensive Campus Management Platform & Digital Study Portal for Students, Teachers, and Faculty with Lecture Notes, Video Classes, Routine, Attendance & Results." />
+    <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
+    <link rel="apple-touch-icon" href="/icon-512.svg" />
+
+    <!-- Primary SEO Meta Tags -->
+    <title>SGPI Portal – Shariatpur Government Polytechnic Institute</title>
+    <meta
+      name="description"
+      content="Official SGPI Portal for Shariatpur Government Polytechnic Institute. Access BTEB notices, events, online results, class routines, attendance & study tools."
+    />
+    <meta
+      name="keywords"
+      content="SGPI Portal, Shariatpur Government Polytechnic Institute, Shariatpur Polytechnic, শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট, শরীয়তপুর পলিটেকনিক, BTEB Probidhan 2022, SGPI Notice Board, SGPI Result, Online Result Check, Campus Management System, Polytechnic Attendance, Faculty Directory, Burirhat Shariatpur"
+    />
+    <meta name="author" content="Shariatpur Government Polytechnic Institute (SGPI)" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow" />
+
+    <!-- OpenGraph / Facebook / WhatsApp / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SGPI Portal" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta property="og:title" content="SGPI Portal – Shariatpur Government Polytechnic Institute" />
+    <meta
+      property="og:description"
+      content="Official SGPI Portal for Shariatpur Government Polytechnic Institute. Access BTEB notices, events, online results, class routines, attendance & study tools."
+    />
+    <meta property="og:image" content="/assets/aistudio/image_46362825.png" />
+    <meta property="og:image:alt" content="Shariatpur Government Polytechnic Institute main campus entrance" />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SGPI Portal – Shariatpur Government Polytechnic Institute" />
+    <meta
+      name="twitter:description"
+      content="Official SGPI Portal for Shariatpur Government Polytechnic Institute. Access BTEB notices, events, online results, class routines, attendance & study tools."
+    />
+    <meta name="twitter:image" content="/assets/aistudio/image_46362825.png" />
+
+    <!-- Schema.org Structured Data (Google Site Name, Institution & Web App) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "SGPI Portal",
+            "alternateName": [
+              "Shariatpur Government Polytechnic Institute Portal",
+              "Shariatpur Polytechnic Campus Portal",
+              "শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট পোর্টাল"
+            ],
+            "inLanguage": ["en", "bn"]
+          },
+          {
+            "@type": "EducationalOrganization",
+            "name": "Shariatpur Government Polytechnic Institute",
+            "alternateName": [
+              "SGPI",
+              "Shariatpur Polytechnic Institute",
+              "শরীয়তপুর সরকারি পলিটেকনিক ইনস্টিটিউট"
+            ],
+            "foundingDate": "2001",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Burirhat",
+              "addressLocality": "Shariatpur",
+              "postalCode": "8000",
+              "addressRegion": "Dhaka",
+              "addressCountry": "BD"
+            },
+            "sameAs": [
+              "https://shariatpur.polytech.gov.bd"
+            ]
+          },
+          {
+            "@type": "WebApplication",
+            "name": "SGPI Portal",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "inLanguage": ["en", "bn"],
+            "description": "Integrated digital campus portal for Shariatpur Government Polytechnic Institute featuring live notices, events, online results, attendance, class routines, faculty directory, and study resources.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BDT"
+            }
+          }
+        ]
+      }
+    </script>
+
+    <!-- Dynamic Canonical & Absolute Social Meta Sync -->
+    <script>
+      (function () {
+        try {
+          var origin = window.location && window.location.origin;
+          if (!origin || !/^https?:\/\//i.test(origin)) return;
+          var canonicalUrl = origin + (window.location.pathname || '/');
+          var canonical = document.createElement('link');
+          canonical.rel = 'canonical';
+          canonical.href = canonicalUrl;
+          document.head.appendChild(canonical);
+
+          var ogUrl = document.createElement('meta');
+          ogUrl.setAttribute('property', 'og:url');
+          ogUrl.setAttribute('content', canonicalUrl);
+          document.head.appendChild(ogUrl);
+
+          var absImg = origin + '/assets/aistudio/image_46362825.png';
+          var ogImg = document.querySelector('meta[property="og:image"]');
+          if (ogImg) ogImg.setAttribute('content', absImg);
+          var twImg = document.querySelector('meta[name="twitter:image"]');
+          if (twImg) twImg.setAttribute('content', absImg);
+        } catch (e) {}
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -34,7 +149,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>SGPI Portal – Shariatpur Government Polytechnic Institute</h1>
+        <p>
+          Official digital campus management and study portal for Shariatpur Government Polytechnic Institute (Burirhat, Shariatpur-8000, Est. 2001).
+          Browse live campus notices and events, BTEB Probidhan-2022 notices, online exam results, class routines, attendance logs, and the faculty directory.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
