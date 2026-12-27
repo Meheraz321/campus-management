@@ -1136,6 +1136,10 @@ function escapeXml(value: string): string {
         .replace(/'/g, '&apos;');
 }
 
+app.get('/googleae7f6558b0aa2707.html', (_req, res) => {
+    res.type('text/html').send('google-site-verification: googleae7f6558b0aa2707.html');
+});
+
 app.get(['/robots.txt', '/api/robots.txt'], (req, res) => {
     const origin = resolveSafePublicOrigin(req);
     const lines = [
